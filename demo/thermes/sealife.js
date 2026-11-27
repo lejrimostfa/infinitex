@@ -112,7 +112,7 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 		const phase = hash( id ).mul( 40 );
 		const sway = sin( time.mul( 0.45 ).add( phase ) ).mul( h.mul( h ) ).mul( 0.9 ).add( sin( time.mul( 0.9 ).add( h.mul( 9 ) ).add( phase ) ).mul( h ).mul( 0.12 ) );
 		material.positionNode = positionLocal.add( vec3( sway, 0, sway.mul( 0.6 ) ) );
-		const COUNT = 260, mesh = new THREE.InstancedMesh( blade, material, COUNT );
+		const COUNT = 420, mesh = new THREE.InstancedMesh( blade, material, COUNT );
 		mesh.frustumCulled = false;
 		let k = 4242;
 		const rnd = () => ( k = ( k * 16807 ) % 2147483647 ) / 2147483647;
@@ -120,7 +120,7 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 		for ( let i = 0; i < COUNT; i ++ ) {
 
 			const s = spans[ i % spans.length ], a = s.a + ( rnd() - 0.5 ) * s.width, r = s.r + ( rnd() - 0.5 ) * s.depth;
-			const x = r * Math.sin( a ), z = r * Math.cos( a ), tall = 4 + rnd() * rnd() * 6;
+			const x = r * Math.sin( a ), z = r * Math.cos( a ), tall = 5 + rnd() * rnd() * 11;
 			m4.compose( here.set( x, floorAt( x, z ) - 0.1, z ), q.setFromEuler( e.set( 0, rnd() * Math.PI, 0 ) ), one.set( 0.7 + rnd() * 0.8, tall, 1 ) );
 			mesh.setMatrixAt( i, m4 );
 

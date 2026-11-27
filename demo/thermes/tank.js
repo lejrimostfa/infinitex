@@ -20,7 +20,7 @@ import { cameraPosition, exp, float, max, mix, mx_worley_noise_float, normalWorl
 import { HALL, WINDOW } from './building.js';
 import { createSealife } from './sealife.js';
 
-export const TANK = { depth: 24, floor: - 3, level: 13, from: WINDOW.from - 12 * Math.PI / 180, to: WINDOW.to + 12 * Math.PI / 180 };
+export const TANK = { depth: 32, floor: - 4, level: 19, from: WINDOW.from - 12 * Math.PI / 180, to: WINDOW.to + 12 * Math.PI / 180 };
 const time = uniform( 0 );
 const onRing = ( a, y, r ) => new THREE.Vector3( r * Math.sin( a ), y, r * Math.cos( a ) );
 
@@ -159,13 +159,13 @@ export async function createTank( { scene } ) {
 	// Its loop: an ellipse in the open water, clear of everything: with its
 	// fins spread (3.6 m each side) it keeps 4 m from the glass, 5 m from the
 	// far wall and more from the ends. One turn in 80 s, under 1 m/s.
-	const centre = onRing( Math.PI, 4.8, R + 13 ), RX = 10.5, RZ = 5.2, PERIOD = 80;
+	const centre = onRing( Math.PI, 6.5, R + 16 ), RX = 13, RZ = 6.5, PERIOD = 90;
 	const at = ( t, out ) => { const w = t / PERIOD * 2 * Math.PI; return out.set( centre.x + Math.cos( w ) * RX, centre.y + Math.sin( w * 2 + 1 ) * 1.2, centre.z + Math.sin( w ) * RZ ); };
 	const here = new THREE.Vector3(), ahead = new THREE.Vector3();
 
 	// Schools of fish and kelp groves (sealife.js).
 	const life = createSealife( { group, tankMaterial, time, centre, floorAt: dune,
-		spans: [ { a: from + span * 0.14, width: span * 0.2, r: R + 9, depth: 12 }, { a: to - span * 0.14, width: span * 0.2, r: R + 9, depth: 12 }, { a: from + span * 0.5, width: span * 0.3, r: R + 20, depth: 5 } ] } );
+		spans: [ { a: from + span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: to - span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: from + span * 0.5, width: span * 0.3, r: R + 27, depth: 6 } ] } );
 
 	function update( t, dt ) {
 

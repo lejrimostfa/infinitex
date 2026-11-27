@@ -17,16 +17,15 @@
 // Event bus: none. update( dt ) once per frame; look( pos, at ) to jump.
 
 import * as THREE from 'three/webgpu';
-import { HALL, NICHES } from './building.js';
+import { COLUMNS, HALL, NICHES, STATUE_BAYS, URNS } from './building.js';
 
 const DEG = Math.PI / 180, EYE = 1.7, BODY = 0.35;
 
 // What stands on the floor: [ x, z, radius ].
 export const POSTS = [
-	...Array.from( { length: 12 }, ( _, k ) => [ ( 15 + 30 * k ) * DEG, HALL.columns, 0.62 ] ),
-	...[ 21, 71, 113, - 21, - 71, - 113 ].map( ( d ) => [ d * DEG, HALL.R - 0.75, 0.47 ] ),
-	...[ 123, - 123 ].map( ( d ) => [ d * DEG, HALL.R - 1.0, 0.4 ] ),
-	...[ 13, - 13 ].map( ( d ) => [ d * DEG, HALL.R - 1.5, 0.6 ] ),
+	...COLUMNS.map( ( a ) => [ a, HALL.columns, 1.2 ] ), // the base is wider than the shaft
+	...URNS.map( ( a ) => [ a, HALL.R - 1.0, 0.62 ] ),
+	...[ ...STATUE_BAYS.nereid, ...STATUE_BAYS.dolphins ].map( ( d ) => [ d * DEG, HALL.R + 1.5, 0.8 ] ),
 ].map( ( [ a, r, radius ] ) => [ r * Math.sin( a ), r * Math.cos( a ), radius + BODY ] );
 
 // Keeps a point of the floor where a body can stand. Changes `p` in place.

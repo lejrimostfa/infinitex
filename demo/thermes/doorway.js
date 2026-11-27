@@ -10,9 +10,9 @@
 // Event bus: none.
 
 import { atan, cameraPosition, float, select, smoothstep } from 'three/tsl';
-import { HALL } from './building.js';
+import { COLUMNS, HALL, NICHES } from './building.js';
 
-const DOOR = { half: 6 * Math.PI / 180, height: 4.5 };
+const DOOR = NICHES[ 0 ]; // the vestibule's opening
 
 // 1 where `point` (world) may be drawn, 0 where the hall's wall hides it.
 export function seenThroughDoor( point ) {
@@ -39,7 +39,7 @@ export function aboveGround( point, soft = 0.35 ) {
 
 }
 
-// 0 where one of the twelve columns stands between the eye and `point`.
+// 0 where one of the columns stands between the eye and `point`.
 // For each column: the nearest approach of the sight line to its axis, in
 // plan, if that happens between the eye and the point and below its top.
 export function clearOfColumns( point ) {
@@ -47,15 +47,15 @@ export function clearOfColumns( point ) {
 	const c = cameraPosition, d = point.sub( c );
 	const len2 = d.x.mul( d.x ).add( d.z.mul( d.z ) ).max( 1e-6 );
 	let clear = float( 1 );
-	for ( let k = 0; k < 12; k ++ ) {
+	for ( const a of COLUMNS ) {
 
-		const a = ( 15 + 30 * k ) * Math.PI / 180, x = HALL.columns * Math.sin( a ), z = HALL.columns * Math.cos( a );
+		const x = HALL.columns * Math.sin( a ), z = HALL.columns * Math.cos( a );
 		const t = float( x ).sub( c.x ).mul( d.x ).add( float( z ).sub( c.z ).mul( d.z ) ).div( len2 );
 		const px = c.x.add( d.x.mul( t ) ).sub( x ), pz = c.z.add( d.z.mul( t ) ).sub( z ), y = c.y.add( d.y.mul( t ) );
 		const dist = px.mul( px ).add( pz.mul( pz ) ).sqrt();
 		// Hidden only if the column is nearer than the point (t under 1) and the line passes below its capital.
-		const within = t.greaterThan( 0.02 ).and( t.lessThan( 0.98 ) ).and( y.lessThan( 8.4 ) ).and( y.greaterThan( 0 ) );
-		clear = clear.mul( select( within, smoothstep( float( 0.42 ), float( 0.5 ), dist ), float( 1 ) ) );
+		const within = t.greaterThan( 0.02 ).and( t.lessThan( 0.98 ) ).and( y.lessThan( HALL.columnH ) ).and( y.greaterThan( 0 ) );
+		clear = clear.mul( select( within, smoothstep( float( HALL.columnR ), float( HALL.columnR + 0.1 ), dist ), float( 1 ) ) );
 
 	}
 

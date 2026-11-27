@@ -14,30 +14,29 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, int, abs, atan, cos, cross, float, max, mix, normalize, positionWorld, smoothstep, uniform, uniformArray, vec3, vec4 } from 'three/tsl';
 
-// Ruby, cobalt, amber, emerald, violet: what each lets through.
+// Garnet, cobalt, amber, sea green and a pale honey: what each lets through.
+// Muted on purpose: old glass, not neon.
 // Lit glass is never near black: even a deep blue lets a little of every
 // colour through.
-const PALETTE = [ [ 1.0, 0.12, 0.14 ], [ 0.12, 0.34, 1.0 ], [ 1.0, 0.66, 0.14 ], [ 0.12, 0.8, 0.34 ], [ 0.62, 0.22, 0.95 ] ];
+const PALETTE = [ [ 0.9, 0.26, 0.24 ], [ 0.22, 0.42, 0.9 ], [ 0.98, 0.72, 0.3 ], [ 0.26, 0.7, 0.44 ], [ 0.75, 0.62, 0.5 ] ];
 
-export function createStainedGlass( { rho, centre, holes } ) {
+export function createStainedGlass( { rho, centre, holes, open = 1.5 } ) {
 
-	const glow = uniform( 13 ); // the discs' brightness, against a sunlit wall at about 1
+	const glow = uniform( 8 ); // the discs' brightness, against a sunlit wall at about 1
 
 	const N = holes.length;
 	const data = uniformArray( holes.map( ( h ) => new THREE.Vector4( h.c.x, h.c.y, h.c.z, h.r ) ), 'vec4' );
 	const palette = uniformArray( PALETTE.map( ( c ) => new THREE.Vector3( ...c ) ), 'vec3' );
 	const C = vec3( centre.x, centre.y, centre.z );
 
-	// The oculi stand on two rings, evenly spaced (building.js oculi()): 8 at
-	// half steps of 45 degrees, then 16 at steps of 22.5. So the nearest of
-	// each ring to a point of the dome follows from its angle round the axis.
-	// Two lookups a pixel, not a loop over all of them: the sun's colour is
+	// The roses stand on one ring, evenly spaced (building.js oculi()). So the
+	// one nearest a point of the dome follows from its angle round the axis:
+	// one lookup a pixel, not a loop over all of them. The sun's colour is
 	// asked for on every lit pixel of the hall.
-	if ( N !== 24 ) throw new Error( 'glass.js near() expects the 8 + 16 oculi of building.js' );
 	const near = ( Q ) => {
 
 		const v = Q.sub( C ), turn = atan( v.x, v.z ).div( 2 * Math.PI ).add( 1 ).fract(); // 0..1 round the axis
-		return [ int( turn.mul( 8 ).floor() ).mod( 8 ), int( turn.mul( 16 ).round() ).mod( 16 ).add( 8 ) ];
+		return [ int( turn.mul( N ).round() ).mod( N ) ];
 
 	};
 
@@ -99,7 +98,7 @@ export function createStainedGlass( { rho, centre, holes } ) {
 		}
 		// The central oculus, open: clear.
 		const dc = Q.sub( vec3( centre.x, centre.y + rho, centre.z ) ).length();
-		If( dc.lessThan( 1.5 ), () => { out.assign( vec4( 1, 1, 1, below( float( 1.5 ).sub( fade( float( 1.5 ) ) ), float( 1.5 ), dc ) ) ); } );
+		If( dc.lessThan( open ), () => { out.assign( vec4( 1, 1, 1, below( float( open ).sub( fade( float( open ) ) ), float( open ), dc ) ) ); } );
 		return out;
 
 	} );

@@ -14,7 +14,7 @@ import * as THREE from 'three/webgpu';
 import { aboveGround, clearOfColumns, seenThroughDoor } from './doorway.js';
 import { attribute, float, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 
-export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, strength = 0.012 } ) {
+export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, strength = 0.009 } ) {
 
 	const time = uniform( 0 );
 	const d = toSun.clone().normalize().negate();
@@ -54,7 +54,7 @@ export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, 
 	const core = normalView.dot( positionViewDirection ).abs().pow( 2.2 );
 	const steam = mx_noise_float( vec3( positionWorld.x.mul( 0.5 ), positionWorld.y.mul( 0.25 ).sub( time.mul( 0.06 ) ), positionWorld.z.mul( 0.5 ) ) ).mul( 0.35 ).add( 0.75 );
 	// Denser low down, where the steam is; thin under the dome.
-	const low = smoothstep( float( 2 ), float( 19 ), positionWorld.y ).oneMinus().mul( 0.7 ).add( 0.3 );
+	const low = smoothstep( float( 3 ), float( 36 ), positionWorld.y ).oneMinus().mul( 0.7 ).add( 0.3 );
 	// Brighter than the hall behind it, or the veil would darken it.
 	material.colorNode = g.xyz.mul( 0.9 ).add( 0.12 ).mul( 1.6 );
 	const veil = g.w.max( 0.6 ).mul( core ).mul( steam ).mul( low ).mul( strength ).clamp( 0, 1 );

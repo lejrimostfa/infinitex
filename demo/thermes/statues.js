@@ -1,9 +1,9 @@
 // The baths' sculptures: marble groups generated once (Meshy, from one
 // concept image each) and set round the hall, each on a marble drum.
-//   nereid    a sea nymph holding a shell, 2.7 m: one each side of the
-//             aquarium's window, the second mirrored
-//   dolphins  dolphins leaping from a wave, 2.1 m: one group each side of
-//             the door, the second mirrored
+//   nereid    a sea nymph holding a shell, 3.8 m: in the alcoves either
+//             side of the door, the second mirrored
+//   dolphins  dolphins leaping from a wave, 3.2 m: in the alcoves on the
+//             hall's cross axis, the second mirrored
 // Files in demo/assets/thermes/ (not in the repository: see docs/thermes.md).
 // A missing file is skipped, the page still runs.
 // They take a statuary marble from the page instead of their generated
@@ -14,12 +14,12 @@
 
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { HALL } from './building.js';
+import { HALL, STATUE_BAYS } from './building.js';
 
 const DEG = Math.PI / 180;
 const SETS = [
-	{ file: 'thermes_nereid_01.glb', height: 2.7, drum: 0.7, at: [ 123, - 123 ], r: HALL.R - 1.0 },
-	{ file: 'thermes_dolphins_01.glb', height: 2.1, drum: 0.9, at: [ 13, - 13 ], r: HALL.R - 1.5 },
+	{ file: 'thermes_nereid_01.glb', height: 3.8, drum: 0.8, at: STATUE_BAYS.nereid, r: HALL.R + 1.5 },
+	{ file: 'thermes_dolphins_01.glb', height: 3.2, drum: 0.9, at: STATUE_BAYS.dolphins, r: HALL.R + 1.5 },
 ];
 
 export async function createStatues( { material } ) {

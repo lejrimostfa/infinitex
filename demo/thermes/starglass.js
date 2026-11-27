@@ -12,19 +12,19 @@
 //             makes the sky twinkle.
 // A layer is a grid of cells in space, one flake a cell, cut by the surface
 // at that depth: no pole, no seam, flakes of every apparent size.
-// Sizes are those of a dome seen from 10 to 20 m (flakes of 1 to 5 cm), not
+// Sizes are those of a dome seen from 20 to 40 m (flakes of 2 to 10 cm), not
 // of a jewel. A flake under a pixel is drawn a pixel wide and dimmed by as much.
 //
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { cameraPosition, exp, float, fwidth, length, max, mix, mx_cell_noise_float, mx_noise_float, normalWorldGeometry, normalize, positionWorld, smoothstep, step, vec3 } from 'three/tsl';
+import { atan, cameraPosition, exp, float, fwidth, length, max, mix, mx_cell_noise_float, mx_noise_float, normalWorldGeometry, normalize, positionWorld, smoothstep, step, vec3 } from 'three/tsl';
 
 export const STARGLASS_ALBEDO = [ 0.03, 0.05, 0.16 ];
 // depth m, cell m, flake radius as a share of the cell, brightness
-const LAYERS = [ [ 0.03, 0.16, 0.07, 1.0 ], [ 0.1, 0.24, 0.08, 0.9 ], [ 0.22, 0.34, 0.085, 0.8 ], [ 0.42, 0.5, 0.09, 0.7 ], [ 0.7, 0.75, 0.1, 0.6 ] ];
+const LAYERS = [ [ 0.05, 0.3, 0.07, 1.0 ], [ 0.16, 0.44, 0.08, 0.9 ], [ 0.36, 0.62, 0.085, 0.8 ], [ 0.7, 0.9, 0.09, 0.7 ], [ 1.1, 1.3, 0.1, 0.6 ] ];
 
-export function createStarGlass( { halo = null, rings = null } = {} ) {
+export function createStarGlass( { halo = null, rings = null, ribs = 0, foot = 22 } = {} ) {
 
 	const material = new THREE.MeshPhysicalNodeMaterial();
 	material.name = 'aventurine glass';
@@ -58,11 +58,20 @@ export function createStarGlass( { halo = null, rings = null } = {} ) {
 	} );
 
 	// The body: blue, deeper at the crown, with clouds seen 30 cm inside.
-	const up = smoothstep( float( 9 ), float( 20 ), positionWorld.y );
+	const up = smoothstep( float( foot ), float( foot * 2 ), positionWorld.y );
 	const cloud = mx_noise_float( under( 0.3 ).mul( 0.35 ) ).mul( 0.5 ).add( 0.5 );
 	const body = mix( vec3( 0.03, 0.08, 0.3 ), vec3( 0.008, 0.015, 0.09 ), up ).mul( cloud.mul( 0.8 ).add( 0.6 ) );
 	// A gold ring round each oculus, set on the surface.
-	const ring = rings ? step( rings, 0.16 ).mul( step( 0.03, rings ) ) : float( 0 );
+	let ring = rings ? step( rings, 0.2 ).mul( step( 0.04, rings ) ) : float( 0 );
+	// Gilded ribs up the dome, one between each pair of roses, and a band at its foot.
+	if ( ribs > 0 ) {
+
+		const turn = atan( positionWorld.x, positionWorld.z ).div( 2 * Math.PI ).mul( ribs ).add( 0.5 ).fract().sub( 0.5 ).abs(); // 0 on a rib
+		const across = turn.mul( positionWorld.xz.length().mul( 2 * Math.PI / ribs ) ); // metres
+		ring = max( ring, max( step( across, 0.11 ), step( positionWorld.y, foot + 0.5 ) ) );
+
+	}
+
 	material.colorNode = mix( body, vec3( 1.0, 0.76, 0.33 ), ring );
 	material.metalnessNode = ring;
 	material.roughnessNode = mix( float( 0.07 ), float( 0.25 ), ring );

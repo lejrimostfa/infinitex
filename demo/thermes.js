@@ -54,10 +54,10 @@ ctx.renderer.toneMappingExposure = 2.6;
 const { renderer, scene, camera, controls } = ctx;
 ctx.floor.visible = false;
 document.getElementById( 'panel' ).style.display = 'none';
-camera.far = 200;
+camera.far = 320;
 camera.fov = 62;
 camera.updateProjectionMatrix();
-controls.maxDistance = 30;
+controls.maxDistance = 60;
 
 // The bake is the ambient light: no environment map, no fill light.
 scene.environment = null;
@@ -83,6 +83,8 @@ const PRESETS = {
 	marble: { albedo: [ 0.68, 0.67, 0.64 ], preset: { family: 'stone', mode: 'marble', intent: 'Carrara marble, polished', color: '#d2d0cb', color2: '#acaba9', vein_color: '#4f4e4e', angle_deg: 35, veins: 0.8, vein_mm: 1.6, grain_mm: 0.5, polish: 1, scatter: 0.6, pores: 0.4, color_variation: 0.08, roughness: 0.7, seed: 2 } },
 	// Columns: imperial porphyry, deep purple red with pale crystals.
 	porphyry: { albedo: [ 0.3, 0.1, 0.12 ], preset: { family: 'stone', mode: 'granite', intent: 'imperial porphyry: a purple ground, small pale crystals', color: '#6a2230', color2: '#d9bdb6', color3: '#55202a', color4: '#3a141c', grain_mm: 2.2, quartz: 0.05, mica: 0.01, pink: 0.86, polish: 0.8, roughness: 0.7, seed: 4 } },
+	// Columns: basalt, near black, honed. Fine grained, a few pale crystals.
+	basalt: { albedo: [ 0.08, 0.08, 0.085 ], preset: { family: 'stone', mode: 'granite', intent: 'black basalt, honed', color: '#2b2d30', color2: '#4a4c50', color3: '#1d1f22', color4: '#141517', grain_mm: 1.6, quartz: 0.04, mica: 0.01, pink: 0.85, polish: 0.6, roughness: 0.7, seed: 8 } },
 	// The basin: a dark green marble with white veins. With still water over
 	// it, a mirror, not a swimming pool.
 	verde: { albedo: [ 0.05, 0.08, 0.07 ], preset: { family: 'stone', mode: 'marble', intent: 'verde antico, dark green marble, polished', color: '#16241e', color2: '#0c1512', vein_color: '#c9d2c6', angle_deg: 60, veins: 0.9, vein_mm: 2.2, grain_mm: 0.5, polish: 1, scatter: 0.2, pores: 0.3, color_variation: 0.12, roughness: 0.7, seed: 9 } },
@@ -95,7 +97,9 @@ const PRESETS = {
 	// The dado: an ancient mosaic (thermes/mosaic.js), not a preset.
 	mosaic: { albedo: MOSAIC_ALBEDO, make: createMosaic },
 };
-const USE = { urns: 'bronze', plinths: 'marble', bases: 'marble', capitals: 'gold', cornice: 'gold', floor: 'cream', columns: 'porphyry', curb: 'marble', benches: 'marble', dado: 'mosaic', pool: 'verde', wall: 'plaster', dome: 'plaster', beam: 'gold', towels: 'terry' };
+// Marble carries the building, basalt the columns; gold only on the capitals
+// and the dome's ribs.
+const USE = { floor: 'cream', dado: 'mosaic', wall: 'plaster', upper: 'plaster', dome: 'plaster', pool: 'verde', curb: 'marble', columns: 'basalt', bases: 'marble', capitals: 'gold', architrave: 'marble', cornice: 'marble', galleryFloor: 'marble', balustrade: 'marble', colonnettes: 'basalt', galleryBeam: 'marble', benches: 'marble', towels: 'terry', urns: 'bronze', plinths: 'marble', fountain: 'bronze' };
 const made = {};
 const matterOf = ( part ) => {
 
@@ -129,6 +133,11 @@ function pave( material ) {
 	const lip = smoothstep( float( 0.0015 ), float( 0.012 ), d ).oneMinus().mul( smoothstep( float( 0.004 ), float( 0.012 ), w ).oneMinus() );
 	// Each slab its own cut of the stone: a little lighter or darker.
 	const tone = mx_cell_noise_float( vec3( ring, along.floor(), 5 ) ).mul( 0.16 ).add( 0.92 );
+	// Inlay: a radiating pattern of two marbles, 24 rays crossed by bands 3.6 m
+	// deep, the dark stone a grey green (as the pool's).
+	const ray = a.div( 2 * Math.PI ).mul( 24 ).floor(), band = r.sub( HALL.pool + 0.5 ).div( 3.6 ).floor();
+	const dark = ray.add( band ).mod( 2 ).abs();
+	const inlay = mix( vec3( 1 ), vec3( 0.2, 0.25, 0.23 ), dark );
 	// Contact shadows. The baked light is held by vertices 60 cm apart: it
 	// cannot keep the dark ring where a column or a statue meets the floor.
 	// These stand at known places, so the ring is added here: darkest at the
@@ -144,7 +153,7 @@ function pave( material ) {
 	// And along the foot of the wall and of the pool's curb.
 	const toWall = float( HALL.R ).sub( r ).max( 0 ), toCurb = r.sub( HALL.pool + 0.5 ).max( 0 );
 	contact = contact.mul( toWall.div( 0.5 ).negate().exp().mul( 0.45 ).oneMinus() ).mul( toCurb.div( 0.3 ).negate().exp().mul( 0.5 ).oneMinus() );
-	material.colorNode = material.colorNode.mul( tone ).mul( joint.mul( 0.6 ).oneMinus() ).mul( contact );
+	material.colorNode = material.colorNode.mul( tone ).mul( inlay ).mul( joint.mul( 0.6 ).oneMinus() ).mul( contact );
 	material.aoNode = ( material.aoNode ?? float( 1 ) ).mul( joint.mul( 0.7 ).oneMinus() ).mul( lip.mul( 0.25 ).oneMinus() );
 	material.roughnessNode = mix( material.roughnessNode ?? float( 0.5 ), float( 0.9 ), joint );
 	return material;
@@ -210,15 +219,16 @@ waterMesh.name = 'water';
 scene.add( waterMesh );
 
 // The sun, through the oculi.
-const toSun = new THREE.Vector3( 0.32, 1, 0.42 ).normalize();
+// 50 degrees up: the light of the roses, 30 m up, lands across the hall.
+const toSun = new THREE.Vector3( 0.5, 1, 0.66 ).normalize();
 const key = scene.children.find( ( o ) => o.isDirectionalLight && o.castShadow );
 key.color.set( 0xfff0dc );
 key.intensity = 6; // low: a patch of coloured light keeps its colour instead of burning to white
-key.position.copy( toSun ).multiplyScalar( 60 ).add( new THREE.Vector3( 0, 8, 0 ) );
-key.target.position.set( 0, 8, 0 );
+key.position.copy( toSun ).multiplyScalar( 110 ).add( new THREE.Vector3( 0, 20, 0 ) );
+key.target.position.set( 0, 20, 0 );
 scene.add( key.target );
 key.shadow.mapSize.set( 8192, 8192 );
-Object.assign( key.shadow.camera, { left: - 20, right: 20, top: 20, bottom: - 20, near: 20, far: 110 } );
+Object.assign( key.shadow.camera, { left: - 36, right: 36, top: 36, bottom: - 36, near: 40, far: 190 } );
 key.shadow.camera.updateProjectionMatrix();
 key.shadow.bias = - 0.0004; key.shadow.normalBias = 0.03;
 
@@ -237,7 +247,7 @@ if ( stained ) {
 
 		// ?vault=mosaic: the starry mosaic instead of the aventurine glass.
 		const mosaicVault = params.get( 'vault' ) === 'mosaic';
-		const own = ( mosaicVault ? createVault : createStarGlass )( { halo: stained.halo( positionWorld ).mul( 0.1 ), rings: stained.rimDistance( positionWorld ) } );
+		const own = ( mosaicVault ? createVault : createStarGlass )( { halo: stained.halo( positionWorld ).mul( 0.08 ), rings: stained.rimDistance( positionWorld ), ribs: 16, foot: HALL.wall } );
 		own.shadowSide = THREE.DoubleSide;
 		domeMesh.material = made.vault = own;
 		domeMesh.userData.bakeAlbedo = new THREE.Color().setRGB( ...( mosaicVault ? VAULT_ALBEDO : STARGLASS_ALBEDO ) );
@@ -253,13 +263,13 @@ let beams = null;
 if ( stained && ! params.has( 'nobeams' ) && ! params.has( 'light' ) ) {
 
 	const o = oculi();
-	beams = createBeams( { holes: o.holes, open: [ { c: new THREE.Vector3( 0, HALL.crown, 0 ), r: 1.5 } ], toSun, through: ( o, d ) => stained.through( o, d, float( 0.015 ) ) } );
+	beams = createBeams( { holes: o.holes, open: [ { c: new THREE.Vector3( 0, HALL.crown, 0 ), r: HALL.oculus } ], toSun, through: ( o, d ) => stained.through( o, d, float( 0.015 ) ) } );
 	scene.add( beams.mesh );
 
 }
 
 // Dust that glitters in the beams (thermes/dust.js). ?nodust: none.
-const dust = stained && ! params.has( 'nodust' ) && ! params.has( 'light' ) ? createDust( { toSun, through: ( o, d ) => stained.through( o, d, float( 0.012 ) ) } ) : null;
+const dust = stained && ! params.has( 'nodust' ) && ! params.has( 'light' ) ? createDust( { count: 16000, radius: HALL.R - 0.6, height: 38, toSun, through: ( o, d ) => stained.through( o, d, float( 0.012 ) ) } ) : null;
 if ( dust ) scene.add( dust.mesh );
 
 const status = document.createElement( 'div' );
@@ -267,7 +277,7 @@ status.style.cssText = 'position:fixed;left:12px;bottom:12px;font:12px ui-monosp
 document.body.appendChild( status );
 
 const bake = createVertexBake( renderer, {
-	meshes: baked, occluders: [ paneMesh ], maxEdge: 0.6, finalSamples: 256, bounces: 6, tint: stained?.tint ?? null,
+	meshes: baked, occluders: [ paneMesh ], maxEdge: 1.0, finalSamples: 160, bounces: 6, tint: stained?.tint ?? null,
 	layers: [
 		{ name: 'day', sun: { direction: toSun, color: key.color.clone().multiplyScalar( key.intensity ) }, sky: SKY },
 		{ name: 'glow', emission: 1 },
@@ -296,7 +306,7 @@ if ( ! params.has( 'nobake' ) || params.has( 'light' ) ) bake.start();
 // ?noprobe: none.
 let probeDue = 0;
 const probe = params.has( 'noprobe' ) || params.has( 'light' ) ? null : createProbe( renderer, {
-	position: new THREE.Vector3( 0, 3.2, 0 ), min: new THREE.Vector3( - HALL.R, 0, - HALL.R ), max: new THREE.Vector3( HALL.R, HALL.crown, HALL.R ),
+	position: new THREE.Vector3( 0, 5, 0 ), min: new THREE.Vector3( - HALL.R, 0, - HALL.R ), max: new THREE.Vector3( HALL.R, HALL.crown, HALL.R ),
 } );
 if ( probe ) for ( const material of [ ...Object.values( made ), waterMesh.material ] ) probe.applyTo( material );
 
@@ -305,30 +315,26 @@ if ( probe ) for ( const material of [ ...Object.values( made ), waterMesh.mater
 if ( tank && ! params.has( 'nopane' ) ) { paneMesh.material = createPane( { probe } ); paneMesh.visible = true; paneMesh.castShadow = false; paneMesh.renderOrder = 2; }
 
 const VIEWS = {
-	hall: { pos: [ 0.5, 1.7, 11.5 ], look: [ 0, 5.5, - 6 ] },
-	pool: { pos: [ 7.5, 1.7, 3 ], look: [ 0, 0.2, - 1 ] },
-	window: { pos: [ 1, 1.7, - 5.5 ], look: [ - 2, 4, - 13 ] },
-	alcove: { pos: [ 7.6, 1.6, 7.3 ], look: [ 11.2, 0.6, 10.9 ] },
-	towel: { pos: [ 10.75, 0.95, 11.3 ], look: [ 11.0, 0.6, 11.75 ] },
-	// Coming in from the vestibule, and standing in a beam.
-	enter: { pos: [ 0, 1.7, 17.5 ], look: [ 0, 4.5, 0 ] },
-	beam: { pos: [ 4.2, 1.5, 4.6 ], look: [ 1.5, 3.2, 1.2 ] },
-	// Close to the mosaic, a column and the floor: the matters' relief.
-	mosaic: { pos: [ 2.2, 1.5, 11.2 ], look: [ 3.2, 1.3, 12.6 ] },
-	column: { pos: [ 3.2, 1.5, 7.4 ], look: [ 2.4, 1.2, 8.2 ] },
-	floor: { pos: [ 5, 0.5, 9 ], look: [ 5.6, 0, 9.9 ] },
-	dome: { pos: [ 0, 1.2, 9 ], look: [ 0, 19, 0 ] },
-	// Low, across the floor towards the pool: where the beams meet the ground.
-	ground: { pos: [ 6.5, 0.45, 9.5 ], look: [ 0, 0.4, 2 ] },
-	// Along the pane at a low angle, and close to it at hand height.
-	graze: { pos: [ 9.6, 1.6, - 7.6 ], look: [ - 2, 3.5, - 13.4 ] },
-	glass: { pos: [ 0.6, 1.5, - 11.6 ], look: [ - 0.4, 1.7, - 13 ] },
-	// The sculptures: a nereid by the window, the dolphins by the door.
-	nereid: { pos: [ 6.8, 1.7, - 3.6 ], look: [ 10.2, 2.2, - 6.6 ] },
-	dolphins: { pos: [ 0.4, 1.6, 8.2 ], look: [ 2.6, 1.6, 11.2 ] },
-	// Under the vault, looking at a stretch of it between two oculi.
-	stars: { pos: [ 2, 1.7, 3 ], look: [ 6.5, 15.5, - 4 ] },
+	// Coming in from the vestibule: the dark passage, then the hall.
+	enter: { pos: [ 0, 1.7, 29.5 ], look: [ 0, 7, 0 ] },
+	hall: { pos: [ 0, 1.7, 19 ], look: [ 0, 9, - 8 ] },
+	pool: { pos: [ 12.5, 1.7, 6 ], look: [ 0, 0.5, - 1 ] },
+	window: { pos: [ 2, 1.7, - 12 ], look: [ - 2, 6, - 22 ] },
+	graze: { pos: [ 15.5, 1.7, - 12.5 ], look: [ - 4, 6, - 22 ] },
+	glass: { pos: [ 0.6, 1.5, - 20.3 ], look: [ - 0.4, 1.8, - 22 ] },
+	dome: { pos: [ 0, 1.2, 14 ], look: [ 0, 40, 0 ] },
+	stars: { pos: [ 4, 1.7, 6 ], look: [ 11, 32, - 6 ] },
+	beam: { pos: [ 8, 1.5, 8 ], look: [ 2, 6, 1 ] },
+	gallery: { pos: [ - 6, 1.7, 10 ], look: [ - 19, 15, - 2 ] },
+	alcove: { pos: [ 13.5, 1.7, 9.5 ], look: [ 20, 2.2, 12 ] },
+	nereid: { pos: [ 7.5, 1.7, 13.5 ], look: [ 11.7, 3, 20.3 ] },
+	dolphins: { pos: [ 15, 1.7, 0.6 ], look: [ 23.5, 2.5, 0 ] },
+	mosaic: { pos: [ 6, 1.5, 19.6 ], look: [ 7.2, 1.4, 21.4 ] },
+	column: { pos: [ 3.4, 1.5, 17.6 ], look: [ 5.2, 1.6, 19.8 ] },
+	floor: { pos: [ 9, 0.6, 14 ], look: [ 10, 0, 15.5 ] },
+	ground: { pos: [ 11, 0.5, 16 ], look: [ 0, 1, 3 ] },
 };
+
 let fps = null; // the first-person walk, made once the kit exists
 function view( name ) {
 
@@ -369,7 +375,7 @@ if ( ! params.has( 'nofly' ) ) {
 	const mosquito = createMosquito();
 	scene.add( mosquito.group );
 	vehicle = createFlyer( { vehicle: mosquito, camera, controls, dom: renderer.domElement, collider: kit.collider,
-		home: new THREE.Vector3( 0.5, 1.5, 10.2 ), options: { name: 'mosquito', maxSpeed: 0.3, minSpeed: 0.003, near: 1.5, turnRate: 1.6, gears: [ 0.3, 1, 3 ], chase: 0.05, chaseMin: 0.01, chaseMax: 1.5 } } );
+		home: new THREE.Vector3( 0.5, 1.5, 19.6 ), options: { name: 'mosquito', maxSpeed: 0.3, minSpeed: 0.003, near: 1.5, turnRate: 1.6, gears: [ 0.3, 1, 3 ], chase: 0.05, chaseMin: 0.01, chaseMax: 1.5 } } );
 	addFlyHud( vehicle, { label: 'the mosquito' } );
 	// Back on foot where the flight ended.
 	vehicle.addEventListener( 'vehicleLeft', () => fps?.land() );
