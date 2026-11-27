@@ -12,12 +12,14 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, abs, atan, cos, cross, float, max, mix, normalize, positionWorld, smoothstep, uniformArray, vec3, vec4 } from 'three/tsl';
+import { Fn, If, Loop, abs, atan, cos, cross, float, max, mix, normalize, positionWorld, smoothstep, uniform, uniformArray, vec3, vec4 } from 'three/tsl';
 
 // Ruby, cobalt, amber, emerald, violet: what each lets through.
 const PALETTE = [ [ 0.85, 0.06, 0.08 ], [ 0.06, 0.2, 0.9 ], [ 1.0, 0.62, 0.1 ], [ 0.06, 0.62, 0.25 ], [ 0.5, 0.14, 0.7 ] ];
 
 export function createStainedGlass( { rho, centre, holes } ) {
+
+	const glow = uniform( 7 ); // the discs' brightness, against a sunlit wall at about 1
 
 	const N = holes.length;
 	const data = uniformArray( holes.map( ( h ) => new THREE.Vector4( h.c.x, h.c.y, h.c.z, h.r ) ), 'vec4' );
@@ -90,6 +92,26 @@ export function createStainedGlass( { rho, centre, holes } ) {
 	// The live sun at a point: coloured, and soft.
 	const sunlight = ( origin, direction, spread = 0.025 ) => { const g = through( origin, direction, float( spread ) ); return g.xyz.mul( g.w ); };
 
+	// The glow each glass throws on the plaster round it: its mean colour,
+	// fading over about a metre from the rim. For the dome's emissive.
+	const halo = Fn( ( [ point ] ) => {
+
+		const sum = vec3( 0 ).toVar();
+		Loop( N, ( { i } ) => {
+
+			const h = data.element( i ).toVar(), away = point.sub( h.xyz ).length().sub( h.w ).max( 0 );
+			If( away.lessThan( 2.5 ), () => {
+
+				const mean = palette.element( i.mod( 5 ) ).mul( 0.15 ).add( palette.element( i.add( 2 ).mod( 5 ) ).mul( 0.45 ) ).add( palette.element( i.add( 3 ).mod( 5 ) ).mul( 0.4 ) );
+				sum.addAssign( mean.mul( away.div( 0.55 ).negate().exp() ) );
+
+			} );
+
+		} );
+		return sum;
+
+	} );
+
 	// The discs: one mesh for all, each facing the dome's centre.
 	const pos = [], index = [], which = [];
 	holes.forEach( ( h, k ) => {
@@ -112,11 +134,14 @@ export function createStainedGlass( { rho, centre, holes } ) {
 	const material = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide } );
 	// Seen from below, a point of a disc is its own exit point: the same
 	// lookup, along the ray from the dome's centre.
-	material.colorNode = tint( C, normalize( positionWorld.sub( C ) ) ).mul( 1.6 );
+	// Backlit by the sky: several times brighter than the plaster round it, or
+	// the glass reads as dark paint on the ceiling. A little white is let
+	// through, as real glass does, so the deep colours glow instead of going black.
+	material.colorNode = tint( C, normalize( positionWorld.sub( C ) ) ).mul( glow ).add( glow.mul( 0.04 ) );
 	const discs = new THREE.Mesh( geometry, material );
 	discs.name = 'stained glass';
 	discs.frustumCulled = false;
 
-	return { discs, tint, through, sunlight };
+	return { discs, tint, through, sunlight, glow, halo };
 
 }

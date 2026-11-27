@@ -143,6 +143,18 @@ const stained = params.has( 'noglass' ) ? null : createStainedGlass( oculi() );
 if ( stained ) {
 
 	scene.add( stained.discs );
+	// The glass glows on the plaster round it (the dome has its own copy of
+	// the plaster, so the walls do not pay for the lookup).
+	const domeMesh = baked.find( ( m ) => m.name === 'dome' );
+	if ( ! params.has( 'plain' ) ) {
+
+		const own = createMaterial( PRESETS.plaster.preset ).material;
+		own.shadowSide = THREE.DoubleSide;
+		own.emissiveNode = ( own.emissiveNode ?? vec3( 0 ) ).add( stained.halo( positionWorld ).mul( 0.5 ) );
+		domeMesh.material = made.domePlaster = own;
+
+	}
+
 	key.colorNode = uniform( key.color.clone().multiplyScalar( key.intensity ) ).mul( stained.sunlight( positionWorld, vec3( toSun.x, toSun.y, toSun.z ), + ( params.get( 'soft' ) ?? 0.025 ) ) );
 
 }
