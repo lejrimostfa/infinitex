@@ -10,6 +10,7 @@
 //   uv1      of the merged geometry: x the record of the vertex (-1 for a
 //            mesh that only blocks light), y the surface's colour in 24
 //            bits plus one, negative for a two sided material.
+//   ixe      of the merged geometry: the radiance the surface emits.
 
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix3, Vector3 } from 'three/webgpu';
 import { subdivide } from './subdivide.js';
@@ -20,7 +21,7 @@ export function prepare( meshes, occluders, maxEdge ) {
 	const keyToRec = new Map();
 	const pos = [], nrm = []; // per record
 	const tris = []; // r0, r1, r2 per baked triangle
-	const bvhPos = [], bvhUv = []; // merged world triangles, 3 vertices each
+	const bvhPos = [], bvhUv = [], bvhEmit = []; // merged world triangles, 3 vertices each
 
 	const baked = new Set( meshes );
 	const all = [ ...meshes, ...occluders.filter( ( m ) => ! baked.has( m ) ) ];
@@ -41,6 +42,9 @@ export function prepare( meshes, occluders, maxEdge ) {
 		else colour.copy( mat.color ?? new Color( 0.5, 0.5, 0.5 ) ).multiplyScalar( 1 - ( mat.metalness ?? 0 ) );
 		const rgb = isBaked ? ( Math.round( Math.min( 1, colour.r ) * 255 ) << 16 | Math.round( Math.min( 1, colour.g ) * 255 ) << 8 | Math.round( Math.min( 1, colour.b ) * 255 ) ) : 0;
 		const packed = ( rgb + 1 ) * ( mat.side === DoubleSide ? - 1 : 1 );
+
+		// The radiance the surface emits (a lit window, a lamp's glass).
+		const emit = mesh.userData.bakeEmission ?? ( mat.emissive ? mat.emissive.clone().multiplyScalar( mat.emissiveIntensity ?? 1 ) : new Color( 0, 0, 0 ) );
 
 		const world = new Float32Array( P.count * 3 );
 		const recOf = new Float32Array( P.count ).fill( - 1 );
@@ -74,6 +78,7 @@ export function prepare( meshes, occluders, maxEdge ) {
 
 				bvhPos.push( world[ i * 3 ], world[ i * 3 + 1 ], world[ i * 3 + 2 ] );
 				bvhUv.push( recOf[ i ], packed );
+				bvhEmit.push( emit.r, emit.g, emit.b, 0 );
 
 			}
 
@@ -122,6 +127,7 @@ export function prepare( meshes, occluders, maxEdge ) {
 	const geometry = new BufferGeometry();
 	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( bvhPos ), 3 ) );
 	geometry.setAttribute( 'uv1', new BufferAttribute( new Float32Array( bvhUv ), 2 ) );
+	geometry.setAttribute( 'ixe', new BufferAttribute( new Float32Array( bvhEmit ), 4 ) );
 	geometry.setIndex( new BufferAttribute( Uint32Array.from( { length: bvhPos.length / 3 }, ( _, i ) => i ), 1 ) );
 
 	return { R, T, recs, fans, mass, geometry, sceneTriangles: bvhPos.length / 9 };

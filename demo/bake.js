@@ -91,10 +91,28 @@ sun.shadow.bias = - 0.0005; sun.shadow.normalBias = 0.03;
 for ( const m of baked ) m.material.shadowSide = THREE.DoubleSide;
 scene.add( sun );
 
+// ?window puts a glowing pane in the stone wall at -z (an aquarium's blue).
+// It is baked as its own layer and pulses live.
+let pane = null;
+if ( params.has( 'window' ) ) {
+
+	const glass = new THREE.MeshBasicNodeMaterial( { color: new THREE.Color( 0.1, 0.45, 0.8 ) } );
+	pane = new THREE.Mesh( new THREE.PlaneGeometry( 9, 4 ), glass );
+	pane.position.set( 0, 3.5, - W / 2 + 0.02 );
+	pane.userData.bakeEmission = new THREE.Color( 0.1, 0.45, 0.8 ).multiplyScalar( 6 );
+	pane.updateMatrixWorld( true );
+	scene.add( pane );
+
+}
+
 const sky = new THREE.Color( 0.35, 0.5, 0.8 ).multiplyScalar( 0.6 );
 const bake = createVertexBake( renderer, {
-	meshes: baked, sun: { direction: toSun, color: sun.color.clone().multiplyScalar( sun.intensity ) }, sky,
-	finalSamples: + ( params.get( 'samples' ) ?? 64 ), maxEdge: + ( params.get( 'edge' ) ?? 0.3 ),
+	meshes: baked, occluders: pane ? [ pane ] : [],
+	layers: [
+		{ name: 'day', sun: { direction: toSun, color: sun.color.clone().multiplyScalar( sun.intensity ) }, sky },
+		...( pane ? [ { name: 'glow', emission: 1 } ] : [] ),
+	],
+	finalSamples: + ( params.get( 'samples' ) ?? 128 ), maxEdge: + ( params.get( 'edge' ) ?? 0.3 ),
 	onDone: ( { seconds, stats } ) => { status.textContent = `Baked in ${ seconds.toFixed( 2 ) } s: ${ stats.records.toLocaleString() } vertices, ${ stats.sceneTriangles.toLocaleString() } triangles (prepare ${ stats.prepareSeconds.toFixed( 2 ) } s, shader ${ stats.compileSeconds.toFixed( 2 ) } s)`; },
 } );
 
@@ -120,6 +138,7 @@ let frames = 0;
 renderer.setAnimationLoop( () => {
 
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `Baking the light: ${ Math.floor( bake.progress * 100 ) }%`; }
+	if ( bake.layers.glow && ! params.has( 'still' ) ) bake.layers.glow.gain.value = 0.75 + 0.25 * Math.sin( performance.now() / 700 );
 	controls.update();
 	renderer.render( scene, camera );
 	frames ++;

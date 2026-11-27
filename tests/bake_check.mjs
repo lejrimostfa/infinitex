@@ -13,7 +13,7 @@ const browser = await launchBrowser();
 let failed = false;
 const results = {};
 
-for ( const [ name, query ] of [ [ 'fine', '?edge=0' ], [ 'coarse', '?coarse' ], [ 'light', '?coarse&view=light' ] ] ) {
+for ( const [ name, query ] of [ [ 'fine', '?edge=0' ], [ 'coarse', '?coarse' ], [ 'light', '?coarse&view=light' ], [ 'window', '?coarse&window&still' ] ] ) {
 
 	const page = await browser.newPage( { viewport: { width: 1280, height: 720 } } );
 	page.on( 'pageerror', ( e ) => { console.error( `[${ name }] page error:`, e.message ); failed = true; } );
@@ -33,12 +33,14 @@ for ( const [ name, query ] of [ [ 'fine', '?edge=0' ], [ 'coarse', '?coarse' ],
 		}
 
 		const area = await b.areaMean();
-		return { ...b.stats, seconds: b.seconds, gatherMs: await b.measure( 8 ), nan, unlit, mean: sum.map( ( x ) => x / R ), area };
+		const glow = b.layers.glow ? await b.areaMean( 'glow' ) : null;
+		return { glow, ...b.stats, seconds: b.seconds, gatherMs: await b.measure( 8 ), nan, unlit, mean: sum.map( ( x ) => x / R ), area };
 
 	} );
 	results[ name ] = r;
 	console.log( `${ name.padEnd( 7 ) } ${ String( r.records ).padStart( 7 ) } records  bake ${ r.seconds.toFixed( 2 ) } s (shader ${ r.compileSeconds.toFixed( 2 ) } s, prepare ${ r.prepareSeconds.toFixed( 2 ) } s)  gather ${ r.gatherMs.toFixed( 1 ) } ms  light per m2 ${ r.area.map( ( x ) => x.toFixed( 3 ) ).join( ' ' ) }  nan ${ r.nan }  unlit ${ r.unlit }` );
 	if ( r.nan > 0 || r.area[ 1 ] <= 0 ) failed = true;
+	if ( r.glow ) { console.log( `        glow layer per m2 ${ r.glow.map( ( x ) => x.toFixed( 3 ) ).join( ' ' ) }` ); if ( ! ( r.glow[ 2 ] > r.glow[ 0 ] && r.glow[ 2 ] > 0 ) ) failed = true; }
 	if ( out ) { await page.waitForTimeout( 300 ); await page.screenshot( { path: `${ out }/bake_${ name }.png` } ); }
 	await page.close();
 

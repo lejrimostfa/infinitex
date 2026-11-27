@@ -45,26 +45,31 @@ const zeros = ( n ) => new StorageBufferAttribute( new Float32Array( Math.max( n
 // occluders  other static meshes that block light but take none.
 // sun        { direction: Vector3 towards the sun, color: Color times intensity }.
 // sky        Color, the sky's radiance (uniform).
+// layers     optional, instead of sun and sky: [ { name, sun, sky, emission } ].
+//            Each layer is baked apart and has a `gain` uniform, so the page
+//            can dim or tint it live (the sun's bounce, a window's glow).
+//            `emission` scales what the emissive surfaces give in that layer
+//            (material.emissive, or mesh.userData.bakeEmission as radiance).
 // maxEdge    metres. Longer edges of the baked meshes are cut first
 //            (subdivide.js); 0 leaves the meshes as they are.
-export function createVertexBake( renderer, { meshes, occluders = [], sun, sky = new Color( 0, 0, 0 ), bounces = 3, samples = 16, finalSamples = 64, smooth = 2, bias = 0.002, frameMs = 12, maxEdge = 0.5, onDone = () => {} } ) {
+export function createVertexBake( renderer, { meshes, occluders = [], sun = null, sky = new Color( 0, 0, 0 ), layers = null, bounces = 3, samples = 16, finalSamples = 128, smooth = 2, bias = 0.002, frameMs = 12, maxEdge = 0.5, onDone = () => {} } ) {
 
 	const t0 = performance.now();
 	const { R, T, recs, fans, mass, geometry, sceneTriangles } = prepare( meshes, occluders, maxEdge );
 
-	const bvh = new BVHComputeData( new Mesh( geometry ), { attributes: { position: 'vec4f', uv1: 'vec2f' } } );
+	const bvh = new BVHComputeData( new Mesh( geometry ), { attributes: { position: 'vec4f', uv1: 'vec2f', ixe: 'vec4f' } } );
 	bvh.update();
 	const prepareSeconds = ( performance.now() - t0 ) / 1000;
 
 	const recData = storage( new StorageBufferAttribute( recs, 4 ), 'vec4', recs.length / 4 ).toReadOnly();
 	const fanData = storage( new StorageBufferAttribute( fans, 4 ), 'uvec4', fans.length / 4 ).toReadOnly();
-	const prevAttr = zeros( R ), accumAttr = zeros( R ), lightAttr = zeros( R ), tmpAttr = zeros( R );
+	const prevAttr = zeros( R ), accumAttr = zeros( R ), tmpAttr = zeros( R );
 	const S = ( attr ) => storage( attr, 'vec4', attr.count );
-	const prev = S( prevAttr ), accum = S( accumAttr ), light = S( lightAttr ), tmp = S( tmpAttr );
+	const prev = S( prevAttr ), accum = S( accumAttr ), tmp = S( tmpAttr );
 
 	const u = {
 		sample: uniform( 0, 'uint' ), useCache: uniform( 0 ), useSun: uniform( 0 ),
-		toSun: uniform( new Vector3( 0, 1, 0 ) ), sun: uniform( new Color() ), sky: uniform( new Color() ), bias: uniform( bias ),
+		toSun: uniform( new Vector3( 0, 1, 0 ) ), sun: uniform( new Color() ), sky: uniform( new Color() ), emit: uniform( 0 ), bias: uniform( bias ),
 	};
 
 	const { raycastFirstHit, raycastAnyHit } = bvh.fns;
@@ -117,6 +122,17 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun, sky =
 			let v = ( u32( abs( tri ) ) - 1u ) * 3u;
 			let a = ${ attributes }[ v ].uv1;
 			return vec4f( a.x, ${ attributes }[ v + 1u ].uv1.x, ${ attributes }[ v + 2u ].uv1.x, a.y );
+
+		}
+	`;
+
+	// The radiance a hit triangle emits.
+	const emitted = wgslTagFn/* wgsl */`
+		// fn
+		fn ixBakeEmitted( tri: f32 ) -> vec3f {
+
+			let v = ( u32( abs( tri ) ) - 1u ) * 3u;
+			return ${ attributes }[ v ].ixe.xyz;
 
 		}
 	`;
@@ -179,13 +195,18 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun, sky =
 
 							valid.assign( 0 );
 
-						} ).ElseIf( u.useCache.greaterThan( 0 ).and( corner.x.greaterThanEqual( 0 ) ), () => {
+						} ).Else( () => {
 
-							const packed = uint( abs( corner.w ) ).sub( uint( 1 ) ).toVar();
-							const colour = vec3( float( packed.shiftRight( uint( 16 ) ).bitAnd( uint( 255 ) ) ), float( packed.shiftRight( uint( 8 ) ).bitAnd( uint( 255 ) ) ), float( packed.bitAnd( uint( 255 ) ) ) ).div( 255 );
-							const c0 = prev.element( uint( corner.x ) ).xyz, c1 = prev.element( uint( corner.y ) ).xyz, c2 = prev.element( uint( corner.z ) ).xyz;
-							const cached = c0.mul( float( 1 ).sub( hit.x ).sub( hit.y ) ).add( c1.mul( hit.x ) ).add( c2.mul( hit.y ) );
-							E.addAssign( colour.mul( cached ) );
+							If( u.emit.greaterThan( 0 ), () => { E.addAssign( emitted( hit.z ).mul( u.emit.mul( Math.PI ) ) ); } );
+							If( u.useCache.greaterThan( 0 ).and( corner.x.greaterThanEqual( 0 ) ), () => {
+
+								const packed = uint( abs( corner.w ) ).sub( uint( 1 ) ).toVar();
+								const colour = vec3( float( packed.shiftRight( uint( 16 ) ).bitAnd( uint( 255 ) ) ), float( packed.shiftRight( uint( 8 ) ).bitAnd( uint( 255 ) ) ), float( packed.bitAnd( uint( 255 ) ) ) ).div( 255 );
+								const c0 = prev.element( uint( corner.x ) ).xyz, c1 = prev.element( uint( corner.y ) ).xyz, c2 = prev.element( uint( corner.z ) ).xyz;
+								const cached = c0.mul( float( 1 ).sub( hit.x ).sub( hit.y ) ).add( c1.mul( hit.x ) ).add( c2.mul( hit.y ) );
+								E.addAssign( colour.mul( cached ) );
+
+							} );
 
 						} );
 
@@ -257,46 +278,67 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun, sky =
 
 	} )().computeKernel( [ 64 ] );
 
-	const kernels = { gather, clear, toPrev: resolve( prev ), toLight: resolve( light ), relax: [ relax( light, tmp ), relax( tmp, light ) ] };
+	// One light buffer a layer, with its own resolve and smoothing kernels.
+	const black = new Color( 0, 0, 0 );
+	const L = ( layers ?? [ { name: 'main', sun, sky, emission: 1 } ] ).map( ( spec ) => {
+
+		const attr = zeros( R ), light = S( attr );
+		return {
+			name: spec.name, spec, attr, gain: uniform( 1 ), tint: uniform( new Color( 1, 1, 1 ) ),
+			toLight: resolve( light ), relax: [ relax( light, tmp ), relax( tmp, light ) ],
+		};
+
+	} );
+	const kernels = { gather, clear, toPrev: resolve( prev ) };
 
 	let state = 'idle', jobs = [], done = 0, started = 0, seconds = 0;
 
 	function start() {
 
-		u.toSun.value.copy( sun.direction ).normalize();
-		u.sun.value.copy( sun.color );
-		u.sky.value.copy( sky );
-
-		const passes = [
-			{ samples, cache: 0, sun: 1 },
-			...Array.from( { length: bounces }, () => ( { samples, cache: 1, sun: 1 } ) ),
-			{ samples: finalSamples, cache: 1, sun: 0, final: true },
-		];
 		jobs = [];
 		let index = 0;
-		for ( const pass of passes ) {
+		for ( const layer of L ) {
 
-			jobs.push( () => renderer.compute( kernels.clear, R ) );
-			for ( let s = 0; s < pass.samples; s ++ ) {
+			const { sun: lsun = null, sky: lsky = black, emission = 0 } = layer.spec;
+			const set = () => {
 
-				const sample = index ++;
+				if ( lsun ) u.toSun.value.copy( lsun.direction ).normalize();
+				u.sun.value.copy( lsun ? lsun.color : black );
+				u.sky.value.copy( lsky ?? black );
+				u.emit.value = emission;
+
+			};
+			const passes = [
+				{ samples, cache: 0, sun: 1 },
+				...Array.from( { length: bounces }, () => ( { samples, cache: 1, sun: 1 } ) ),
+				{ samples: finalSamples, cache: 1, sun: 0, final: true },
+			];
+			for ( const pass of passes ) {
+
+				jobs.push( () => renderer.compute( kernels.clear, R ) );
+				for ( let s = 0; s < pass.samples; s ++ ) {
+
+					const sample = index ++;
+					jobs.push( () => {
+
+						set();
+						u.sample.value = sample; u.useCache.value = pass.cache; u.useSun.value = lsun ? pass.sun : 0;
+						renderer.compute( kernels.gather, R );
+
+					} );
+
+				}
+
 				jobs.push( () => {
 
-					u.sample.value = sample; u.useCache.value = pass.cache; u.useSun.value = pass.sun;
-					renderer.compute( kernels.gather, R );
+					if ( ! pass.final ) { renderer.compute( kernels.toPrev, R ); return; }
+					renderer.compute( layer.toLight, R );
+					// An even count ends in the layer's buffer.
+					for ( let k = 0; k < smooth * 2; k ++ ) renderer.compute( layer.relax[ k % 2 ], R );
 
 				} );
 
 			}
-
-			jobs.push( () => {
-
-				if ( ! pass.final ) { renderer.compute( kernels.toPrev, R ); return; }
-				renderer.compute( kernels.toLight, R );
-				// An even count ends in `light`.
-				for ( let k = 0; k < smooth * 2; k ++ ) renderer.compute( kernels.relax[ k % 2 ], R );
-
-			} );
 
 		}
 
@@ -336,20 +378,25 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun, sky =
 	const stats = { records: R, triangles: T, sceneTriangles, prepareSeconds };
 
 	// The record's light at each vertex: an irradiance.
-	const node = vertexStage( storage( lightAttr, 'vec4', lightAttr.count ).toReadOnly().element( uint( attribute( 'ixRec', 'float' ) ) ).xyz );
+	// The layers are summed in the vertex stage, each times its live gain and tint.
+	const rec = uint( attribute( 'ixRec', 'float' ) );
+	const node = vertexStage( L.map( ( l ) => storage( l.attr, 'vec4', l.attr.count ).toReadOnly().element( rec ).xyz.mul( l.tint ).mul( l.gain ) ).reduce( ( a, b ) => a.add( b ) ) );
+	const layerOf = ( name ) => ( typeof name === 'number' ? L[ name ] : L.find( ( l ) => l.name === name ) ) ?? L[ 0 ];
 
 	return {
 		node, stats, start, step,
+		// name -> { gain, tint }: live uniforms of each layer.
+		layers: Object.fromEntries( L.map( ( l ) => [ l.name, { gain: l.gain, tint: l.tint } ] ) ),
 		// The baked light replaces the material's light map slot: diffuse
 		// indirect light, weighed by the albedo like any irradiance.
 		applyTo( material ) { material.setupLightMap = () => new IrradianceNode( node ); material.needsUpdate = true; return material; },
 		// The records' light, for checks: Float32Array of R vec4.
-		async read() { return new Float32Array( await renderer.getArrayBufferAsync( lightAttr ) ); },
+		async read( layer = 0 ) { return new Float32Array( await renderer.getArrayBufferAsync( layerOf( layer ).attr ) ); },
 		// The baked light per square metre of surface (RGB), for checks: it
 		// does not depend on how finely the meshes are cut.
-		async areaMean() {
+		async areaMean( layer = 0 ) {
 
-			const d = await this.read(), sum = [ 0, 0, 0 ];
+			const d = await this.read( layer ), sum = [ 0, 0, 0 ];
 			let area = 0;
 			for ( let r = 0; r < R; r ++ ) { area += mass[ r ]; for ( let k = 0; k < 3; k ++ ) sum[ k ] += d[ r * 4 + k ] * mass[ r ]; }
 			return sum.map( ( x ) => x / Math.max( area, 1e-9 ) );
@@ -362,7 +409,7 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun, sky =
 			const queue = renderer.backend.device.queue;
 			await queue.onSubmittedWorkDone();
 			const t = performance.now();
-			for ( let k = 0; k < n; k ++ ) { u.sample.value = 1000 + k; u.useCache.value = 1; u.useSun.value = 1; renderer.compute( kernels.gather, R ); }
+			for ( let k = 0; k < n; k ++ ) { u.sample.value = 1000 + k; u.useCache.value = 1; u.useSun.value = sun ? 1 : 0; renderer.compute( kernels.gather, R ); }
 			await queue.onSubmittedWorkDone();
 			return ( performance.now() - t ) / n;
 
@@ -370,7 +417,7 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun, sky =
 		get state() { return state; },
 		get progress() { return state === 'baking' ? done / jobs.length : state === 'done' ? 1 : 0; },
 		get seconds() { return seconds; },
-		dispose() { for ( const k of [ gather, clear, kernels.toPrev, kernels.toLight, ...kernels.relax ] ) k.dispose(); bvh.dispose(); geometry.dispose(); },
+		dispose() { for ( const k of [ gather, clear, kernels.toPrev, ...L.flatMap( ( l ) => [ l.toLight, ...l.relax ] ) ] ) k.dispose(); bvh.dispose(); geometry.dispose(); },
 	};
 
 }
