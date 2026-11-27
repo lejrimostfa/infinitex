@@ -9,6 +9,7 @@
 //   ?light       the baked light alone, on grey
 //   ?nobake      the sun alone
 //   ?notaa       no temporal anti-aliasing
+//   ?noprobe     no reflections; ?plain  flat colours instead of the matters
 //   ?still       the clock stands (for stills and checks)
 //   ?notank      the plain glowing pane instead of the tank and the whale
 //   ?t=20        start the clock there (the whale is along the glass at 20 s)
@@ -16,18 +17,23 @@
 // Event bus: none of its own, a viewing page. The nav (nav.js) waits for __ix.ready.
 
 import * as THREE from 'three/webgpu';
-import { positionWorld, positionWorldDirection, vec3, mix, smoothstep, float, max } from 'three/tsl';
+import { positionWorld, positionWorldDirection, vec3, mix, smoothstep, float, max, uniform } from 'three/tsl';
 import './nav.js';
+import { createMaterial } from '../src/index.js';
+import { setTime } from '../src/core/clock.js';
 import { createStage } from './scene.js';
 import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { createVertexBake } from '../src/bake/vertexbake.js';
-import { buildBaths, HALL } from './thermes/building.js';
+import { buildBaths, HALL, oculi } from './thermes/building.js';
 import { createTank } from './thermes/tank.js';
+import { createProbe } from './thermes/probe.js';
+import { createStainedGlass } from './thermes/glass.js';
+import { createMosaic, MOSAIC_ALBEDO } from './thermes/mosaic.js';
 
 const params = new URLSearchParams( location.search );
 const ctx = await createStage( { forceWebGL: false } );
-ctx.renderer.toneMappingExposure = 2.4;
+ctx.renderer.toneMappingExposure = 3.0;
 const { renderer, scene, camera, controls } = ctx;
 ctx.floor.visible = false;
 document.getElementById( 'panel' ).style.display = 'none';
@@ -50,32 +56,45 @@ const SKY = new THREE.Color( 0.42, 0.62, 1.0 );
 
 }
 
-// Plain matters for now. `color` is what the bake bounces.
-const std = ( r, g, b, roughness ) => new THREE.MeshStandardNodeMaterial( { color: new THREE.Color().setRGB( r, g, b ), roughness } );
-const tile = [ 0.08, 0.36, 0.36 ], plaster = [ 0.8, 0.75, 0.66 ];
-const matters = {
-	floor: std( 0.7, 0.68, 0.64, 0.3 ),
-	// Glazed tile up to 3.6 m, a brass line, plaster above.
-	wall: std( 0.55, 0.6, 0.55, 0.6 ),
-	dome: std( ...plaster, 0.9 ),
-	pool: std( 0.1, 0.45, 0.5, 0.35 ),
-	columns: std( 0.74, 0.72, 0.68, 0.35 ),
-	beam: std( ...plaster, 0.85 ),
+// The matters (infinitex presets; ?plain: flat colours, to compare and to
+// measure). `albedo` is the mean colour the bake bounces.
+const PRESETS = {
+	// Floor: a warm cream marble. Benches and curb: white Carrara.
+	cream: { albedo: [ 0.7, 0.62, 0.5 ], preset: { family: 'stone', mode: 'marble', intent: 'cream marble, polished', color: '#e2d3b6', color2: '#c8b48f', vein_color: '#8c6b47', angle_deg: 20, veins: 0.7, vein_mm: 1.8, grain_mm: 0.5, polish: 1, scatter: 0.6, pores: 0.4, color_variation: 0.1, roughness: 0.7, seed: 5 } },
+	marble: { albedo: [ 0.68, 0.67, 0.64 ], preset: { family: 'stone', mode: 'marble', intent: 'Carrara marble, polished', color: '#d2d0cb', color2: '#acaba9', vein_color: '#4f4e4e', angle_deg: 35, veins: 0.8, vein_mm: 1.6, grain_mm: 0.5, polish: 1, scatter: 0.6, pores: 0.4, color_variation: 0.08, roughness: 0.7, seed: 2 } },
+	// Columns: imperial porphyry, deep purple red with pale crystals.
+	porphyry: { albedo: [ 0.24, 0.09, 0.1 ], preset: { family: 'stone', mode: 'granite', intent: 'imperial porphyry, polished', color: '#5c1d26', color2: '#c9a9a2', color3: '#3d1219', color4: '#1c090c', grain_mm: 3, quartz: 0.14, mica: 0.03, pink: 0.2, polish: 1, roughness: 0.7, seed: 4 } },
+	// The basin: a dark green marble with white veins. With still water over
+	// it, a mirror, not a swimming pool.
+	verde: { albedo: [ 0.05, 0.08, 0.07 ], preset: { family: 'stone', mode: 'marble', intent: 'verde antico, dark green marble, polished', color: '#16241e', color2: '#0c1512', vein_color: '#c9d2c6', angle_deg: 60, veins: 0.9, vein_mm: 2.2, grain_mm: 0.5, polish: 1, scatter: 0.2, pores: 0.3, color_variation: 0.12, roughness: 0.7, seed: 9 } },
+	plaster: { albedo: [ 0.7, 0.63, 0.5 ], preset: { family: 'stone', mode: 'plaster', intent: 'trowelled lime plaster, warm ivory', color: '#e0d2b4', color2: '#c4b592', trowel: 0.8, trowel_mm: 140, pores: 0.6, polish: 0.1, roughness: 0.85, color_variation: 0.08, seed: 7 } },
+	// The ring beam: gilded.
+	gold: { albedo: [ 0.3, 0.22, 0.08 ], preset: { family: 'metal', metal: 'gold', patina: 0, tarnish: 0.1, hammer_depth: 0.12, roughness: 0.2, scratches: 0.45, seed: 4 } },
+	terry: { albedo: [ 0.75, 0.72, 0.66 ], preset: { family: 'pile', mode: 'terry', color: '#ebe5d8', color2: '#bdb5a4', tuft_mm: 2.4, row_mm: 2, plies: 2, twist_mm: 2.2, fiber_um: 16, tuft_depth: 0.7, roughness: 0.9, sheen: 0.35, color_variation: 0.1 } },
+	// The dado: an ancient mosaic (thermes/mosaic.js), not a preset.
+	mosaic: { albedo: MOSAIC_ALBEDO, make: createMosaic },
 };
-{
+const USE = { floor: 'cream', columns: 'porphyry', curb: 'marble', benches: 'marble', dado: 'mosaic', pool: 'verde', wall: 'plaster', dome: 'plaster', beam: 'gold', towels: 'terry' };
+const made = {};
+const matterOf = ( part ) => {
 
-	const y = positionWorld.y, high = smoothstep( float( 3.58 ), float( 3.62 ), y );
-	matters.wall.colorNode = mix( vec3( ...tile ), vec3( ...plaster ), high );
-	matters.wall.roughnessNode = mix( float( 0.18 ), float( 0.9 ), high );
+	const key = USE[ part ], p = PRESETS[ key ];
+	if ( params.has( 'plain' ) ) return made[ key ] ??= new THREE.MeshStandardNodeMaterial( { color: new THREE.Color().setRGB( ...p.albedo ), roughness: 0.6 } );
+	if ( made[ key ] ) return made[ key ];
+	const m = p.make ? p.make() : createMaterial( p.preset ).material;
+	if ( params.has( 'noao' ) ) m.aoNode = null;
+	return made[ key ] = m;
 
-}
+};
 
 const { parts, pane, water } = buildBaths();
 const baked = [];
 for ( const [ name, geometry ] of Object.entries( parts ) ) {
 
-	const mesh = new THREE.Mesh( geometry, matters[ name ] );
+	geometry.computeTangents(); // the matters' relief needs them
+	const mesh = new THREE.Mesh( geometry, matterOf( name ) );
 	mesh.name = name;
+	mesh.userData.bakeAlbedo = new THREE.Color().setRGB( ...PRESETS[ USE[ name ] ].albedo );
 	mesh.castShadow = mesh.receiveShadow = true;
 	mesh.material.shadowSide = THREE.DoubleSide;
 	scene.add( mesh );
@@ -98,7 +117,7 @@ scene.add( paneMesh );
 const tank = params.has( 'notank' ) ? null : await createTank( { scene } );
 if ( ! tank ) paneMesh.visible = true;
 
-const waterMesh = new THREE.Mesh( water, new THREE.MeshStandardNodeMaterial( { color: new THREE.Color( 0.2, 0.55, 0.55 ), roughness: 0.05, transparent: true, opacity: 0.45, depthWrite: false } ) );
+const waterMesh = new THREE.Mesh( water, new THREE.MeshStandardNodeMaterial( { color: new THREE.Color( 0.01, 0.03, 0.03 ), roughness: 0.03, transparent: true, opacity: 0.6, depthWrite: false } ) );
 waterMesh.name = 'water';
 scene.add( waterMesh );
 
@@ -106,7 +125,7 @@ scene.add( waterMesh );
 const toSun = new THREE.Vector3( 0.32, 1, 0.42 ).normalize();
 const key = scene.children.find( ( o ) => o.isDirectionalLight && o.castShadow );
 key.color.set( 0xfff0dc );
-key.intensity = 14;
+key.intensity = 13; // strong enough to carry the glass colours, low enough not to wash them out
 key.position.copy( toSun ).multiplyScalar( 60 ).add( new THREE.Vector3( 0, 8, 0 ) );
 key.target.position.set( 0, 8, 0 );
 scene.add( key.target );
@@ -115,17 +134,27 @@ Object.assign( key.shadow.camera, { left: - 20, right: 20, top: 20, bottom: - 20
 key.shadow.camera.updateProjectionMatrix();
 key.shadow.bias = - 0.0004; key.shadow.normalBias = 0.03;
 
+// Stained glass in the small oculi (thermes/glass.js): the discs, and the
+// colour the sun takes through them, live and in the bake. ?noglass: clear.
+const stained = params.has( 'noglass' ) ? null : createStainedGlass( oculi() );
+if ( stained ) {
+
+	scene.add( stained.discs );
+	key.colorNode = uniform( key.color.clone().multiplyScalar( key.intensity ) ).mul( stained.tint( positionWorld, vec3( toSun.x, toSun.y, toSun.z ) ) );
+
+}
+
 const status = document.createElement( 'div' );
 status.style.cssText = 'position:fixed;left:12px;bottom:12px;font:12px ui-monospace,monospace;color:#e8e6e3;background:rgba(16,17,20,.82);padding:6px 9px;border-radius:6px';
 document.body.appendChild( status );
 
 const bake = createVertexBake( renderer, {
-	meshes: baked, occluders: [ paneMesh ], maxEdge: 0.6, finalSamples: 256,
+	meshes: baked, occluders: [ paneMesh ], maxEdge: 0.6, finalSamples: 256, tint: stained?.tint ?? null,
 	layers: [
 		{ name: 'day', sun: { direction: toSun, color: key.color.clone().multiplyScalar( key.intensity ) }, sky: SKY },
 		{ name: 'glow', emission: 1 },
 	],
-	onDone: ( { seconds, stats } ) => { status.textContent = `baked in ${ seconds.toFixed( 1 ) } s, ${ stats.records.toLocaleString() } vertices, ${ stats.sceneTriangles.toLocaleString() } triangles`; },
+	onDone: ( { seconds, stats } ) => { probeDue = 2; status.textContent = `baked in ${ seconds.toFixed( 1 ) } s, ${ stats.records.toLocaleString() } vertices, ${ stats.sceneTriangles.toLocaleString() } triangles`; },
 } );
 
 if ( params.has( 'light' ) ) {
@@ -137,17 +166,27 @@ if ( params.has( 'light' ) ) {
 
 } else if ( ! params.has( 'nobake' ) ) {
 
-	for ( const material of Object.values( matters ) ) bake.applyTo( material );
+	for ( const material of Object.values( made ) ) bake.applyTo( material );
 
 }
 
 if ( ! params.has( 'nobake' ) || params.has( 'light' ) ) bake.start();
 
+// Reflections: one cube map of the hall, taken when the baked light is in
+// (thermes/probe.js). Specular only, on every matter and on the pool's water.
+// ?noprobe: none.
+let probeDue = 0;
+const probe = params.has( 'noprobe' ) || params.has( 'light' ) ? null : createProbe( renderer, {
+	position: new THREE.Vector3( 0, 3.2, 0 ), min: new THREE.Vector3( - HALL.R, 0, - HALL.R ), max: new THREE.Vector3( HALL.R, HALL.crown, HALL.R ),
+} );
+if ( probe ) for ( const material of [ ...Object.values( made ), waterMesh.material ] ) probe.applyTo( material );
+
 const VIEWS = {
 	hall: { pos: [ 0.5, 1.7, 11.5 ], look: [ 0, 5.5, - 6 ] },
 	pool: { pos: [ 7.5, 1.7, 3 ], look: [ 0, 0.2, - 1 ] },
 	window: { pos: [ 1, 1.7, - 5.5 ], look: [ - 2, 4, - 13 ] },
-	alcove: { pos: [ 7.2, 1.6, 7.6 ], look: [ 10.6, 1.4, 10.4 ] },
+	alcove: { pos: [ 7.6, 1.6, 7.3 ], look: [ 11.2, 0.6, 10.9 ] },
+	towel: { pos: [ 10.75, 0.95, 11.3 ], look: [ 11.0, 0.6, 11.75 ] },
 	dome: { pos: [ 0, 1.2, 9 ], look: [ 0, 19, 0 ] },
 };
 function view( name ) {
@@ -174,9 +213,12 @@ renderer.setAnimationLoop( () => {
 	const now = performance.now(), dt = ( now - last ) / 1000;
 	if ( ! params.has( 'still' ) ) clock += dt;
 	last = now;
+	// Two frames after the bake, so the vertices' light is on screen first.
+	if ( probe && probeDue > 0 && -- probeDue === 0 ) probe.capture( scene, [ waterMesh ] );
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	// The glow breathes with the water, slowly.
 	bake.layers.glow.gain.value = params.has( 'still' ) ? 1 : 0.85 + 0.15 * Math.sin( clock * 0.7 ) * Math.sin( clock * 0.23 + 1 );
+	setTime( clock );
 	tank?.update( clock, params.has( 'still' ) ? 0 : dt );
 	kit.update( dt, {} );
 	stats.beginFrame();
@@ -187,4 +229,4 @@ renderer.setAnimationLoop( () => {
 
 } );
 
-window.__ix = { tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters, HALL, ready: true };
+window.__ix = { THREE, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, ready: true };

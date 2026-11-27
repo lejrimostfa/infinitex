@@ -50,9 +50,12 @@ const zeros = ( n ) => new StorageBufferAttribute( new Float32Array( Math.max( n
 //            can dim or tint it live (the sun's bounce, a window's glow).
 //            `emission` scales what the emissive surfaces give in that layer
 //            (material.emissive, or mesh.userData.bakeEmission as radiance).
+// tint       optional ( origin, direction ) => vec3 node: what the sun and the
+//            sky lose on their way in along that ray (stained glass in an
+//            opening). Pure TSL on its arguments, it runs in the compute stage.
 // maxEdge    metres. Longer edges of the baked meshes are cut first
 //            (subdivide.js); 0 leaves the meshes as they are.
-export function createVertexBake( renderer, { meshes, occluders = [], sun = null, sky = new Color( 0, 0, 0 ), layers = null, bounces = 3, samples = 16, finalSamples = 128, smooth = 2, bias = 0.002, frameMs = 12, maxEdge = 0.5, onDone = () => {} } ) {
+export function createVertexBake( renderer, { meshes, occluders = [], sun = null, sky = new Color( 0, 0, 0 ), layers = null, tint = null, bounces = 3, samples = 16, finalSamples = 128, smooth = 2, bias = 0.002, frameMs = 12, maxEdge = 0.5, onDone = () => {} } ) {
 
 	const t0 = performance.now();
 	const { R, T, recs, fans, mass, geometry, sceneTriangles } = prepare( meshes, occluders, maxEdge );
@@ -184,7 +187,7 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 					const hit = trace( origin, direction ).toVar();
 					If( hit.z.equal( 0 ), () => {
 
-						E.addAssign( u.sky.mul( Math.PI ) );
+						E.addAssign( tint ? u.sky.mul( Math.PI ).mul( tint( origin, direction ) ) : u.sky.mul( Math.PI ) );
 
 					} ).Else( () => {
 
@@ -217,7 +220,8 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 				const cosSun = dot( normal, u.toSun ).toVar();
 				If( u.useSun.greaterThan( 0 ).and( cosSun.greaterThan( 0 ) ).and( dot( u.toSun, face ).greaterThan( 0 ) ), () => {
 
-					E.addAssign( u.sun.mul( cosSun.mul( visibility( origin, u.toSun ) ) ) );
+					const sunHere = u.sun.mul( cosSun.mul( visibility( origin, u.toSun ) ) );
+					E.addAssign( tint ? sunHere.mul( tint( origin, u.toSun ) ) : sunHere );
 
 				} );
 

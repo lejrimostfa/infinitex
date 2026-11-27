@@ -98,14 +98,17 @@ function merge( geometries ) {
 
 const inAngle = ( a, from, to ) => { const d = ( ( a - from ) % ( 2 * Math.PI ) + 2 * Math.PI ) % ( 2 * Math.PI ); return d < ( ( to - from ) % ( 2 * Math.PI ) + 2 * Math.PI ) % ( 2 * Math.PI ); };
 
-// The wall, with its openings left out.
-function wall() {
+// The wall, with its openings left out: the tiled dado up to DADO (low),
+// or the plaster above it.
+export const DADO = 3.6;
+function wall( low ) {
 
 	const { R, wall: H } = HALL;
 	return surface( 180, 20, ( u, v ) => onWall( u * 2 * Math.PI, v * H ), {
 		keep: ( u, v ) => {
 
 			const a = u * 2 * Math.PI, y = v * H;
+			if ( ( y < DADO ) !== low ) return false;
 			if ( inAngle( a, WINDOW.from, WINDOW.to ) && y > WINDOW.sill && y < WINDOW.head ) return false;
 			for ( const n of NICHES ) if ( inAngle( a, n.at - n.half, n.at + n.half ) && y < n.height ) return false;
 			return true;
@@ -138,16 +141,25 @@ function niche( { at, half, height, depth } ) {
 // The dome and its oculi. The vertices round each small oculus are moved
 // onto its rim before the triangles inside are left out, so the holes are
 // round, not stepped.
-function dome() {
+// The dome's sphere and its small oculi (centre and radius of each), shared
+// with the stained glass (thermes/glass.js).
+export function oculi() {
 
 	const { R, wall: H, crown } = HALL;
 	const rise = crown - H, rho = ( R * R + rise * rise ) / ( 2 * rise ), centre = new THREE.Vector3( 0, crown - rho, 0 );
 	const polar = ( phi, a ) => new THREE.Vector3( Math.sin( phi ) * Math.sin( a ), Math.cos( phi ), Math.sin( phi ) * Math.cos( a ) ).multiplyScalar( rho ).add( centre );
-	const phi0 = Math.asin( 1.5 / rho ), phi1 = Math.asin( R / rho ) + ( centre.y > H ? 0 : 0 );
-	const phiBase = Math.acos( ( H - centre.y ) / rho );
 	const holes = [];
-	for ( let k = 0; k < 8; k ++ ) holes.push( { c: polar( 26 * DEG, ( k + 0.5 ) * 45 * DEG ), r: 0.5 } );
-	for ( let k = 0; k < 16; k ++ ) holes.push( { c: polar( 47 * DEG, k * 22.5 * DEG ), r: 0.42 } );
+	for ( let k = 0; k < 8; k ++ ) holes.push( { c: polar( 26 * DEG, ( k + 0.5 ) * 45 * DEG ), r: 0.75 } );
+	for ( let k = 0; k < 16; k ++ ) holes.push( { c: polar( 47 * DEG, k * 22.5 * DEG ), r: 0.62 } );
+	return { rho, centre, polar, holes };
+
+}
+
+function dome() {
+
+	const { wall: H } = HALL;
+	const { rho, centre, polar, holes } = oculi();
+	const phi0 = Math.asin( 1.5 / rho ), phiBase = Math.acos( ( H - centre.y ) / rho );
 	const g = surface( 384, 88, ( u, v ) => polar( phi0 + v * ( phiBase - phi0 ), u * 2 * Math.PI ), { face: centre } );
 	const P = g.attributes.position, N = g.attributes.normal, p = new THREE.Vector3(), d = new THREE.Vector3();
 	for ( let i = 0; i < P.count; i ++ ) {
@@ -184,8 +196,41 @@ function dome() {
 	}
 
 	g.setIndex( kept );
-	void phi1;
 	return g;
+
+}
+
+// A box without its under side: `c` the middle of its base, `sx` and `sz`
+// two level unit vectors, sizes in metres. Cut in squares of about 0.3 m.
+function box( c, sx, sz, w, h, d ) {
+
+	const at = ( x, y, z ) => c.clone().addScaledVector( sx, x ).addScaledVector( sz, z ).setY( c.y + y );
+	const n = ( l ) => Math.max( 1, Math.round( l / 0.3 ) ), inside = at( 0, h / 2, 0 ), o = { face: inside, away: true };
+	return merge( [
+		surface( n( w ), n( d ), ( u, v ) => at( ( u - 0.5 ) * w, h, ( v - 0.5 ) * d ), o ),
+		surface( n( w ), n( h ), ( u, v ) => at( ( u - 0.5 ) * w, v * h, - d / 2 ), o ),
+		surface( n( w ), n( h ), ( u, v ) => at( ( u - 0.5 ) * w, v * h, d / 2 ), o ),
+		surface( n( d ), n( h ), ( u, v ) => at( - w / 2, v * h, ( u - 0.5 ) * d ), o ),
+		surface( n( d ), n( h ), ( u, v ) => at( w / 2, v * h, ( u - 0.5 ) * d ), o ),
+	] );
+
+}
+
+// The alcoves' furniture: a marble bench along the back, a folded towel on it.
+function furniture() {
+
+	const benches = [], towels = [];
+	for ( const n of NICHES.filter( ( x ) => x.name.startsWith( 'alcove' ) ) ) {
+
+		const out = onWall( n.at, 0, 1 ), side = new THREE.Vector3( out.z, 0, - out.x );
+		const back = onWall( n.at - n.half, 0 ).lerp( onWall( n.at + n.half, 0 ), 0.5 ).addScaledVector( out, n.depth );
+		benches.push( box( back.clone().addScaledVector( out, - 0.32 ), side, out, 2.8, 0.46, 0.64 ) );
+		const seat = back.clone().addScaledVector( out, - 0.34 ).addScaledVector( side, 0.75 ).setY( 0.46 );
+		towels.push( box( seat, side, out, 0.52, 0.11, 0.36 ), box( seat.clone().setY( 0.57 ).addScaledVector( side, 0.02 ), side, out, 0.46, 0.09, 0.34 ) );
+
+	}
+
+	return { benches: merge( benches ), towels: merge( towels ) };
 
 }
 
@@ -195,7 +240,8 @@ export function buildBaths() {
 	const up = { face: new THREE.Vector3( 0, 100, 0 ) }, axis = ( y ) => new THREE.Vector3( 0, y, 0 );
 	const parts = {
 		floor: surface( 180, 16, ( u, v ) => onWall( u * 2 * Math.PI, 0, pool + v * ( R - pool ) ), up ),
-		wall: merge( [ wall(), ...NICHES.map( niche ) ] ),
+		dado: wall( true ),
+		wall: merge( [ wall( false ), ...NICHES.map( niche ) ] ),
 		dome: dome(),
 		pool: merge( [
 			surface( 96, 3, ( u, v ) => onWall( u * 2 * Math.PI, - poolDepth * v, pool ), { face: axis( - 0.6 ) } ),
@@ -215,6 +261,13 @@ export function buildBaths() {
 			surface( 180, 2, ( u, v ) => onWall( u * 2 * Math.PI, 8.4 + 0.6 * v, columns + 0.5 ), { face: axis( 8.7 ), away: true } ),
 		] ),
 	};
+	// The pool's curb: a marble ring 0.3 m high, 0.5 m wide.
+	parts.curb = merge( [
+		surface( 96, 2, ( u, v ) => onWall( u * 2 * Math.PI, 0.3, pool + v * 0.5 ), up ),
+		surface( 96, 1, ( u, v ) => onWall( u * 2 * Math.PI, 0.3 * v, pool + 0.5 ), { face: axis( 0.15 ), away: true } ),
+		surface( 96, 1, ( u, v ) => onWall( u * 2 * Math.PI, 0.3 * v, pool ), { face: axis( 0.15 ) } ),
+	] );
+	Object.assign( parts, furniture() );
 	// The pane of the aquarium, just behind the wall's face, and the water.
 	const pane = surface( 50, 1, ( u, v ) => onWall( WINDOW.from + u * ( WINDOW.to - WINDOW.from ), WINDOW.sill + v * ( WINDOW.head - WINDOW.sill ), R + 0.03 ) );
 	const water = surface( 64, 1, ( u, v ) => onWall( u * 2 * Math.PI, - 0.18, pool * v ), up );
