@@ -20,6 +20,7 @@
 // Event bus: none. buildBaths() returns meshes; the page lights them.
 
 import * as THREE from 'three/webgpu';
+import { buildFountain, WATER } from './fountain.js';
 
 export const HALL = { R: 22, ground: 14, wall: 22, crown: 44, pool: 9, poolDepth: 1.2, columns: 20.6, columnR: 0.8, columnH: 12.4, oculus: 3 };
 const DEG = Math.PI / 180;
@@ -56,7 +57,12 @@ function surface( nu, nv, f, { keep = null, face = new THREE.Vector3( 0, 5, 0 ),
 		const u = i / nu, v = j / nv, p = f( u, v );
 		a.copy( f( Math.min( 1, u + e ), v ) ).sub( f( Math.max( 0, u - e ), v ) );
 		b.copy( f( u, Math.min( 1, v + e ) ) ).sub( f( u, Math.max( 0, v - e ) ) );
-		n.crossVectors( a, b ).normalize();
+		n.crossVectors( a, b );
+		// Where the surface closes to a point (a disc's centre) it has no slope:
+		// the normal there looks at `face`. A zero normal gave a black pool: the
+		// occlusion pass read it as fully hidden.
+		if ( n.lengthSq() < 1e-14 ) n.copy( face ).sub( p ).multiplyScalar( away ? - 1 : 1 );
+		n.normalize();
 		const towards = a.copy( face ).sub( p ).dot( n ) * ( away ? - 1 : 1 );
 		if ( towards < 0 ) n.negate();
 		pos.push( p.x, p.y, p.z ); nrm.push( n.x, n.y, n.z ); uvs.push( u * Math.max( lenU, lu ), v * lv );
@@ -297,12 +303,13 @@ export function buildBaths() {
 	const spots = URNS.map( ( a ) => onWall( a, 0, R - 1.0 ) );
 	parts.urns = merge( spots.map( ( c ) => turned( c, scaled( URN, 1.3 ), 32 ) ) );
 	parts.plinths = merge( spots.map( ( c ) => turned( c, scaled( PLINTH, 1.3 ), 24 ) ) );
-	// A bronze fountain at the middle of the pool: a stem, a wide bowl, a finial.
-	parts.fountain = turned( new THREE.Vector3( 0, - poolDepth, 0 ), [ [ 1.1, 0 ], [ 1.1, 1.3 ], [ 0.5, 1.5 ], [ 0.32, 2.2 ], [ 0.5, 2.55 ], [ 1.9, 2.9 ], [ 1.96, 3.08 ], [ 1.75, 3.08 ], [ 0.3, 2.82 ], [ 0.14, 3.5 ], [ 0.22, 3.62 ], [ 0.02, 3.8 ] ], 48 );
+	// The bronze fountain at the middle of the pool (thermes/fountain.js); its water is not baked.
+	const fountain = buildFountain( poolDepth );
+	parts.fountain = fountain.solid;
 
 	// Not baked: the pane of the aquarium (just behind the wall's face), the water.
 	const pane = surface( 64, 1, ( u, v ) => onWall( WINDOW.from + u * ( WINDOW.to - WINDOW.from ), WINDOW.sill + v * ( WINDOW.head - WINDOW.sill ), R + 0.03 ) );
-	const water = surface( 96, 1, ( u, v ) => onWall( u * 2 * Math.PI, - 0.18, pool * v ), up );
-	return { parts, pane, water };
+	const water = surface( 96, 1, ( u, v ) => onWall( u * 2 * Math.PI, WATER, pool * v ), up );
+	return { parts, pane, water, fountain };
 
 }

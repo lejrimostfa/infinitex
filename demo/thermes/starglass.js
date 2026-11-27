@@ -1,6 +1,6 @@
 // The dome's inside in aventurine glass: a deep blue glass with flakes of
 // gold and mica held in its thickness, like stars in a night sky.
-//   surface   polished glass: it mirrors the hall (the probe)
+//   surface   softly polished glass: a sheen of the hall's light, no image
 //   body      blue, darker towards the crown, with faint clouds inside
 //   flakes    five layers, from 3 cm to 70 cm under the surface. The look
 //             up of a layer is made where the view ray reaches that depth,
@@ -74,9 +74,13 @@ export function createStarGlass( { halo = null, rings = null, ribs = 0, foot = 2
 
 	material.colorNode = mix( body, vec3( 1.0, 0.76, 0.33 ), ring );
 	material.metalnessNode = ring;
-	material.roughnessNode = mix( float( 0.07 ), float( 0.25 ), ring );
-	material.clearcoatNode = float( 1 );
-	material.clearcoatRoughnessNode = float( 0.04 );
+	// A soft polish, not a mirror. As a mirror the dome showed a second image
+	// of every rose beside it, and that image slid as the eye moved: it read
+	// as the glass lagging behind the camera. (The probe is projected on the
+	// hall's box, so on a dome the image was also in the wrong place.)
+	material.roughnessNode = mix( float( 0.42 ), float( 0.3 ), ring );
+	material.clearcoatNode = float( 0.25 );
+	material.clearcoatRoughnessNode = float( 0.35 );
 	// The flakes light themselves: their mirrors return the hall's light.
 	const light = stars.mul( ring.oneMinus() ).mul( 0.5 );
 	material.emissiveNode = halo ? light.add( halo ) : light;

@@ -42,6 +42,7 @@ import { createDust } from './thermes/dust.js';
 import { createStatues } from './thermes/statues.js';
 import { createPane } from './thermes/pane.js';
 import { createFps, POSTS } from './thermes/fps.js';
+import { rippled, streamMaterial } from './thermes/fountain.js';
 import { createMosquito } from './vehicles/mosquito.js';
 import { createFlyer } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
@@ -160,7 +161,7 @@ function pave( material ) {
 
 }
 
-const { parts, pane, water } = buildBaths();
+const { parts, pane, water, fountain } = buildBaths();
 const baked = [];
 for ( const [ name, geometry ] of Object.entries( parts ) ) {
 
@@ -217,6 +218,28 @@ if ( ! tank ) paneMesh.visible = true;
 const waterMesh = new THREE.Mesh( water, new THREE.MeshStandardNodeMaterial( { color: new THREE.Color( 0.01, 0.03, 0.03 ), roughness: 0.03, transparent: true, opacity: 0.6, depthWrite: false } ) );
 waterMesh.name = 'water';
 scene.add( waterMesh );
+// The fountain's water (thermes/fountain.js): rings spread over the pool from
+// where its streams land, with foam there; a rippled disc in each bowl; the
+// falling threads. ?stillwater: a flat pool, no streams.
+const fountainWater = [];
+if ( ! params.has( 'stillwater' ) ) {
+
+	rippled( waterMesh.material, fountain.impacts );
+	for ( const b of fountain.basins ) {
+
+		const disc = new THREE.Mesh( new THREE.CircleGeometry( b.r, 48 ).rotateX( - Math.PI / 2 ), rippled( waterMesh.material.clone(), [ [ 0, 0 ] ] ) );
+		disc.position.y = b.y;
+		disc.name = 'basin water';
+		scene.add( disc ); fountainWater.push( disc );
+
+	}
+
+	const streams = new THREE.Mesh( fountain.streams, streamMaterial() );
+	streams.name = 'streams';
+	streams.userData.noFocus = true;
+	scene.add( streams );
+
+}
 
 // The sun, through the oculi.
 // 50 degrees up: the light of the roses, 30 m up, lands across the hall.
@@ -308,7 +331,7 @@ let probeDue = 0;
 const probe = params.has( 'noprobe' ) || params.has( 'light' ) ? null : createProbe( renderer, {
 	position: new THREE.Vector3( 0, 5, 0 ), min: new THREE.Vector3( - HALL.R, 0, - HALL.R ), max: new THREE.Vector3( HALL.R, HALL.crown, HALL.R ),
 } );
-if ( probe ) for ( const material of [ ...Object.values( made ), waterMesh.material ] ) probe.applyTo( material );
+if ( probe ) for ( const material of [ ...Object.values( made ), waterMesh.material, ...fountainWater.map( ( m ) => m.material ) ] ) probe.applyTo( material );
 
 // The aquarium's pane: thick acrylic (thermes/pane.js). It needs the probe
 // for its reflections. ?nopane: an open hole, as before.
@@ -333,6 +356,8 @@ const VIEWS = {
 	column: { pos: [ 3.4, 1.5, 17.6 ], look: [ 5.2, 1.6, 19.8 ] },
 	floor: { pos: [ 9, 0.6, 14 ], look: [ 10, 0, 15.5 ] },
 	ground: { pos: [ 11, 0.5, 16 ], look: [ 0, 1, 3 ] },
+	fountain: { pos: [ 7.5, 1.7, 9.6 ], look: [ 0, 1.6, 0 ] },
+	water: { pos: [ 4.2, 1.2, 9.6 ], look: [ 1.5, - 0.2, 2 ] },
 };
 
 let fps = null; // the first-person walk, made once the kit exists
