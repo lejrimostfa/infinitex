@@ -275,7 +275,8 @@ export function buildBaths() {
 	const capY = columnH - 0.7 * k;
 
 	const parts = {
-		floor: surface( 180, 26, ( u, v ) => onWall( u * 2 * Math.PI, 0, pool + v * ( R - pool ) ), up ),
+		// Cut finely: the baked light's shadows (columns, urns, the fountain's rim) are held by its vertices.
+		floor: surface( 360, 40, ( u, v ) => onWall( u * 2 * Math.PI, 0, pool + v * ( R - pool ) ), up ),
 		dado: wall( 0, DADO ),
 		// The ground storey above the mosaic, with the niches behind it; then the gallery's wall.
 		wall: merge( [ wall( DADO, G ), ...NICHES.map( niche ) ] ),

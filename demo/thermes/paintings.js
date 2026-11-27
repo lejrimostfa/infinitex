@@ -45,7 +45,8 @@ export async function createPaintings( { path = new URL( '../assets/thermes/pain
 	const [ frieze, corner ] = await Promise.all( [ load( 'frame_frieze', false ), load( 'frame_corner', false ) ] );
 	const group = new THREE.Group();
 	group.name = 'paintings';
-	const baked = [], materials = {};
+	const baked = [], materials = {}, lights = [];
+	const housing = new THREE.MeshStandardNodeMaterial( { color: 0x1c1712, metalness: 0.8, roughness: 0.45 } ), lens = new THREE.MeshBasicNodeMaterial( { color: new THREE.Color( 3, 2.4, 1.5 ) } );
 	const behind = ( at ) => onWall( at * DEG, 8, R + 300 ); // every face of a frame looks away from it
 
 	// Gold leaf, a little worn; the carving comes from a height map.
@@ -65,6 +66,28 @@ export async function createPaintings( { path = new URL( '../assets/thermes/pain
 		return m;
 
 	};
+
+	// A weak projector: a small bronze can under the architrave, a warm
+	// narrow beam with its own shadow map (drawn once: nothing here moves).
+	// `radius`: what it must cover at its target, m. `lux`: the light it gives there.
+	function projector( from, to, radius, lux ) {
+
+		const d = from.distanceTo( to ), light = new THREE.SpotLight( 0xffd9a0, lux * d * d, 0, Math.min( 1.05, Math.atan( radius / d ) ), 0.65, 2 );
+		light.position.copy( from ); light.target.position.copy( to );
+		light.castShadow = true;
+		light.shadow.mapSize.set( 1024, 1024 );
+		light.shadow.camera.near = 0.4; light.shadow.camera.far = d + 6;
+		light.shadow.bias = - 0.0006; light.shadow.normalBias = 0.02;
+		const can = new THREE.Mesh( new THREE.CylinderGeometry( 0.09, 0.12, 0.3, 16 ).rotateX( Math.PI / 2 ), housing ), glass = new THREE.Mesh( new THREE.CircleGeometry( 0.08, 16 ), lens );
+		// The can sits just behind the light's point, so it does not shadow its own beam.
+		can.position.copy( from ).addScaledVector( to.clone().sub( from ).normalize(), - 0.2 ); can.lookAt( to );
+		glass.position.copy( from ).addScaledVector( to.clone().sub( from ).normalize(), - 0.045 ); glass.lookAt( to );
+		can.castShadow = glass.castShadow = false;
+		group.add( light, light.target, can, glass );
+		lights.push( light );
+		return light;
+
+	}
 
 	const plain = materials.frame = gilt( null );
 	const cartouche = materials.cartouche = gilt( texture( corner, uv() ).r, 0.05 );
@@ -93,8 +116,6 @@ export async function createPaintings( { path = new URL( '../assets/thermes/pain
 		linen.colorNode = paint.mul( mix( weave, float( 1 ), smoothstep( float( 0.25 ), float( 0.75 ), body ) ) );
 		linen.normalNode = bumpMap( body, float( 0.012 ) );
 		linen.roughnessNode = mix( float( 0.5 ), float( 0.3 ), body ); // varnished
-		// A picture light over each canvas (not modelled): a warm wash, stronger at the top.
-		linen.emissiveNode = linen.colorNode.mul( vec3( 1, 0.9, 0.72 ) ).mul( mix( float( 0.1 ), float( 0.2 ), q.y ) );
 		const canvas = new THREE.Mesh( g, linen );
 		canvas.name = 'painting ' + p.image;
 		canvas.userData.bakeAlbedo = new THREE.Color( 0.3, 0.3, 0.3 );
@@ -143,9 +164,10 @@ export async function createPaintings( { path = new URL( '../assets/thermes/pain
 
 		canvas.receiveShadow = true;
 		group.add( canvas ); baked.push( canvas );
+		projector( onWall( p.at * DEG, 12.28, HALL.columns - 0.8 ), put( 0, - p.h * 0.18, 0 ), Math.hypot( p.w, p.h ) / 2 * 1.15, 1.5 );
 
 	}
 
-	return { group, baked, materials };
+	return { group, baked, materials, lights, projector };
 
 }

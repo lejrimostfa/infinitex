@@ -33,7 +33,7 @@ import { createStage } from './scene.js';
 import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { createVertexBake } from '../src/bake/vertexbake.js';
-import { buildBaths, HALL, oculi } from './thermes/building.js';
+import { buildBaths, HALL, oculi, STATUE_BAYS } from './thermes/building.js';
 import { caustic, createTank } from './thermes/tank.js';
 import { createPaintings } from './thermes/paintings.js';
 import { createProbe } from './thermes/probe.js';
@@ -164,6 +164,7 @@ function pave( material ) {
 }
 
 const { parts, pane, water, fountain } = buildBaths();
+const spots = []; // the projectors (thermes/paintings.js)
 const baked = [];
 for ( const [ name, geometry ] of Object.entries( parts ) ) {
 
@@ -209,6 +210,10 @@ if ( ! params.has( 'nopaintings' ) ) {
 	scene.add( paintings.group );
 	Object.assign( made, paintings.materials );
 	for ( const m of paintings.baked ) { m.material.shadowSide = THREE.DoubleSide; baked.push( m ); }
+	// A projector in each alcove too, on its statue: the figure throws its shadow on the back wall.
+	const D = Math.PI / 180, on = ( a, y, r ) => new THREE.Vector3( r * Math.sin( a * D ), y, r * Math.cos( a * D ) );
+	if ( ! params.has( 'nostatues' ) ) for ( const a of [ ...STATUE_BAYS.nereid, ...STATUE_BAYS.dolphins ] ) paintings.projector( on( a, 8.1, HALL.R + 0.35 ), on( a, 2.3, HALL.R + 1.5 ), 2.2, 2.2 );
+	spots.push( ...paintings.lights );
 
 }
 
@@ -439,7 +444,7 @@ renderer.setAnimationLoop( () => {
 	// Two frames after the bake, so the vertices' light is on screen first.
 	// Nothing in the hall moves: the sun's shadow map is drawn for the first
 	// frames, then kept.
-	if ( frames ++ === 8 ) key.shadow.autoUpdate = false;
+	if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) l.shadow.autoUpdate = false; }
 	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); window.__ix.ready = true; }
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	// The glow breathes with the water, slowly.
