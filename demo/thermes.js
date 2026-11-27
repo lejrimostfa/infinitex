@@ -339,6 +339,7 @@ if ( ! params.has( 'stillwater' ) ) {
 	const streams = new THREE.Mesh( fountain.streams, streamMaterial( probe ) );
 	streams.name = 'streams';
 	streams.userData.noFocus = true;
+	streams.renderOrder = 3; // after the pool's water, which it is seen against
 	scene.add( streams, createSplash( fountain.landings ) );
 
 }
