@@ -96,11 +96,11 @@ export async function createTank( { scene } ) {
 
 	// Sand with dunes, a little ripple in its colour.
 	const sandBase = vec3( 0.78, 0.7, 0.52 ).mul( mx_worley_noise_float( vec3( positionWorld.x.mul( 1.3 ), positionWorld.z.mul( 3.1 ), 0 ) ).mul( 0.25 ).add( 0.8 ) );
-	add( sector( 96, 40, ( u, v ) => { const p = onRing( from + u * span, 0, R - 0.4 + v * ( depth + 0.4 ) ); p.y = dune( p.x, p.z ); return p; }, new THREE.Vector3( 0, 1000, 0 ) ), tankMaterial( sandBase, two ) );
+	add( sector( 96, 40, ( u, v ) => { const p = onRing( from + u * span, 0, R + 0.06 + v * ( depth - 0.06 ) ); p.y = dune( p.x, p.z ); return p; }, new THREE.Vector3( 0, 1000, 0 ) ), tankMaterial( sandBase, two ) );
 	// The far wall and the ends: dark rock that the haze swallows.
 	const rock = tankMaterial( vec3( 0.16, 0.17, 0.16 ), { caustics: 0, ...two } );
 	add( sector( 48, 8, ( u, v ) => onRing( from + u * span, floor - 1 + v * ( level - floor + 1 ), R + depth ) ), rock );
-	for ( const a of [ from, to ] ) add( sector( 8, 8, ( u, v ) => onRing( a, floor - 1 + v * ( level - floor + 1 ), R - 0.4 + u * ( depth + 0.4 ) ) ), rock );
+	for ( const a of [ from, to ] ) add( sector( 8, 8, ( u, v ) => onRing( a, floor - 1 + v * ( level - floor + 1 ), R + 0.06 + u * ( depth - 0.06 ) ) ), rock );
 	// Under the window's sill and over its head, the wall's back.
 	add( sector( 48, 2, ( u, v ) => onRing( from + u * span, floor - 1 + v * ( WINDOW.sill - floor + 1 ), R + 0.2 ) ), rock );
 	// The surface from below: bright where the light comes through.
@@ -112,7 +112,7 @@ export async function createTank( { scene } ) {
 
 	}
 
-	add( sector( 48, 12, ( u, v ) => onRing( from + u * span, level, R - 0.4 + v * ( depth + 0.4 ) ) ), surface );
+	add( sector( 48, 12, ( u, v ) => onRing( from + u * span, level, R + 0.06 + v * ( depth - 0.06 ) ) ), surface );
 
 	// Boulders on the sand.
 	const stone = tankMaterial( vec3( 0.3, 0.3, 0.27 ).mul( mx_worley_noise_float( positionWorld.mul( 0.8 ) ).mul( 0.5 ).add( 0.65 ) ) );
