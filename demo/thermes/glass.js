@@ -12,7 +12,7 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, abs, atan, cos, cross, float, max, mix, normalize, positionWorld, smoothstep, uniform, uniformArray, vec3, vec4 } from 'three/tsl';
+import { Fn, If, int, abs, atan, cos, cross, float, max, mix, normalize, positionWorld, smoothstep, uniform, uniformArray, vec3, vec4 } from 'three/tsl';
 
 // Ruby, cobalt, amber, emerald, violet: what each lets through.
 const PALETTE = [ [ 0.85, 0.06, 0.08 ], [ 0.06, 0.2, 0.9 ], [ 1.0, 0.62, 0.1 ], [ 0.06, 0.62, 0.25 ], [ 0.5, 0.14, 0.7 ] ];
@@ -25,6 +25,19 @@ export function createStainedGlass( { rho, centre, holes } ) {
 	const data = uniformArray( holes.map( ( h ) => new THREE.Vector4( h.c.x, h.c.y, h.c.z, h.r ) ), 'vec4' );
 	const palette = uniformArray( PALETTE.map( ( c ) => new THREE.Vector3( ...c ) ), 'vec3' );
 	const C = vec3( centre.x, centre.y, centre.z );
+
+	// The oculi stand on two rings, evenly spaced (building.js oculi()): 8 at
+	// half steps of 45 degrees, then 16 at steps of 22.5. So the nearest of
+	// each ring to a point of the dome follows from its angle round the axis.
+	// Two lookups a pixel, not a loop over all of them: the sun's colour is
+	// asked for on every lit pixel of the hall.
+	if ( N !== 24 ) throw new Error( 'glass.js near() expects the 8 + 16 oculi of building.js' );
+	const near = ( Q ) => {
+
+		const v = Q.sub( C ), turn = atan( v.x, v.z ).div( 2 * Math.PI ).add( 1 ).fract(); // 0..1 round the axis
+		return [ int( turn.mul( 8 ).floor() ).mod( 8 ), int( turn.mul( 16 ).round() ).mod( 16 ).add( 8 ) ];
+
+	};
 
 	// 1 below lo, 0 above hi. (smoothstep with its edges reversed is undefined
 	// on Metal: it gave negative light.)
@@ -70,7 +83,8 @@ export function createStainedGlass( { rho, centre, holes } ) {
 		// radius: a core of full light is kept.
 		const fade = ( radius ) => blur.mul( 1.6 ).min( radius.mul( 0.7 ) ).add( 1e-3 );
 		const out = vec4( 1, 1, 1, 0 ).toVar();
-		Loop( N, ( { i } ) => {
+		// Only the nearest oculus of each ring can hold the point (see near()).
+		for ( const i of near( Q ) ) {
 
 			const h = data.element( i ).toVar(), d = Q.sub( h.xyz ).toVar(), dist = d.length();
 			If( dist.lessThan( h.w ), () => {
@@ -80,7 +94,7 @@ export function createStainedGlass( { rho, centre, holes } ) {
 
 			} );
 
-		} );
+		}
 		// The central oculus, open: clear.
 		const dc = Q.sub( vec3( centre.x, centre.y + rho, centre.z ) ).length();
 		If( dc.lessThan( 1.5 ), () => { out.assign( vec4( 1, 1, 1, below( float( 1.5 ).sub( fade( float( 1.5 ) ) ), float( 1.5 ), dc ) ) ); } );
@@ -97,7 +111,7 @@ export function createStainedGlass( { rho, centre, holes } ) {
 	const halo = Fn( ( [ point ] ) => {
 
 		const sum = vec3( 0 ).toVar();
-		Loop( N, ( { i } ) => {
+		for ( const i of near( point ) ) {
 
 			const h = data.element( i ).toVar(), away = point.sub( h.xyz ).length().sub( h.w ).max( 0 );
 			If( away.lessThan( 2.5 ), () => {
@@ -107,7 +121,7 @@ export function createStainedGlass( { rho, centre, holes } ) {
 
 			} );
 
-		} );
+		}
 		return sum;
 
 	} );

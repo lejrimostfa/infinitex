@@ -262,18 +262,21 @@ view( params.get( 'view' ) ?? 'hall' );
 // The camera kit: walk, collisions, lens, adaptive resolution, GTAO inside
 // the lighting (it dims the baked light, not the sun). One static shadow
 // map instead of the cascades: nothing in the hall moves.
-const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { maxSpeed: 3, sun: key, shadows: false, gi: false, taa: ! params.has( 'notaa' ) } } );
+const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { maxSpeed: 3, sun: key, shadows: false, gi: false, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
 const { adaptive, lens, post } = kit;
 
 const stats = createStats( { renderer, camera, adaptive, post, backend: 'WebGPU' } );
-let clock = + ( params.get( 't' ) ?? 0 ), last = performance.now();
+let clock = + ( params.get( 't' ) ?? 0 ), last = performance.now(), frames = 0;
 renderer.setAnimationLoop( () => {
 
 	const now = performance.now(), dt = ( now - last ) / 1000;
 	if ( ! params.has( 'still' ) ) clock += dt;
 	last = now;
 	// Two frames after the bake, so the vertices' light is on screen first.
-	if ( probe && probeDue > 0 && -- probeDue === 0 ) probe.capture( scene, [ waterMesh ] );
+	// Nothing in the hall moves: the sun's shadow map is drawn for the first
+	// frames, then kept.
+	if ( frames ++ === 8 ) key.shadow.autoUpdate = false;
+	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); window.__ix.ready = true; }
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	// The glow breathes with the water, slowly.
 	beams?.update( clock );
@@ -292,4 +295,6 @@ renderer.setAnimationLoop( () => {
 
 } );
 
-window.__ix = { THREE, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, ready: true };
+window.__ix = { THREE, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
+// `ready` turns true once the light is baked and the reflections are taken:
+// tests and the perf tool then measure the finished page, not the bake.
