@@ -42,7 +42,7 @@ import { createDust } from './thermes/dust.js';
 import { createStatues } from './thermes/statues.js';
 import { createPane } from './thermes/pane.js';
 import { createFps, POSTS } from './thermes/fps.js';
-import { rippled, streamMaterial } from './thermes/fountain.js';
+import { createSplash, rippled, streamMaterial } from './thermes/fountain.js';
 import { createMosquito } from './vehicles/mosquito.js';
 import { createFlyer } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
@@ -234,10 +234,6 @@ if ( ! params.has( 'stillwater' ) ) {
 
 	}
 
-	const streams = new THREE.Mesh( fountain.streams, streamMaterial() );
-	streams.name = 'streams';
-	streams.userData.noFocus = true;
-	scene.add( streams );
 
 }
 
@@ -336,6 +332,16 @@ if ( probe ) for ( const material of [ ...Object.values( made ), waterMesh.mater
 // The aquarium's pane: thick acrylic (thermes/pane.js). It needs the probe
 // for its reflections. ?nopane: an open hole, as before.
 if ( tank && ! params.has( 'nopane' ) ) { paneMesh.material = createPane( { probe } ); paneMesh.visible = true; paneMesh.castShadow = false; paneMesh.renderOrder = 2; }
+
+// The fountain's falls and splash (thermes/fountain.js): after the probe, whose light they take.
+if ( ! params.has( 'stillwater' ) ) {
+
+	const streams = new THREE.Mesh( fountain.streams, streamMaterial( probe ) );
+	streams.name = 'streams';
+	streams.userData.noFocus = true;
+	scene.add( streams, createSplash( fountain.landings ) );
+
+}
 
 const VIEWS = {
 	// Coming in from the vestibule: the dark passage, then the hall.

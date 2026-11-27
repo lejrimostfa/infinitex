@@ -6,9 +6,10 @@
 //   finial   a bud on top, where the water wells up
 // And its water:
 //   basins   a disc of water in each bowl, rippled
-//   streams  a thread of water from each lobe of a bowl down to the next
-//            level, on the arc a falling drop follows; it breaks up as it
-//            falls (the stream is cut by a noise that runs down it)
+//   falls    from each lobe of a bowl a thin sheet of water down to the next
+//            level, on the arc a falling drop follows: a glassy sheet at the
+//            lip, then threads, then beads (streamMaterial)
+//   splash   drops thrown up where each fall lands (createSplash)
 //   impacts  where the lower streams meet the pool: rings spread from there
 //            over the pool, and the water is white with foam (the pool's
 //            material reads `impacts`, see ripples())
@@ -18,7 +19,7 @@
 // Event bus: none. The streams read the shared clock (src/core/clock.js).
 
 import * as THREE from 'three/webgpu';
-import { cos, exp, float, mix, mx_noise_float, positionWorld, smoothstep, transformNormalToView, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, cameraWorldMatrix, cos, exp, float, hash, instanceIndex, int, mix, mx_noise_float, normalView, positionLocal, positionViewDirection, positionWorld, sin, smoothstep, step, transformNormalToView, uniformArray, uv, vec2, vec3 } from 'three/tsl';
 import { ixTime } from '../../src/core/clock.js';
 
 export const WATER = - 0.18;
@@ -84,18 +85,23 @@ export function buildFountain( poolDepth ) {
 	};
 	add( LOWER, WATER ); add( UPPER, 3.2 - poolDepth );
 
-	// The streams: one tube each, 14 rings along the fall. uv: x round, y the time since it left, s.
-	const sp = [], su = [], si = [];
-	for ( const f of falls ) {
+	// The falls: one ribbon each, along the arc of a falling drop. A sheet as
+	// wide as the lobe's lip where it leaves, drawn in by surface tension as
+	// it falls. uv: x across (-1 to 1), y the time since the water left (s);
+	// `fall`: ( its whole time of fall, a seed ).
+	const sp = [], su = [], sf = [], si = [];
+	falls.forEach( ( f, n ) => {
 
-		const base = sp.length / 3, RINGS = 14, SEG = 6, out = [ Math.sin( f.a ), Math.cos( f.a ) ];
+		const base = sp.length / 3, RINGS = 22, SEG = 6, out = [ Math.sin( f.a ), Math.cos( f.a ) ];
+		const lip = 0.5 * f.r0 * Math.PI / ( f.landY === WATER ? LOWER.lobes : UPPER.lobes ); // half the lip's width
 		for ( let k = 0; k <= RINGS; k ++ ) {
 
-			const t = f.fall * k / RINGS, r = f.r0 + 0.55 * t, y = f.y0 - 4.905 * t * t, thick = 0.022 + 0.012 * k / RINGS;
+			const t = f.fall * k / RINGS, r = f.r0 + 0.55 * t, y = f.y0 - 4.905 * t * t;
+			const drawn = Math.min( 1, t / 0.22 ), half = lip * ( 1 - 0.72 * drawn * drawn * ( 3 - 2 * drawn ) );
 			for ( let s = 0; s <= SEG; s ++ ) {
 
-				const w = s / SEG * 2 * Math.PI, cx = Math.cos( w ) * thick, cy = Math.sin( w ) * thick;
-				sp.push( r * out[ 0 ] + out[ 1 ] * cx, y + cy, r * out[ 1 ] - out[ 0 ] * cx ); su.push( s / SEG, t );
+				const x = s / SEG * 2 - 1, bow = ( 1 - x * x ) * 0.03; // a little bowed outwards
+				sp.push( ( r + bow ) * out[ 0 ] + out[ 1 ] * x * half, y, ( r + bow ) * out[ 1 ] - out[ 0 ] * x * half ); su.push( x, t ); sf.push( f.fall, n * 7.31 );
 
 			}
 
@@ -103,14 +109,15 @@ export function buildFountain( poolDepth ) {
 
 		for ( let k = 0; k < RINGS; k ++ ) for ( let s = 0; s < SEG; s ++ ) { const q = base + k * ( SEG + 1 ) + s; si.push( q, q + 1, q + SEG + 2, q, q + SEG + 2, q + SEG + 1 ); }
 
-	}
+	} );
 
 	const streams = new THREE.BufferGeometry();
 	streams.setAttribute( 'position', new THREE.Float32BufferAttribute( sp, 3 ) );
 	streams.setAttribute( 'uv', new THREE.Float32BufferAttribute( su, 2 ) );
+	streams.setAttribute( 'fall', new THREE.Float32BufferAttribute( sf, 2 ) );
 	streams.setIndex( si );
 	streams.computeVertexNormals();
-	return { solid, streams, impacts, basins: [ { r: 1.75, y: 3.17 - poolDepth }, { r: 0.8, y: 4.58 - poolDepth } ] };
+	return { solid, streams, impacts, landings: falls.map( ( f ) => [ ( f.r0 + 0.55 * f.fall ) * Math.sin( f.a ), f.landY, ( f.r0 + 0.55 * f.fall ) * Math.cos( f.a ) ] ), basins: [ { r: 1.75, y: 3.17 - poolDepth }, { r: 0.8, y: 4.58 - poolDepth } ] };
 
 }
 
@@ -147,16 +154,72 @@ export function rippled( material, impacts ) {
 
 }
 
-// The falling water: bright threads that break into drops as they fall.
-export function streamMaterial() {
+// The falling water. What a thin sheet of water does as it falls:
+//   sheet    whole and glassy at the lip
+//   strands  it gathers into threads (more of them, thinner, lower down)
+//   drops    the threads break into beads before they land
+// The pattern is a function of ( time since the water left - clock ): a
+// feature then moves down at the speed of a falling drop, faster and faster,
+// instead of sliding at one speed.
+// Coverage is stochastic (alpha hash): with the temporal filter the water is
+// soft and see-through, with no sorting. It takes its light from the hall
+// (the probe): bright glints where a strand turns towards a window.
+export function streamMaterial( probe = null ) {
 
 	const material = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide } );
-	const fallen = uv().y; // seconds since the water left the bowl
-	// A noise that runs down with the water: whole at the lip, more holes lower.
-	const broken = mx_noise_float( vec3( uv().x.mul( 3 ), fallen.mul( 9 ).sub( ixTime.mul( 6 ) ), positionWorld.x.add( positionWorld.z ).mul( 3 ) ) ).mul( 0.5 ).add( 0.5 );
-	material.colorNode = mix( vec3( 0.42, 0.5, 0.52 ), vec3( 0.8, 0.86, 0.88 ), broken ).mul( 0.9 );
-	material.opacityNode = smoothstep( float( 0.05 ), float( 0.5 ), fallen ).mul( 0.62 ).oneMinus().sub( broken.oneMinus().mul( 0.9 ) ).add( 0.45 );
-	material.alphaTest = 0.5;
+	const x = uv().x, t = uv().y, total = attribute( 'fall', 'vec2' ).x, seed = attribute( 'fall', 'vec2' ).y;
+	const along = t.div( total ); // 0 at the lip, 1 at the landing
+	const moving = t.sub( ixTime );
+	// Threads: finer and more numerous as the sheet falls.
+	const strands = mx_noise_float( vec3( x.mul( along.mul( 7 ).add( 2.5 ) ).add( seed ), moving.mul( 5 ), seed ) ).mul( 0.5 ).add( 0.5 );
+	// Beads: a quick grain along the fall, only low down.
+	const beads = mx_noise_float( vec3( x.mul( 9 ).add( seed ), moving.mul( 34 ), seed.add( 3 ) ) ).mul( 0.5 ).add( 0.5 );
+	const whole = smoothstep( float( 0.05 ), float( 0.4 ), along ).oneMinus(); // the glassy sheet at the lip
+	const broken = smoothstep( float( 0.55 ), float( 0.95 ), along );
+	const edge = x.mul( x ).oneMinus().pow( 0.6 );
+	const cover = mix( strands.mul( 1.5 ).sub( 0.32 ), float( 0.85 ), whole ).mul( mix( float( 1 ), beads.mul( 1.7 ).sub( 0.3 ), broken ) ).mul( edge ).mul( along.mul( 0.35 ).oneMinus() );
+	material.opacityNode = cover.clamp( 0, 1 );
+	material.alphaHash = true;
+	// Light: a dim body, bright where the strand's side catches the hall.
+	const glint = strands.sub( 0.5 ).abs().mul( 2 ).oneMinus().pow( 3 );
+	const body = vec3( 0.2, 0.26, 0.28 );
+	if ( probe ) {
+
+		const tilt = vec3( strands.sub( 0.5 ).mul( 1.4 ), 0.3, beads.sub( 0.5 ).mul( 0.6 ) );
+		const seen = positionViewDirection.negate().reflect( normalView.add( tilt ).normalize() ).transformDirection( cameraWorldMatrix );
+		material.colorNode = body.mul( 0.5 ).add( probe.sample( seen, float( 0.12 ) ).mul( 0.9 ) ).add( vec3( 0.7, 0.78, 0.8 ).mul( glint ).mul( 0.5 ) );
+
+	} else material.colorNode = body.add( vec3( 0.7, 0.78, 0.8 ).mul( glint ) );
+	// The sheet shivers.
+	material.positionNode = positionLocal.add( vec3( sin( moving.mul( 9 ).add( seed ) ), 0, cos( moving.mul( 7 ).add( seed ) ) ).mul( along.mul( 0.012 ) ) );
 	return material;
+
+}
+
+// The splash: drops thrown up where each fall lands, on short arcs, again
+// and again. `landings`: [ x, y, z ] of each. One small sprite a drop; where
+// it is follows from the clock alone.
+export function createSplash( landings, perFall = 16 ) {
+
+	const count = landings.length * perFall;
+	const where = uniformArray( landings.map( ( p ) => new THREE.Vector3( ...p ) ), 'vec3' );
+	const i = float( instanceIndex ), h = ( k ) => hash( i.mul( 5 ).add( k ) );
+	const at = where.element( int( i.div( perFall ).floor() ) );
+	const life = h( 0 ).mul( 0.25 ).add( 0.3 ); // seconds in the air
+	const age = ixTime.div( life ).add( h( 1 ) ).fract().mul( life );
+	const turn = h( 2 ).mul( 2 * Math.PI ), speed = h( 3 ).mul( 0.7 ).add( 0.25 ), up = h( 4 ).mul( 1.1 ).add( 0.9 );
+	const place = at.add( vec3( sin( turn ).mul( speed ).mul( age ), up.mul( age ).sub( age.mul( age ).mul( 4.905 ) ), cos( turn ).mul( speed ).mul( age ) ) );
+	const material = new THREE.SpriteNodeMaterial();
+	material.positionNode = place;
+	material.scaleNode = h( 3 ).mul( 0.014 ).add( 0.008 );
+	material.colorNode = vec3( 0.75, 0.82, 0.84 ).mul( h( 4 ).mul( 0.6 ).add( 0.5 ) );
+	// Round, and gone when it falls back under the surface it rose from.
+	material.opacityNode = uv().sub( 0.5 ).length().mul( 2 ).oneMinus().mul( 2 ).clamp( 0, 1 ).mul( step( 0, place.y.sub( at.y ).add( 0.01 ) ) );
+	material.alphaTest = 0.5;
+	const mesh = new THREE.InstancedMesh( new THREE.PlaneGeometry( 1, 1 ), material, count );
+	mesh.name = 'splash';
+	mesh.frustumCulled = false;
+	mesh.userData.noFocus = true;
+	return mesh;
 
 }
