@@ -17,7 +17,7 @@
 // Event bus: none. update( dt ) once per frame; look( pos, at ) to jump.
 
 import * as THREE from 'three/webgpu';
-import { COLUMNS, HALL, NICHES, STATUE_BAYS, URNS } from './building.js';
+import { COLUMNS, HALL, NICHES, PIERS, STATUE_BAYS, URNS } from './building.js';
 
 const DEG = Math.PI / 180, EYE = 1.7, BODY = 0.35;
 
@@ -25,6 +25,7 @@ const DEG = Math.PI / 180, EYE = 1.7, BODY = 0.35;
 export const POSTS = [
 	...COLUMNS.map( ( a ) => [ a, HALL.columns, 1.2 ] ), // the base is wider than the shaft
 	...URNS.map( ( a ) => [ a, HALL.R - 1.0, 0.62 ] ),
+	...PIERS.flatMap( ( a, i ) => [ 0.6, 2.2, 3.4 ].map( ( d ) => [ a + ( i ? 1 : - 1 ) * 1.5 * DEG, HALL.R - d, 1.3 ] ) ), // the piers beside the window
 	...[ ...STATUE_BAYS.nereid, ...STATUE_BAYS.dolphins ].map( ( d ) => [ d * DEG, HALL.R + 1.5, 0.8 ] ),
 ].map( ( [ a, r, radius ] ) => [ r * Math.sin( a ), r * Math.cos( a ), radius + BODY ] );
 

@@ -7,14 +7,16 @@
 // ( R sin a, y, R cos a ).
 //
 //   hall      round, 22 m in radius. Two storeys under the dome:
-//             0 - 14 m   the ground storey: a mosaic dado, eight deep niches
+//             0 - 14 m   the ground storey: a mosaic dado, six deep niches
 //                        and the door, between tall engaged columns
 //             14 - 22 m  the gallery: a walkway behind a balustrade and a
 //                        row of small columns
 //   dome      a hemisphere from 22 m to 44 m, an open oculus at the crown,
 //             sixteen rose windows near its foot
-//   window    a curved pane in the wall, 80 degrees wide (31 m) and 12.5 m
-//             high: the aquarium
+//   window    a curved pane in the wall, 168 degrees wide (64 m) and 20 m
+//             high: the aquarium. It takes the north half of the hall, from
+//             the floor's sill to the cornice under the dome. The colonnade
+//             and the gallery stop at a pier on each side of it.
 //   pool      9 m in radius, 1.2 m deep, a fountain at its centre
 //
 // Event bus: none. buildBaths() returns meshes; the page lights them.
@@ -24,20 +26,24 @@ import { buildFountain, WATER } from './fountain.js';
 
 export const HALL = { R: 22, ground: 14, wall: 22, crown: 44, pool: 9, poolDepth: 1.2, columns: 20.6, columnR: 0.8, columnH: 12.4, oculus: 3 };
 const DEG = Math.PI / 180;
+const inAngle = ( a, from, to ) => { const d = ( ( a - from ) % ( 2 * Math.PI ) + 2 * Math.PI ) % ( 2 * Math.PI ); return d < ( ( to - from ) % ( 2 * Math.PI ) + 2 * Math.PI ) % ( 2 * Math.PI ); };
 // Openings of the wall, on the wall's grid (2 degrees, 0.5 m).
-export const WINDOW = { from: 140 * DEG, to: 220 * DEG, sill: 1.0, head: 13.5 };
+export const WINDOW = { from: 96 * DEG, to: 264 * DEG, sill: 1.0, head: 21 };
 export const DADO = 4;
-// The door, then eight alcoves at the middle of each bay the window leaves free.
+// The door, then six alcoves at the middle of each bay the window leaves free.
 export const NICHES = [
 	{ name: 'vestibule', at: 0, half: 4 * DEG, height: 6, depth: 9 },
-	...[ 30, 60, 90, 120, - 30, - 60, - 90, - 120 ].map( ( d ) => ( { name: 'alcove' + d, at: d * DEG, half: 6 * DEG, height: 8.5, depth: 2.8 } ) ),
+	...[ 26, 52, 78, - 26, - 52, - 78 ].map( ( d ) => ( { name: 'alcove' + d, at: d * DEG, half: 6 * DEG, height: 8.5, depth: 2.8 } ) ),
 ];
 // A column at the edge of each bay, but none in front of the window.
-export const COLUMNS = Array.from( { length: 12 }, ( _, k ) => ( 15 + 30 * k ) * DEG ).filter( ( a ) => a < WINDOW.from - 2 * DEG || a > WINDOW.to + 2 * DEG );
+export const COLUMNS = [ 13, 39, 65, - 13, - 39, - 65 ].map( ( d ) => d * DEG );
+// The colonnade and the gallery run from one pier to the other, round the south.
+export const PIERS = [ WINDOW.from - 2.5 * DEG, WINDOW.to + 2.5 * DEG ];
+const SOUTH = ( a ) => ! inAngle( a, PIERS[ 0 ], PIERS[ 1 ] );
 // Alcoves with a statue, alcoves with a bench; urns flank the benches.
-export const STATUE_BAYS = { nereid: [ 30, - 30 ], dolphins: [ 90, - 90 ] };
-const BENCH_BAYS = [ 60, 120, - 60, - 120 ];
-export const URNS = BENCH_BAYS.flatMap( ( d ) => [ d - 10, d + 10 ] ).map( ( d ) => d * DEG );
+export const STATUE_BAYS = { nereid: [ 26, - 26 ], dolphins: [ 78, - 78 ] };
+const BENCH_BAYS = [ 52, - 52 ];
+export const URNS = BENCH_BAYS.flatMap( ( d ) => [ d - 8, d + 8 ] ).map( ( d ) => d * DEG );
 
 const onWall = ( a, y, r = HALL.R ) => new THREE.Vector3( r * Math.sin( a ), y, r * Math.cos( a ) );
 
@@ -114,7 +120,6 @@ function merge( geometries ) {
 
 }
 
-const inAngle = ( a, from, to ) => { const d = ( ( a - from ) % ( 2 * Math.PI ) + 2 * Math.PI ) % ( 2 * Math.PI ); return d < ( ( to - from ) % ( 2 * Math.PI ) + 2 * Math.PI ) % ( 2 * Math.PI ); };
 // Where the wall is open at angle a and height y.
 const isOpen = ( a, y ) => ( inAngle( a, WINDOW.from, WINDOW.to ) && y > WINDOW.sill && y < WINDOW.head ) || NICHES.some( ( n ) => inAngle( a, n.at - n.half, n.at + n.half ) && y < n.height );
 
@@ -254,8 +259,8 @@ function furniture() {
 
 // Scales a profile [ radius, height ]: radii by k, heights by h, lifted by y.
 const scaled = ( profile, k, h = k, y = 0 ) => profile.map( ( [ r, z ] ) => [ r * k, z * h + y ] );
-const ring = ( r0, r1, y, faceY, n = 2 ) => surface( 180, n, ( u, v ) => onWall( u * 2 * Math.PI, y, r0 + v * ( r1 - r0 ) ), { face: new THREE.Vector3( 0, faceY, 0 ) } );
-const tube = ( r, y0, y1, inward, n = 1 ) => surface( 180, n, ( u, v ) => onWall( u * 2 * Math.PI, y0 + v * ( y1 - y0 ), r ), { face: new THREE.Vector3( 0, ( y0 + y1 ) / 2, 0 ), away: ! inward } );
+const ring = ( r0, r1, y, faceY, n = 2, keep = null ) => surface( 180, n, ( u, v ) => onWall( u * 2 * Math.PI, y, r0 + v * ( r1 - r0 ) ), { face: new THREE.Vector3( 0, faceY, 0 ), keep: keep ? ( u ) => keep( u * 2 * Math.PI ) : null } );
+const tube = ( r, y0, y1, inward, n = 1, keep = null ) => surface( 180, n, ( u, v ) => onWall( u * 2 * Math.PI, y0 + v * ( y1 - y0 ), r ), { face: new THREE.Vector3( 0, ( y0 + y1 ) / 2, 0 ), away: ! inward, keep: keep ? ( u ) => keep( u * 2 * Math.PI ) : null } );
 
 export function buildBaths() {
 
@@ -284,17 +289,19 @@ export function buildBaths() {
 		bases: merge( feet.map( ( c ) => turned( c, scaled( BASE, k ), 36 ) ) ),
 		capitals: merge( feet.map( ( c ) => turned( c, scaled( CAPITAL, k, k, capY ), 36 ) ) ),
 		// What the columns carry: an architrave, then the cornice under the gallery.
-		architrave: merge( [ ring( columns - 1.0, columns + 1.0, columnH, - 1000 ), tube( columns - 1.0, columnH, G - 0.4, true, 2 ) ] ),
+		architrave: merge( [ ring( columns - 1.0, columns + 1.0, columnH, - 1000, 2, SOUTH ), tube( columns - 1.0, columnH, G - 0.4, true, 2, SOUTH ) ] ),
 		cornice: merge( [
 			turned( new THREE.Vector3(), [ [ R, DADO - 0.06 ], [ R - 0.06, DADO - 0.02 ], [ R - 0.04, DADO + 0.04 ], [ R - 0.14, DADO + 0.12 ], [ R - 0.14, DADO + 0.2 ], [ R, DADO + 0.26 ] ], 180, { inward: true, keep: ( a ) => ! isOpen( a, DADO ) } ),
-			turned( new THREE.Vector3(), [ [ columns - 1.0, G - 0.4 ], [ columns - 1.25, G - 0.3 ], [ columns - 1.2, G - 0.16 ], [ columns - 1.5, G - 0.04 ], [ columns - 1.5, G ] ], 180, { inward: true } ),
+			turned( new THREE.Vector3(), [ [ columns - 1.0, G - 0.4 ], [ columns - 1.25, G - 0.3 ], [ columns - 1.2, G - 0.16 ], [ columns - 1.5, G - 0.04 ], [ columns - 1.5, G ] ], 180, { inward: true, keep: SOUTH } ),
 			turned( new THREE.Vector3(), [ [ R, H - 0.7 ], [ R - 0.12, H - 0.6 ], [ R - 0.08, H - 0.42 ], [ R - 0.3, H - 0.2 ], [ R - 0.3, H - 0.05 ], [ R, H ] ], 180, { inward: true } ),
 		] ),
 		// The gallery: its floor from the cornice to the wall, a solid balustrade, small columns and their beam.
-		galleryFloor: ring( columns - 1.5, R, G, 1000, 5 ),
-		balustrade: merge( [ tube( columns - 1.5, G, G + 1.1, true, 2 ), tube( columns - 1.3, G, G + 1.1, false, 2 ), ring( columns - 1.5, columns - 1.3, G + 1.1, 1000, 1 ) ] ),
-		colonnettes: merge( Array.from( { length: 36 }, ( _, i ) => shaft( onWall( ( 5 + 10 * i ) * DEG, 0, columns - 1.4 ), 0.2, G + 1.1, G + 5.4, 14 ) ) ),
-		galleryBeam: merge( [ ring( columns - 1.75, columns - 1.05, G + 5.4, - 1000, 1 ), ring( columns - 1.75, columns - 1.05, G + 6, 1000, 1 ), tube( columns - 1.75, G + 5.4, G + 6, true ), tube( columns - 1.05, G + 5.4, G + 6, false ) ] ),
+		galleryFloor: merge( [ ring( columns - 1.5, R, G, 1000, 5, SOUTH ), ring( columns + 1.0, R, columnH, - 1000, 2, SOUTH ) ] ),
+		balustrade: merge( [ tube( columns - 1.5, G, G + 1.1, true, 2, SOUTH ), tube( columns - 1.3, G, G + 1.1, false, 2, SOUTH ), ring( columns - 1.5, columns - 1.3, G + 1.1, 1000, 1, SOUTH ) ] ),
+		colonnettes: merge( Array.from( { length: 36 }, ( _, i ) => ( 5 + 10 * i ) * DEG ).filter( ( a ) => SOUTH( a ) && SOUTH( a + 3 * DEG ) && SOUTH( a - 3 * DEG ) ).map( ( a ) => shaft( onWall( a, 0, columns - 1.4 ), 0.2, G + 1.1, G + 5.4, 14 ) ) ),
+		galleryBeam: merge( [ ring( columns - 1.75, columns - 1.05, G + 5.4, - 1000, 1, SOUTH ), ring( columns - 1.75, columns - 1.05, G + 6, 1000, 1, SOUTH ), tube( columns - 1.75, G + 5.4, G + 6, true, 1, SOUTH ), tube( columns - 1.05, G + 5.4, G + 6, false, 1, SOUTH ) ] ),
+		// A pier each side of the window, floor to cornice: the colonnade and the gallery end in it.
+		piers: merge( PIERS.map( ( a, i ) => { const out = onWall( a, 0, 1 ), side = new THREE.Vector3( out.z, 0, - out.x ); return box( onWall( a + ( i ? 1 : - 1 ) * 1.5 * DEG, 0, R - 1.9 ), side, out, 2.2, H - 0.7, 3.8 ); } ) ),
 	};
 	Object.assign( parts, furniture() );
 	// Tall bronze urns on stone plinths, either side of each bench alcove.
@@ -308,7 +315,7 @@ export function buildBaths() {
 	parts.fountain = fountain.solid;
 
 	// Not baked: the pane of the aquarium (just behind the wall's face), the water.
-	const pane = surface( 64, 1, ( u, v ) => onWall( WINDOW.from + u * ( WINDOW.to - WINDOW.from ), WINDOW.sill + v * ( WINDOW.head - WINDOW.sill ), R + 0.03 ) );
+	const pane = surface( 160, 1, ( u, v ) => onWall( WINDOW.from + u * ( WINDOW.to - WINDOW.from ), WINDOW.sill + v * ( WINDOW.head - WINDOW.sill ), R + 0.03 ) );
 	const water = surface( 96, 1, ( u, v ) => onWall( u * 2 * Math.PI, WATER, pool * v ), up );
 	return { parts, pane, water, fountain };
 

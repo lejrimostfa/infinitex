@@ -20,7 +20,7 @@ import { cameraPosition, exp, float, max, mix, mx_worley_noise_float, normalWorl
 import { HALL, WINDOW } from './building.js';
 import { createSealife } from './sealife.js';
 
-export const TANK = { depth: 32, floor: - 4, level: 19, from: WINDOW.from - 12 * Math.PI / 180, to: WINDOW.to + 12 * Math.PI / 180 };
+export const TANK = { depth: 32, floor: - 4, level: 24, from: WINDOW.from - 9 * Math.PI / 180, to: WINDOW.to + 9 * Math.PI / 180 };
 const time = uniform( 0 );
 const onRing = ( a, y, r ) => new THREE.Vector3( r * Math.sin( a ), y, r * Math.cos( a ) );
 
@@ -159,8 +159,18 @@ export async function createTank( { scene } ) {
 	// Its loop: an ellipse in the open water, clear of everything: with its
 	// fins spread (3.6 m each side) it keeps 4 m from the glass, 5 m from the
 	// far wall and more from the ends. One turn in 80 s, under 1 m/s.
-	const centre = onRing( Math.PI, 6.5, R + 16 ), RX = 13, RZ = 6.5, PERIOD = 90;
-	const at = ( t, out ) => { const w = t / PERIOD * 2 * Math.PI; return out.set( centre.x + Math.cos( w ) * RX, centre.y + Math.sin( w * 2 + 1 ) * 1.2, centre.z + Math.sin( w ) * RZ ); };
+	// It follows the glass: along the window 6.5 m behind the pane (its
+	// middle; a fin's tip comes to 3 m), a turn at each end, then back along
+	// the far side. One lap of about 190 m in 130 s: 1.5 m/s.
+	// Nearest the middle of the window at t = 0.75 PERIOD.
+	const centre = onRing( Math.PI, 9, R + 16 ), NEAR = R + 6.5, FAR = R + 23, SWEEP = 62 * Math.PI / 180, PERIOD = 130;
+	const at = ( t, out ) => {
+
+		const w = t / PERIOD * 2 * Math.PI, a = Math.PI + SWEEP * Math.cos( w );
+		const r = ( NEAR + FAR ) / 2 + ( FAR - NEAR ) / 2 * Math.tanh( 2.2 * Math.sin( w ) ) / Math.tanh( 2.2 );
+		return out.set( r * Math.sin( a ), centre.y + Math.sin( w * 2 + 1 ) * 1.5, r * Math.cos( a ) );
+
+	};
 	const here = new THREE.Vector3(), ahead = new THREE.Vector3();
 
 	// Schools of fish and kelp groves (sealife.js).
@@ -170,7 +180,7 @@ export async function createTank( { scene } ) {
 	function update( t, dt ) {
 
 		time.value = t;
-		at( t, here ); at( t + 0.5, ahead );
+		at( t, here ); at( t + 1.5, ahead );
 		whale.position.copy( here );
 		whale.lookAt( ahead ); // the model's nose is on +z
 		whale.rotateZ( Math.cos( t / PERIOD * 2 * Math.PI ) * 0.1 ); // leans into the turns at the ends

@@ -100,7 +100,7 @@ const PRESETS = {
 };
 // Marble carries the building, basalt the columns; gold only on the capitals
 // and the dome's ribs.
-const USE = { floor: 'cream', dado: 'mosaic', wall: 'plaster', upper: 'plaster', dome: 'plaster', pool: 'verde', curb: 'marble', columns: 'basalt', bases: 'marble', capitals: 'gold', architrave: 'marble', cornice: 'marble', galleryFloor: 'marble', balustrade: 'marble', colonnettes: 'basalt', galleryBeam: 'marble', benches: 'marble', towels: 'terry', urns: 'bronze', plinths: 'marble', fountain: 'bronze' };
+const USE = { floor: 'cream', dado: 'mosaic', wall: 'plaster', upper: 'plaster', dome: 'plaster', pool: 'verde', curb: 'marble', columns: 'basalt', bases: 'marble', capitals: 'gold', architrave: 'marble', cornice: 'marble', galleryFloor: 'marble', balustrade: 'marble', colonnettes: 'basalt', galleryBeam: 'marble', piers: 'basalt', benches: 'marble', towels: 'terry', urns: 'bronze', plinths: 'marble', fountain: 'bronze' };
 const made = {};
 const matterOf = ( part ) => {
 
@@ -356,9 +356,9 @@ const VIEWS = {
 	stars: { pos: [ 4, 1.7, 6 ], look: [ 11, 32, - 6 ] },
 	beam: { pos: [ 8, 1.5, 8 ], look: [ 2, 6, 1 ] },
 	gallery: { pos: [ - 6, 1.7, 10 ], look: [ - 19, 15, - 2 ] },
-	alcove: { pos: [ 13.5, 1.7, 9.5 ], look: [ 20, 2.2, 12 ] },
-	nereid: { pos: [ 7.5, 1.7, 13.5 ], look: [ 11.7, 3, 20.3 ] },
-	dolphins: { pos: [ 15, 1.7, 0.6 ], look: [ 23.5, 2.5, 0 ] },
+	alcove: { pos: [ 12, 1.7, 9 ], look: [ 18.5, 2.2, 14.5 ] },
+	nereid: { pos: [ 6.5, 1.7, 14 ], look: [ 10.3, 3, 21.1 ] },
+	dolphins: { pos: [ 14.5, 1.7, 3.5 ], look: [ 23, 2.5, 4.9 ] },
 	mosaic: { pos: [ 6, 1.5, 19.6 ], look: [ 7.2, 1.4, 21.4 ] },
 	column: { pos: [ 3.4, 1.5, 17.6 ], look: [ 5.2, 1.6, 19.8 ] },
 	floor: { pos: [ 9, 0.6, 14 ], look: [ 10, 0, 15.5 ] },
