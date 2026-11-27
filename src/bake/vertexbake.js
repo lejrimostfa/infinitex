@@ -28,131 +28,29 @@
 // 4 of the 8 storage buffers a compute stage may bind, so the records and
 // their fan ranges share one buffer.
 //
-// Limits of this first version: meshes must be tessellated finely enough by
-// the caller (a triangle only holds light at its corners), surfaces are
-// single sided, the sky is one colour.
+// Long edges are cut first (subdivide.js): a triangle only holds light at
+// its corners. Limit of this version: the sky is one colour.
 //
 // Event bus: none. The caller drives it with start() and step() and reads
 // `state`; `onDone` fires once per bake.
 
-import { BufferAttribute, BufferGeometry, Color, IrradianceNode, Matrix3, Mesh, StorageBufferAttribute, Vector3 } from 'three/webgpu';
+import { Color, IrradianceNode, Mesh, StorageBufferAttribute, Vector3 } from 'three/webgpu';
 import { Fn, If, Loop, attribute, cos, cross, dot, float, hash, instanceIndex, length, max, normalize, select, sin, sqrt, storage, uint, uniform, vec2, vec3, vec4, vertexStage, abs } from 'three/tsl';
 import { BVHComputeData, rayIntersectionResultStruct, rayStruct, wgslTagFn } from 'three-mesh-bvh/webgpu';
+import { prepare } from './records.js';
 
 const zeros = ( n ) => new StorageBufferAttribute( new Float32Array( Math.max( n, 2 ) * 4 ), 4 );
-
-// Welds the vertices of `meshes` and builds the fans. Pure CPU.
-function prepare( meshes, occluders ) {
-
-	const v = new Vector3(), n = new Vector3(), nm = new Matrix3();
-	const keyToRec = new Map();
-	const pos = [], nrm = []; // per record
-	const tris = []; // r0, r1, r2 per baked triangle
-	const bvhPos = [], bvhUv = []; // merged world triangles, 3 vertices each
-
-	const baked = new Set( meshes );
-	const all = [ ...meshes, ...occluders.filter( ( m ) => ! baked.has( m ) ) ];
-	const colour = new Color();
-
-	for ( const mesh of all ) {
-
-		mesh.updateWorldMatrix( true, false );
-		const g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal, index = g.index;
-		const isBaked = baked.has( mesh );
-		const flip = mesh.matrixWorld.determinant() < 0;
-		nm.getNormalMatrix( mesh.matrixWorld );
-
-		// The diffuse colour the bounces carry (metals have none).
-		const mat = mesh.material;
-		if ( mesh.userData.bakeAlbedo ) colour.copy( mesh.userData.bakeAlbedo );
-		else colour.copy( mat.color ?? new Color( 0.5, 0.5, 0.5 ) ).multiplyScalar( 1 - ( mat.metalness ?? 0 ) );
-		const packed = isBaked ? ( Math.round( Math.min( 1, colour.r ) * 255 ) << 16 | Math.round( Math.min( 1, colour.g ) * 255 ) << 8 | Math.round( Math.min( 1, colour.b ) * 255 ) ) : 0;
-
-		const world = new Float32Array( P.count * 3 );
-		const recOf = new Float32Array( P.count ).fill( - 1 );
-		for ( let i = 0; i < P.count; i ++ ) {
-
-			v.fromBufferAttribute( P, i ).applyMatrix4( mesh.matrixWorld ).toArray( world, i * 3 );
-			if ( ! isBaked ) continue;
-			n.fromBufferAttribute( N, i ).applyMatrix3( nm ).normalize();
-			const key = `${ Math.round( v.x * 1e3 ) },${ Math.round( v.y * 1e3 ) },${ Math.round( v.z * 1e3 ) },${ Math.round( n.x * 16 ) },${ Math.round( n.y * 16 ) },${ Math.round( n.z * 16 ) }`;
-			let r = keyToRec.get( key );
-			if ( r === undefined ) {
-
-				r = pos.length / 3;
-				keyToRec.set( key, r );
-				pos.push( v.x, v.y, v.z ); nrm.push( n.x, n.y, n.z );
-
-			}
-
-			recOf[ i ] = r;
-
-		}
-
-		if ( isBaked ) g.setAttribute( 'ixRec', new BufferAttribute( recOf, 1 ) );
-
-		const count = index ? index.count : P.count;
-		for ( let t = 0; t + 2 < count; t += 3 ) {
-
-			let i0 = index ? index.getX( t ) : t, i1 = index ? index.getX( t + 1 ) : t + 1, i2 = index ? index.getX( t + 2 ) : t + 2;
-			if ( flip ) [ i1, i2 ] = [ i2, i1 ];
-			for ( const i of [ i0, i1, i2 ] ) {
-
-				bvhPos.push( world[ i * 3 ], world[ i * 3 + 1 ], world[ i * 3 + 2 ] );
-				bvhUv.push( recOf[ i ], packed );
-
-			}
-
-			if ( ! isBaked ) continue;
-			const r0 = recOf[ i0 ], r1 = recOf[ i1 ], r2 = recOf[ i2 ];
-			if ( r0 === r1 || r1 === r2 || r2 === r0 ) continue;
-			tris.push( r0, r1, r2 );
-
-		}
-
-	}
-
-	// Fans: for each record, the two other corners of each of its triangles,
-	// in winding order.
-	const R = pos.length / 3, T = tris.length / 3;
-	const fanStart = new Uint32Array( R + 1 );
-	for ( let t = 0; t < T * 3; t ++ ) fanStart[ tris[ t ] + 1 ] ++;
-	for ( let r = 0; r < R; r ++ ) fanStart[ r + 1 ] += fanStart[ r ];
-	const fans = new Uint32Array( Math.max( T * 3, 2 ) * 4 ), fill = fanStart.slice( 0, R );
-	for ( let t = 0; t < T; t ++ ) for ( let k = 0; k < 3; k ++ ) {
-
-		const slot = fill[ tris[ t * 3 + k ] ] ++;
-		fans[ slot * 4 ] = tris[ t * 3 + ( k + 1 ) % 3 ];
-		fans[ slot * 4 + 1 ] = tris[ t * 3 + ( k + 2 ) % 3 ];
-
-	}
-
-	// Two items a record: position and fan start, normal and fan end
-	// (exact in a float up to 16 million fan entries).
-	const recs = new Float32Array( Math.max( R, 1 ) * 8 );
-	for ( let r = 0; r < R; r ++ ) {
-
-		recs.set( [ pos[ r * 3 ], pos[ r * 3 + 1 ], pos[ r * 3 + 2 ], fanStart[ r ], nrm[ r * 3 ], nrm[ r * 3 + 1 ], nrm[ r * 3 + 2 ], fanStart[ r + 1 ] ], r * 8 );
-
-	}
-
-	const geometry = new BufferGeometry();
-	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( bvhPos ), 3 ) );
-	geometry.setAttribute( 'uv1', new BufferAttribute( new Float32Array( bvhUv ), 2 ) );
-	geometry.setIndex( new BufferAttribute( Uint32Array.from( { length: bvhPos.length / 3 }, ( _, i ) => i ), 1 ) );
-
-	return { R, T, recs, fans, geometry, sceneTriangles: bvhPos.length / 9 };
-
-}
 
 // meshes     the meshes that take baked light (static, with normals).
 // occluders  other static meshes that block light but take none.
 // sun        { direction: Vector3 towards the sun, color: Color times intensity }.
 // sky        Color, the sky's radiance (uniform).
-export function createVertexBake( renderer, { meshes, occluders = [], sun, sky = new Color( 0, 0, 0 ), bounces = 3, samples = 16, finalSamples = 64, smooth = 2, bias = 0.002, frameMs = 30, onDone = () => {} } ) {
+// maxEdge    metres. Longer edges of the baked meshes are cut first
+//            (subdivide.js); 0 leaves the meshes as they are.
+export function createVertexBake( renderer, { meshes, occluders = [], sun, sky = new Color( 0, 0, 0 ), bounces = 3, samples = 16, finalSamples = 64, smooth = 2, bias = 0.002, frameMs = 12, maxEdge = 0.5, onDone = () => {} } ) {
 
 	const t0 = performance.now();
-	const { R, T, recs, fans, geometry, sceneTriangles } = prepare( meshes, occluders );
+	const { R, T, recs, fans, mass, geometry, sceneTriangles } = prepare( meshes, occluders, maxEdge );
 
 	const bvh = new BVHComputeData( new Mesh( geometry ), { attributes: { position: 'vec4f', uv1: 'vec2f' } } );
 	bvh.update();
@@ -268,30 +166,28 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun, sky =
 				If( dot( direction, face ).greaterThan( 0 ), () => {
 
 					const hit = trace( origin, direction ).toVar();
-					If( hit.z.lessThan( 0 ), () => {
+					If( hit.z.equal( 0 ), () => {
 
-						valid.assign( 0 );
-
-					} ).ElseIf( hit.z.greaterThan( 0 ), () => {
-
-						If( u.useCache.greaterThan( 0 ), () => {
-
-							const corner = corners( hit.z ).toVar();
-							If( corner.x.greaterThanEqual( 0 ), () => {
-
-								const packed = uint( corner.w ).toVar();
-								const colour = vec3( float( packed.shiftRight( uint( 16 ) ).bitAnd( uint( 255 ) ) ), float( packed.shiftRight( uint( 8 ) ).bitAnd( uint( 255 ) ) ), float( packed.bitAnd( uint( 255 ) ) ) ).div( 255 );
-								const c0 = prev.element( uint( corner.x ) ).xyz, c1 = prev.element( uint( corner.y ) ).xyz, c2 = prev.element( uint( corner.z ) ).xyz;
-								const cached = c0.mul( float( 1 ).sub( hit.x ).sub( hit.y ) ).add( c1.mul( hit.x ) ).add( c2.mul( hit.y ) );
-								E.addAssign( colour.mul( cached ) );
-
-							} );
-
-						} );
+						E.addAssign( u.sky.mul( Math.PI ) );
 
 					} ).Else( () => {
 
-						E.addAssign( u.sky.mul( Math.PI ) );
+						// A back face of a one sided surface: the point is
+						// inside geometry.
+						const corner = corners( hit.z ).toVar();
+						If( hit.z.lessThan( 0 ).and( corner.w.greaterThan( 0 ) ), () => {
+
+							valid.assign( 0 );
+
+						} ).ElseIf( u.useCache.greaterThan( 0 ).and( corner.x.greaterThanEqual( 0 ) ), () => {
+
+							const packed = uint( abs( corner.w ) ).sub( uint( 1 ) ).toVar();
+							const colour = vec3( float( packed.shiftRight( uint( 16 ) ).bitAnd( uint( 255 ) ) ), float( packed.shiftRight( uint( 8 ) ).bitAnd( uint( 255 ) ) ), float( packed.bitAnd( uint( 255 ) ) ) ).div( 255 );
+							const c0 = prev.element( uint( corner.x ) ).xyz, c1 = prev.element( uint( corner.y ) ).xyz, c2 = prev.element( uint( corner.z ) ).xyz;
+							const cached = c0.mul( float( 1 ).sub( hit.x ).sub( hit.y ) ).add( c1.mul( hit.x ) ).add( c2.mul( hit.y ) );
+							E.addAssign( colour.mul( cached ) );
+
+						} );
 
 					} );
 
@@ -404,25 +300,36 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun, sky =
 
 		}
 
-		state = 'baking'; done = 0; started = performance.now();
+		state = 'baking'; done = 0; batch = 1; started = performance.now();
 
 	}
 
-	// Runs jobs until `frameMs` of CPU time is spent (GPU work is queued, so
-	// this bounds the submissions per frame, not the GPU time).
+	// Submits jobs, then waits for the GPU to finish them before the next
+	// batch. The batch grows or shrinks so its GPU time stays near `frameMs`.
+	// The first batch is one job: it pays the shader compilation, measured
+	// apart in stats.compileSeconds.
+	let busy = false, batch = 1, first = true;
 	function step() {
 
-		if ( state !== 'baking' ) return;
-		const until = performance.now() + frameMs;
-		let ran = 0;
-		while ( done < jobs.length && ( ran < 2 || performance.now() < until ) && ran < 8 ) { jobs[ done ++ ](); ran ++; }
-		if ( done === jobs.length ) {
+		if ( state !== 'baking' || busy ) return;
+		const t = performance.now(), n = Math.min( batch, jobs.length - done );
+		for ( let k = 0; k < n; k ++ ) jobs[ done ++ ]();
+		busy = true;
+		renderer.backend.device.queue.onSubmittedWorkDone().then( () => {
 
-			state = 'done';
-			seconds = ( performance.now() - started ) / 1000;
-			onDone( { seconds, stats } );
+			busy = false;
+			const ms = performance.now() - t;
+			if ( first ) { first = false; stats.compileSeconds = ms / 1000; }
+			else batch = Math.max( 1, Math.min( 64, Math.round( batch * frameMs / Math.max( ms, 1 ) ) ) );
+			if ( done === jobs.length && state === 'baking' ) {
 
-		}
+				state = 'done';
+				seconds = ( performance.now() - started ) / 1000;
+				onDone( { seconds, stats } );
+
+			}
+
+		} );
 
 	}
 
@@ -438,6 +345,16 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun, sky =
 		applyTo( material ) { material.setupLightMap = () => new IrradianceNode( node ); material.needsUpdate = true; return material; },
 		// The records' light, for checks: Float32Array of R vec4.
 		async read() { return new Float32Array( await renderer.getArrayBufferAsync( lightAttr ) ); },
+		// The baked light per square metre of surface (RGB), for checks: it
+		// does not depend on how finely the meshes are cut.
+		async areaMean() {
+
+			const d = await this.read(), sum = [ 0, 0, 0 ];
+			let area = 0;
+			for ( let r = 0; r < R; r ++ ) { area += mass[ r ]; for ( let k = 0; k < 3; k ++ ) sum[ k ] += d[ r * 4 + k ] * mass[ r ]; }
+			return sum.map( ( x ) => x / Math.max( area, 1e-9 ) );
+
+		},
 		// GPU milliseconds of one gather sample (n of them, timed between two
 		// onSubmittedWorkDone). Only writes the scratch sums.
 		async measure( n = 8 ) {

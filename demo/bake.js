@@ -34,7 +34,8 @@ controls.update();
 
 // The hall: 14 x 9 x 14 m, every face cut in squares of 25 cm so the
 // vertices can hold the light.
-const W = 14, H = 9, STEP = 0.25;
+// ?coarse builds the walls in 2 m squares and leaves the cutting to the bake.
+const W = 14, H = 9, STEP = params.has( 'coarse' ) ? 2 : 0.25;
 const mat = ( r, g, b, roughness = 0.85 ) => new THREE.MeshStandardNodeMaterial( { color: new THREE.Color().setRGB( r, g, b ), roughness } );
 const stone = mat( 0.62, 0.58, 0.5 ), red = mat( 0.6, 0.08, 0.06 ), teal = mat( 0.08, 0.42, 0.4, 0.3 ), marble = mat( 0.7, 0.7, 0.68, 0.25 );
 const baked = [];
@@ -58,7 +59,7 @@ add( grid( W, H ), red, ( m ) => { m.position.set( - W / 2, H / 2, 0 ); m.rotati
 add( grid( W, H ), stone, ( m ) => { m.position.set( W / 2, H / 2, 0 ); m.rotation.y = - Math.PI / 2; } );
 
 // The ceiling with its oculus: the grid's triangles inside 2 m are left out.
-const ceiling = grid( W, W );
+const ceiling = new THREE.PlaneGeometry( W, W, 56, 56 );
 {
 
 	const P = ceiling.attributes.position, index = ceiling.index.array, kept = [];
@@ -93,8 +94,8 @@ scene.add( sun );
 const sky = new THREE.Color( 0.35, 0.5, 0.8 ).multiplyScalar( 0.6 );
 const bake = createVertexBake( renderer, {
 	meshes: baked, sun: { direction: toSun, color: sun.color.clone().multiplyScalar( sun.intensity ) }, sky,
-	finalSamples: + ( params.get( 'samples' ) ?? 64 ),
-	onDone: ( { seconds, stats } ) => { status.textContent = `Baked in ${ seconds.toFixed( 2 ) } s: ${ stats.records.toLocaleString() } vertices, ${ stats.sceneTriangles.toLocaleString() } triangles (prepare ${ stats.prepareSeconds.toFixed( 2 ) } s)`; },
+	finalSamples: + ( params.get( 'samples' ) ?? 64 ), maxEdge: + ( params.get( 'edge' ) ?? 0.3 ),
+	onDone: ( { seconds, stats } ) => { status.textContent = `Baked in ${ seconds.toFixed( 2 ) } s: ${ stats.records.toLocaleString() } vertices, ${ stats.sceneTriangles.toLocaleString() } triangles (prepare ${ stats.prepareSeconds.toFixed( 2 ) } s, shader ${ stats.compileSeconds.toFixed( 2 ) } s)`; },
 } );
 
 if ( params.get( 'view' ) === 'light' ) {
