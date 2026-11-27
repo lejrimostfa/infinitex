@@ -20,12 +20,12 @@ import { cameraPosition, exp, float, max, mix, mx_worley_noise_float, normalWorl
 import { HALL, WINDOW } from './building.js';
 import { createSealife } from './sealife.js';
 
-export const TANK = { depth: 32, floor: - 4, level: 24, from: WINDOW.from - 9 * Math.PI / 180, to: WINDOW.to + 9 * Math.PI / 180 };
-const time = uniform( 0 );
+export const TANK = { depth: 62, floor: - 4, level: 24, from: WINDOW.from - 9 * Math.PI / 180, to: WINDOW.to + 9 * Math.PI / 180 };
+export const time = uniform( 0 );
 const onRing = ( a, y, r ) => new THREE.Vector3( r * Math.sin( a ), y, r * Math.cos( a ) );
 
 // The moving net of light under a rippled surface, 0 to about 2.
-const caustic = ( p ) => {
+export const caustic = ( p ) => {
 
 	const a = mx_worley_noise_float( vec3( p.x.mul( 0.42 ).add( time.mul( 0.05 ) ), p.z.mul( 0.42 ), time.mul( 0.11 ) ) );
 	const b = mx_worley_noise_float( vec3( p.x.mul( 0.7 ).sub( time.mul( 0.04 ) ), p.z.mul( 0.7 ).add( 3 ), time.mul( 0.09 ).add( 5 ) ) );
@@ -57,7 +57,7 @@ export function tankMaterial( base, { caustics = 1, side = THREE.FrontSide } = {
 	const sun = exp( depth.mul( vec3( 0.24, 0.085, 0.05 ) ).negate() ).mul( 1.5 ).mul( exp( inward().mul( - 1.2 ) ) );
 	const facing = normalWorld.y.mul( 0.5 ).add( 0.5 );
 	const lit = sun.mul( facing.mul( 0.85 ).add( 0.22 ) ).mul( caustic( positionWorld ).mul( max( normalWorld.y, 0 ) ).mul( caustics ).add( 1 ) );
-	const fog = exp( waterPath().mul( 0.1 ).negate() ).oneMinus();
+	const fog = exp( waterPath().mul( 0.07 ).negate() ).oneMinus();
 	m.colorNode = mix( base.mul( lit ), hazeColour(), fog ).mul( GAIN );
 	return m;
 
@@ -149,25 +149,27 @@ export async function createTank( { scene } ) {
 		o.material = tankMaterial( map ? texture( map, uv() ).rgb : vec3( 0.25, 0.27, 0.3 ), { caustics: 0.8 } );
 
 	} );
-	// A large humpback: 17.5 m (the file is 13 m long).
-	whale.scale.setScalar( 1.35 );
+	// A giant: 40 m (the file is 13 m long). Its fins reach 8 m each side.
+	whale.scale.setScalar( 40 / 13 );
 	group.add( whale );
 	const mixer = new THREE.AnimationMixer( whale );
 	const swim = gltf.animations.find( ( c ) => c.name === 'Swim' ) ?? gltf.animations[ 0 ];
 	if ( swim ) mixer.clipAction( swim ).play();
+	mixer.timeScale = 0.55; // a body this long beats slowly
 
 	// Its loop: an ellipse in the open water, clear of everything: with its
 	// fins spread (3.6 m each side) it keeps 4 m from the glass, 5 m from the
 	// far wall and more from the ends. One turn in 80 s, under 1 m/s.
-	// It follows the glass: along the window 6.5 m behind the pane (its
-	// middle; a fin's tip comes to 3 m), a turn at each end, then back along
-	// the far side. One lap of about 190 m in 130 s: 1.5 m/s.
+	// It follows the glass: along the window 13 m behind the pane (its
+	// middle; a fin's tip comes to 4 m), a wide turn at each end, then back
+	// along the far side, lost in the haze. One lap of about 330 m in 150 s:
+	// 2.2 m/s, a twentieth of its length each second.
 	// Nearest the middle of the window at t = 0.75 PERIOD.
-	const centre = onRing( Math.PI, 9, R + 16 ), NEAR = R + 6.5, FAR = R + 23, SWEEP = 62 * Math.PI / 180, PERIOD = 130;
+	const centre = onRing( Math.PI, 10, R + 30 ), NEAR = R + 13, FAR = R + 47, SWEEP = 64 * Math.PI / 180, PERIOD = 150;
 	const at = ( t, out ) => {
 
 		const w = t / PERIOD * 2 * Math.PI, a = Math.PI + SWEEP * Math.cos( w );
-		const r = ( NEAR + FAR ) / 2 + ( FAR - NEAR ) / 2 * Math.tanh( 2.2 * Math.sin( w ) ) / Math.tanh( 2.2 );
+		const r = ( NEAR + FAR ) / 2 + ( FAR - NEAR ) / 2 * Math.tanh( 1.6 * Math.sin( w ) ) / Math.tanh( 1.6 );
 		return out.set( r * Math.sin( a ), centre.y + Math.sin( w * 2 + 1 ) * 1.5, r * Math.cos( a ) );
 
 	};
@@ -175,12 +177,12 @@ export async function createTank( { scene } ) {
 
 	// Schools of fish and kelp groves (sealife.js).
 	const life = createSealife( { group, tankMaterial, time, centre, floorAt: dune,
-		spans: [ { a: from + span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: to - span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: from + span * 0.5, width: span * 0.3, r: R + 27, depth: 6 } ] } );
+		spans: [ { a: from + span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: to - span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: from + span * 0.5, width: span * 0.3, r: R + 5, depth: 5 } ] } );
 
 	function update( t, dt ) {
 
 		time.value = t;
-		at( t, here ); at( t + 1.5, ahead );
+		at( t, here ); at( t + 4, ahead );
 		whale.position.copy( here );
 		whale.lookAt( ahead ); // the model's nose is on +z
 		whale.rotateZ( Math.cos( t / PERIOD * 2 * Math.PI ) * 0.1 ); // leans into the turns at the ends

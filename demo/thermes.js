@@ -33,7 +33,7 @@ import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { createVertexBake } from '../src/bake/vertexbake.js';
 import { buildBaths, HALL, oculi } from './thermes/building.js';
-import { createTank } from './thermes/tank.js';
+import { caustic, createTank } from './thermes/tank.js';
 import { createProbe } from './thermes/probe.js';
 import { createStainedGlass } from './thermes/glass.js';
 import { createMosaic, MOSAIC_ALBEDO } from './thermes/mosaic.js';
@@ -299,7 +299,8 @@ const bake = createVertexBake( renderer, {
 	meshes: baked, occluders: [ paneMesh ], maxEdge: 1.0, finalSamples: 160, bounces: 6, tint: stained?.tint ?? null,
 	layers: [
 		{ name: 'day', sun: { direction: toSun, color: key.color.clone().multiplyScalar( key.intensity ) }, sky: SKY },
-		{ name: 'glow', emission: 1 },
+		// The tank's light comes through moving water: a slow net of light over the hall.
+		{ name: 'glow', emission: 1, modulate: params.has( 'nocaustics' ) ? null : caustic( vec3( positionWorld.x, 0, positionWorld.z.add( positionWorld.y.mul( 0.7 ) ) ).mul( 0.55 ) ).mul( 0.9 ).add( 0.45 ) },
 	],
 	onDone: ( { seconds, stats } ) => { probeDue = 2; status.textContent = `baked in ${ seconds.toFixed( 1 ) } s, ${ stats.records.toLocaleString() } vertices, ${ stats.sceneTriangles.toLocaleString() } triangles`; },
 } );

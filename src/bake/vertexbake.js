@@ -420,7 +420,12 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 	const rec = uint( attribute( 'ixRec', 'float' ) );
 	const read = ( attr ) => storage( attr, 'vec4', attr.count ).toReadOnly().element( rec );
 	const lights = L.map( ( l ) => read( l.attr ).xyz.mul( l.tint ).mul( l.gain ) );
-	const node = vertexStage( lights.reduce( ( a, b ) => a.add( b ) ) );
+	// A layer with `modulate` (a node, evaluated per pixel) is carried apart
+	// and multiplied by it: a pattern finer than the records, such as the
+	// moving net of light a tank of water throws into a room.
+	const plain = lights.filter( ( _, k ) => ! L[ k ].spec.modulate ), shapedOnes = lights.map( ( x, k ) => [ x, L[ k ].spec.modulate ] ).filter( ( x ) => x[ 1 ] );
+	let node = plain.length ? vertexStage( plain.reduce( ( a, b ) => a.add( b ) ) ) : vec3( 0 );
+	for ( const [ x, m ] of shapedOnes ) node = node.add( vertexStage( x ).mul( m ) );
 	// The layers' directions, each weighed by its light.
 	const lum = ( c ) => dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	const direction = vertexStage( L.map( ( l, k ) => read( l.fromAttr ).xyz.mul( lum( lights[ k ] ) ) ).reduce( ( a, b ) => a.add( b ) ).div( lights.map( lum ).reduce( ( a, b ) => a.add( b ) ).max( 1e-6 ) ) );
