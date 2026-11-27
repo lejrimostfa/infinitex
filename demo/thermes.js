@@ -8,6 +8,8 @@
 //   ?view=hall | pool | window | alcove | dome   start from a preset camera
 //   ?light       the baked light alone, on grey
 //   ?nobake      the sun alone
+//   ?orbit       the kit's orbit controls and walk instead of the first-person walk
+//   ?nofly       no mosquito
 //   ?notaa       no temporal anti-aliasing
 //   ?soft=0.025  how fast the glass's image blurs below the dome (per metre; 0: sharp)
 //   ?nodir       the baked light ignores the matters' relief (flat, as before)
@@ -16,6 +18,8 @@
 //   ?still       the clock stands (for stills and checks)
 //   ?notank      the plain glowing pane instead of the tank and the whale
 //   ?t=20        start the clock there (the whale is along the glass at 20 s)
+// Controls: click to capture the mouse, the mouse looks, WASD or ZQSD walks,
+// the arrows walk and turn, Shift runs. V boards the mosquito (flyer.js).
 // window.__ix: renderer, scene, camera, controls, kit, bake, view( name ), ready.
 // Event bus: none of its own, a viewing page. The nav (nav.js) waits for __ix.ready.
 
@@ -37,6 +41,10 @@ import { createBeams } from './thermes/beams.js';
 import { createDust } from './thermes/dust.js';
 import { createStatues } from './thermes/statues.js';
 import { createPane } from './thermes/pane.js';
+import { createFps } from './thermes/fps.js';
+import { createMosquito } from './vehicles/mosquito.js';
+import { createFlyer } from './flyer.js';
+import { addFlyHud } from './flyhud.js';
 import { createVault, VAULT_ALBEDO } from './thermes/vault.js';
 import { createStarGlass, STARGLASS_ALBEDO } from './thermes/starglass.js';
 
@@ -293,6 +301,8 @@ const VIEWS = {
 	column: { pos: [ 3.2, 1.5, 7.4 ], look: [ 2.4, 1.2, 8.2 ] },
 	floor: { pos: [ 5, 0.5, 9 ], look: [ 5.6, 0, 9.9 ] },
 	dome: { pos: [ 0, 1.2, 9 ], look: [ 0, 19, 0 ] },
+	// Low, across the floor towards the pool: where the beams meet the ground.
+	ground: { pos: [ 6.5, 0.45, 9.5 ], look: [ 0, 0.4, 2 ] },
 	// Along the pane at a low angle, and close to it at hand height.
 	graze: { pos: [ 9.6, 1.6, - 7.6 ], look: [ - 2, 3.5, - 13.4 ] },
 	glass: { pos: [ 0.6, 1.5, - 11.6 ], look: [ - 0.4, 1.7, - 13 ] },
@@ -302,9 +312,11 @@ const VIEWS = {
 	// Under the vault, looking at a stretch of it between two oculi.
 	stars: { pos: [ 2, 1.7, 3 ], look: [ 6.5, 15.5, - 4 ] },
 };
+let fps = null; // the first-person walk, made once the kit exists
 function view( name ) {
 
 	const v = VIEWS[ name ] ?? VIEWS.hall;
+	if ( fps ) { fps.look( v.pos, v.look ); return; }
 	camera.position.set( ...v.pos );
 	controls.target.set( ...v.look );
 	camera.lookAt( ...v.look );
@@ -316,8 +328,34 @@ view( params.get( 'view' ) ?? 'hall' );
 // The camera kit: walk, collisions, lens, adaptive resolution, GTAO inside
 // the lighting (it dims the baked light, not the sun). One static shadow
 // map instead of the cascades: nothing in the hall moves.
-const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { maxSpeed: 3, sun: key, shadows: false, gi: false, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
+const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { walk: params.has( 'orbit' ), maxSpeed: 3, sun: key, shadows: false, gi: false, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
 const { adaptive, lens, post } = kit;
+
+// Walk it like a first-person game (thermes/fps.js): the mouse looks, WASD
+// or ZQSD walks, the arrows walk and turn, Shift runs. ?orbit: the kit's
+// orbit and walk instead.
+if ( ! params.has( 'orbit' ) ) {
+
+	controls.enabled = false;
+	fps = createFps( { camera, controls, dom: renderer.domElement } );
+	view( params.get( 'view' ) ?? 'hall' );
+
+}
+
+// A mosquito to fly (V boards it, V again lands): at its scale the mosaic
+// and the towels are landscapes. It waits in the air just inside the door.
+let vehicle = null;
+if ( ! params.has( 'nofly' ) ) {
+
+	const mosquito = createMosquito();
+	scene.add( mosquito.group );
+	vehicle = createFlyer( { vehicle: mosquito, camera, controls, dom: renderer.domElement, collider: kit.collider,
+		home: new THREE.Vector3( 0.5, 1.5, 10.2 ), options: { name: 'mosquito', maxSpeed: 1.6, minSpeed: 0.003, near: 1.5, turnRate: 2, chase: 0.05, chaseMin: 0.01, chaseMax: 1.5 } } );
+	addFlyHud( vehicle, { label: 'the mosquito' } );
+	// Back on foot where the flight ended.
+	vehicle.addEventListener( 'vehicleLeft', () => fps?.land() );
+
+}
 
 const stats = createStats( { renderer, camera, adaptive, post, backend: 'WebGPU' } );
 let clock = + ( params.get( 't' ) ?? 0 ), last = performance.now(), frames = 0;
@@ -341,7 +379,9 @@ renderer.setAnimationLoop( () => {
 	bake.layers.glow.gain.value = params.has( 'still' ) ? 1 : 0.85 + 0.15 * Math.sin( clock * 0.7 ) * Math.sin( clock * 0.23 + 1 );
 	setTime( clock );
 	tank?.update( clock, params.has( 'still' ) ? 0 : dt );
-	kit.update( dt, {} );
+	vehicle?.update( dt, clock ); // while flown it moves the camera
+	if ( fps ) { fps.enabled = ! vehicle?.active; fps.update( dt ); }
+	kit.update( dt, { move: ! fps && ! vehicle?.active, dist: vehicle?.active ? () => camera.position.distanceTo( controls.target ) : null } );
 	stats.beginFrame();
 	renderer.setRenderTarget( null );
 	renderer.setMRT( null );
@@ -350,6 +390,6 @@ renderer.setAnimationLoop( () => {
 
 } );
 
-window.__ix = { THREE, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
+window.__ix = { THREE, fps, vehicle, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
 // `ready` turns true once the light is baked and the reflections are taken:
 // tests and the perf tool then measure the finished page, not the bake.

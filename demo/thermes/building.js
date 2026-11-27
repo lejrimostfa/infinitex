@@ -21,7 +21,7 @@ export const HALL = { R: 13, wall: 9, crown: 20, pool: 6, poolDepth: 1.2, column
 const DEG = Math.PI / 180;
 // Openings of the wall, on the wall's grid (2 degrees, 0.45 m).
 export const WINDOW = { from: 130 * DEG, to: 230 * DEG, sill: 0.9, head: 8.55 };
-const NICHES = [
+export const NICHES = [
 	{ name: 'vestibule', at: 0, half: 6 * DEG, height: 4.5, depth: 7 },
 	...[ 46, 96, - 46, - 96 ].map( ( d, i ) => ( { name: 'alcove' + i, at: d * DEG, half: 8 * DEG, height: 4.05, depth: 3.2 } ) ),
 ];

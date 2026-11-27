@@ -5,12 +5,13 @@
 // through its middle and fades at its rim, so it reads as a volume and not
 // as a pipe; a slow noise makes the steam drift.
 // A fake: no scattering is computed, and a column does not cut a beam.
-// From the vestibule the hall's wall hides them (doorway.js).
+// It is an overlay with no depth test, so what should hide it is tested by
+// hand (doorway.js): the hall's wall from the vestibule, the ground, the columns.
 //
 // Event bus: none. update( t ) once per frame.
 
 import * as THREE from 'three/webgpu';
-import { seenThroughDoor } from './doorway.js';
+import { aboveGround, clearOfColumns, seenThroughDoor } from './doorway.js';
 import { attribute, float, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 
 export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, strength = 0.012 } ) {
@@ -57,7 +58,7 @@ export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, 
 	// Brighter than the hall behind it, or the veil would darken it.
 	material.colorNode = g.xyz.mul( 0.9 ).add( 0.12 ).mul( 1.6 );
 	const veil = g.w.max( 0.6 ).mul( core ).mul( steam ).mul( low ).mul( strength ).clamp( 0, 1 );
-	material.opacityNode = veil.mul( seenThroughDoor( positionWorld ) );
+	material.opacityNode = veil.mul( seenThroughDoor( positionWorld ) ).mul( aboveGround( positionWorld ) ).mul( clearOfColumns( positionWorld ) );
 	const mesh = new THREE.Mesh( geometry, material );
 	mesh.name = 'beams';
 	mesh.frustumCulled = false;

@@ -7,13 +7,13 @@
 // A mote smaller than a pixel is drawn one pixel wide and dimmed by as
 // much, so it neither vanishes nor swells with distance.
 // Drawn in the kit's overlay pass (as the beams): no depth test. From the
-// vestibule the hall's wall hides them (doorway.js); inside, a mote behind
-// a column still shows, which is small enough to pass.
+// vestibule the hall's wall hides them, and a column in front hides a mote
+// (doorway.js).
 //
 // Event bus: none. update( t ) once per frame.
 
 import * as THREE from 'three/webgpu';
-import { seenThroughDoor } from './doorway.js';
+import { clearOfColumns, seenThroughDoor } from './doorway.js';
 import { cameraPosition, cos, float, hash, instanceIndex, max, sin, uniform, uv, varying, vec3 } from 'three/tsl';
 
 export function createDust( { count = 9000, radius = 12.4, height = 17, toSun, through } ) {
@@ -45,7 +45,7 @@ export function createDust( { count = 9000, radius = 12.4, height = 17, toSun, t
 	const d = uv().sub( 0.5 ).length().mul( 2 );
 	material.colorNode = light.mul( 3 );
 	const speck = d.oneMinus().clamp( 0, 1 ).pow( 1.5 ).mul( light.x.add( light.y ).add( light.z ).mul( 0.6 ).clamp( 0, 1 ) );
-	material.opacityNode = speck.mul( varying( seenThroughDoor( place ) ) );
+	material.opacityNode = speck.mul( varying( seenThroughDoor( place ).mul( clearOfColumns( place ) ) ) );
 
 	const mesh = new THREE.InstancedMesh( new THREE.PlaneGeometry( 1, 1 ), material, count );
 	mesh.name = 'dust';
