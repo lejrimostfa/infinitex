@@ -9,14 +9,14 @@
 // Event bus: none. update( t ) once per frame.
 
 import * as THREE from 'three/webgpu';
-import { float, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
+import { attribute, float, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 
-export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, strength = 0.11 } ) {
+export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, strength = 0.024 } ) {
 
 	const time = uniform( 0 );
 	const d = toSun.clone().normalize().negate();
 	const e1 = new THREE.Vector3( 0, 1, 0 ).cross( d ).normalize(), e2 = d.clone().cross( e1 );
-	const pos = [], nrm = [], index = [];
+	const pos = [], nrm = [], inward = [], index = [];
 	const S = 28;
 	for ( const h of [ ...holes, ...open ] ) {
 
@@ -25,7 +25,7 @@ export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, 
 
 			const a = s / S * 2 * Math.PI, n = e1.clone().multiplyScalar( Math.cos( a ) ).addScaledVector( e2, Math.sin( a ) );
 			const p = h.c.clone().addScaledVector( d, k * len ).addScaledVector( n, h.r );
-			pos.push( ...p.toArray() ); nrm.push( ...n.toArray() );
+			pos.push( ...p.toArray() ); nrm.push( ...n.toArray() ); inward.push( ...n.clone().multiplyScalar( - 0.55 * h.r ).toArray() );
 
 		}
 
@@ -36,6 +36,7 @@ export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, 
 	const geometry = new THREE.BufferGeometry();
 	geometry.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
 	geometry.setAttribute( 'normal', new THREE.Float32BufferAttribute( nrm, 3 ) );
+	geometry.setAttribute( 'inward', new THREE.Float32BufferAttribute( inward, 3 ) );
 	geometry.setIndex( index );
 
 	// Ordinary blending with a low opacity, not additive: additive blending is
@@ -44,14 +45,16 @@ export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, 
 	const sun = vec3( toSun.x, toSun.y, toSun.z );
 	// The glass on this ray: its colour, and whether the ray is inside an
 	// oculus at all (the tube is round, the oculus seen from the sun is not).
-	const g = through( positionWorld, sun );
-	const core = normalView.dot( positionViewDirection ).abs().pow( 1.6 );
+	// Asked half way in to the tube's axis: the tube's skin is the image of
+	// the oculus's rim, where the glass's light has already faded to nothing.
+	const g = through( positionWorld.add( attribute( 'inward', 'vec3' ) ), sun );
+	const core = normalView.dot( positionViewDirection ).abs().pow( 2.2 );
 	const steam = mx_noise_float( vec3( positionWorld.x.mul( 0.5 ), positionWorld.y.mul( 0.25 ).sub( time.mul( 0.06 ) ), positionWorld.z.mul( 0.5 ) ) ).mul( 0.35 ).add( 0.75 );
 	// Denser low down, where the steam is; thin under the dome.
 	const low = smoothstep( float( 2 ), float( 19 ), positionWorld.y ).oneMinus().mul( 0.7 ).add( 0.3 );
 	// Brighter than the hall behind it, or the veil would darken it.
-	material.colorNode = g.xyz.mul( 0.9 ).add( 0.2 ).mul( 1.8 );
-	material.opacityNode = g.w.mul( core ).mul( steam ).mul( low ).mul( strength ).clamp( 0, 1 );
+	material.colorNode = g.xyz.mul( 0.8 ).add( 0.3 ).mul( 1.6 );
+	material.opacityNode = g.w.max( 0.6 ).mul( core ).mul( steam ).mul( low ).mul( strength ).clamp( 0, 1 );
 	const mesh = new THREE.Mesh( geometry, material );
 	mesh.name = 'beams';
 	mesh.frustumCulled = false;
