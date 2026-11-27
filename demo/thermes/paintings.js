@@ -23,18 +23,20 @@ import { createMaterial } from '../../src/index.js';
 import { HALL, merge, onWall, surface } from './building.js';
 
 const DEG = Math.PI / 180;
+// Each takes all the wall there is between the mouldings: the frame is wide
+// enough to read from across the hall, and its crest stays under the gallery.
 export const PAINTINGS = [
-	{ image: 'door_harbour', at: 0, y0: 6.6, w: 7.5, h: 5.0, frame: 0.45 },
-	{ image: 'giant_waterfall', at: 52, y0: 4.78, w: 4.7, h: 7.05, frame: 0.45 },
-	{ image: 'giant_bathers', at: - 52, y0: 4.78, w: 4.7, h: 7.05, frame: 0.45 },
-	{ image: 'mid_poppies', at: 26, y0: 8.9, w: 4.5, h: 3.0, frame: 0.3 },
-	{ image: 'mid_cliffs', at: - 26, y0: 8.9, w: 4.5, h: 3.0, frame: 0.3 },
-	{ image: 'mid_garden', at: 78, y0: 8.9, w: 4.5, h: 3.0, frame: 0.3 },
-	{ image: 'mid_dancers', at: - 78, y0: 8.9, w: 4.5, h: 3.0, frame: 0.3 },
+	{ image: 'door_harbour', at: 0, y0: 6.7, w: 7.05, h: 4.7, frame: 0.6 },
+	{ image: 'giant_waterfall', at: 52, y0: 4.95, w: 4.27, h: 6.4, frame: 0.65 },
+	{ image: 'giant_bathers', at: - 52, y0: 4.95, w: 4.27, h: 6.4, frame: 0.65 },
+	{ image: 'mid_poppies', at: 26, y0: 9.02, w: 3.97, h: 2.65, frame: 0.42 },
+	{ image: 'mid_cliffs', at: - 26, y0: 9.02, w: 3.97, h: 2.65, frame: 0.42 },
+	{ image: 'mid_garden', at: 78, y0: 9.02, w: 3.97, h: 2.65, frame: 0.42 },
+	{ image: 'mid_dancers', at: - 78, y0: 9.02, w: 3.97, h: 2.65, frame: 0.42 },
 ];
 
 // The moulding, for a frame 1 m wide: [ distance out from the canvas's edge, height off the wall ].
-const PROFILE = [ [ - 0.04, 0.06 ], [ 0, 0.16 ], [ 0.05, 0.22 ], [ 0.1, 0.17 ], [ 0.16, 0.24 ], [ 0.22, 0.3 ], [ 0.76, 0.46 ], [ 0.82, 0.56 ], [ 0.92, 0.6 ], [ 1, 0.5 ], [ 1, 0 ] ];
+const PROFILE = [ [ - 0.04, 0.06 ], [ 0, 0.18 ], [ 0.05, 0.25 ], [ 0.1, 0.19 ], [ 0.16, 0.27 ], [ 0.22, 0.33 ], [ 0.74, 0.5 ], [ 0.8, 0.64 ], [ 0.9, 0.7 ], [ 0.97, 0.66 ], [ 1, 0.54 ], [ 1, 0 ] ];
 const FRIEZE = 5; // the strip of PROFILE that is carved
 const lum = ( c ) => dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 
@@ -45,8 +47,27 @@ export async function createPaintings( { path = new URL( '../assets/thermes/pain
 	const [ frieze, corner ] = await Promise.all( [ load( 'frame_frieze', false ), load( 'frame_corner', false ) ] );
 	const group = new THREE.Group();
 	group.name = 'paintings';
-	const baked = [], materials = {}, lights = [];
-	const housing = new THREE.MeshStandardNodeMaterial( { color: 0x1c1712, metalness: 0.8, roughness: 0.45 } ), lens = new THREE.MeshBasicNodeMaterial( { color: new THREE.Color( 3, 2.4, 1.5 ) } );
+	// The cartouche's height map on the CPU, to carve its mesh: 0 to 1 at ( u, v ), v up.
+	const HN = 160, field = ( () => {
+
+		const c = document.createElement( 'canvas' ); c.width = c.height = HN;
+		const g = c.getContext( '2d', { willReadFrequently: true } ); g.filter = 'blur(1.6px)'; g.drawImage( corner.image, 0, 0, HN, HN );
+		const d = g.getImageData( 0, 0, HN, HN ).data, h = new Float32Array( HN * HN );
+		for ( let i = 0; i < HN * HN; i ++ ) h[ i ] = d[ i * 4 ] / 255;
+		return h;
+
+	} )();
+	const heightAt = ( u, v ) => {
+
+		if ( u < 0 || u > 1 || v < 0 || v > 1 ) return 0;
+		const x = u * ( HN - 1 ), y = ( 1 - v ) * ( HN - 1 ), i = Math.min( HN - 2, Math.floor( x ) ), j = Math.min( HN - 2, Math.floor( y ) ), fx = x - i, fy = y - j;
+		const a = field[ j * HN + i ], b = field[ j * HN + i + 1 ], c = field[ ( j + 1 ) * HN + i ], e = field[ ( j + 1 ) * HN + i + 1 ];
+		return ( a + ( b - a ) * fx ) * ( 1 - fy ) + ( c + ( e - c ) * fx ) * fy;
+
+	};
+	const baked = [], materials = {}, lights = [], reflective = [];
+	const housing = new THREE.MeshStandardNodeMaterial( { color: 0x6b4a26, metalness: 0.85, roughness: 0.38 } ), lens = new THREE.MeshBasicNodeMaterial( { color: new THREE.Color( 4, 3.1, 1.9 ) } );
+	reflective.push( housing );
 	const behind = ( at ) => onWall( at * DEG, 8, R + 300 ); // every face of a frame looks away from it
 
 	// Gold leaf, a little worn; the carving comes from a height map.
@@ -67,33 +88,48 @@ export async function createPaintings( { path = new URL( '../assets/thermes/pain
 
 	};
 
-	// A weak projector: a small bronze can under the architrave, a warm
-	// narrow beam with its own shadow map (drawn once: nothing here moves).
-	// `radius`: what it must cover at its target, m. `lux`: the light it gives there.
-	function projector( from, to, radius, lux ) {
+	// A weak projector: a bronze lamp hung from the ceiling, a warm narrow
+	// beam with its own shadow map (drawn once: nothing here moves).
+	// The lamp: a rose on the ceiling, a stem, a yoke, and a can turned to
+	// its target: a cooling-finned back, a flared snoot, a lit lens.
+	// `radius`: what it must cover at its target, m. `lux`: the light it
+	// gives there. `ceiling`: the height it hangs from.
+	const CAN = new THREE.LatheGeometry( [ [ 0, - 0.2 ], [ 0.06, - 0.2 ], [ 0.075, - 0.17 ], [ 0.06, - 0.15 ], [ 0.078, - 0.13 ], [ 0.06, - 0.11 ], [ 0.078, - 0.09 ], [ 0.07, - 0.06 ], [ 0.085, - 0.04 ], [ 0.085, 0.1 ], [ 0.1, 0.12 ], [ 0.115, 0.2 ], [ 0.122, 0.2 ], [ 0.122, 0.215 ], [ 0.1, 0.215 ], [ 0.08, 0.13 ] ].map( ( [ r, y ] ) => new THREE.Vector2( r, y ) ), 24 ).rotateX( Math.PI / 2 );
+	function projector( from, to, radius, lux, ceiling = from.y + 0.42 ) {
 
-		const d = from.distanceTo( to ), light = new THREE.SpotLight( 0xffd9a0, lux * d * d, 0, Math.min( 1.05, Math.atan( radius / d ) ), 0.65, 2 );
-		light.position.copy( from ); light.target.position.copy( to );
+		const d = from.distanceTo( to ), aim = to.clone().sub( from ).normalize();
+		const light = new THREE.SpotLight( 0xffd9a0, lux * d * d, 0, Math.min( 1.05, Math.atan( radius / d ) ), 0.65, 2 );
+		// The light's point is at the snoot's mouth, so the lamp does not shadow its own beam.
+		light.position.copy( from ).addScaledVector( aim, 0.23 ); light.target.position.copy( to );
 		light.castShadow = true;
 		light.shadow.mapSize.set( 1024, 1024 );
-		light.shadow.camera.near = 0.4; light.shadow.camera.far = d + 6;
+		light.shadow.camera.near = 0.3; light.shadow.camera.far = d + 6;
 		light.shadow.bias = - 0.0006; light.shadow.normalBias = 0.02;
-		const can = new THREE.Mesh( new THREE.CylinderGeometry( 0.09, 0.12, 0.3, 16 ).rotateX( Math.PI / 2 ), housing ), glass = new THREE.Mesh( new THREE.CircleGeometry( 0.08, 16 ), lens );
-		// The can sits just behind the light's point, so it does not shadow its own beam.
-		can.position.copy( from ).addScaledVector( to.clone().sub( from ).normalize(), - 0.2 ); can.lookAt( to );
-		glass.position.copy( from ).addScaledVector( to.clone().sub( from ).normalize(), - 0.045 ); glass.lookAt( to );
-		can.castShadow = glass.castShadow = false;
-		group.add( light, light.target, can, glass );
+		const lamp = new THREE.Group();
+		const add = ( geometry, material, at, lookAt = null ) => { const m = new THREE.Mesh( geometry, material ); m.position.copy( at ); if ( lookAt ) m.lookAt( lookAt ); m.castShadow = false; lamp.add( m ); return m; };
+		add( CAN, housing, from, to );
+		add( new THREE.CircleGeometry( 0.082, 24 ), lens, from.clone().addScaledVector( aim, 0.125 ), to );
+		// The yoke: a ring round the can's waist and a knuckle over it; then the stem and the ceiling rose.
+		const side = new THREE.Vector3( aim.z, 0, - aim.x ).normalize();
+		const yoke = add( new THREE.TorusGeometry( 0.115, 0.012, 8, 24, Math.PI ), housing, from );
+		yoke.lookAt( from.clone().add( new THREE.Vector3().crossVectors( side, new THREE.Vector3( 0, 1, 0 ) ) ) );
+		const rise = ceiling - from.y - 0.115;
+		add( new THREE.SphereGeometry( 0.028, 12, 8 ), housing, from.clone().setY( from.y + 0.125 ) );
+		add( new THREE.CylinderGeometry( 0.014, 0.014, rise, 10 ), housing, from.clone().setY( from.y + 0.115 + rise / 2 ) );
+		add( new THREE.CylinderGeometry( 0.07, 0.085, 0.03, 20 ), housing, from.clone().setY( ceiling - 0.015 ) );
+		group.add( light, light.target, lamp );
 		lights.push( light );
 		return light;
 
 	}
 
 	const plain = materials.frame = gilt( null );
-	const cartouche = materials.cartouche = gilt( texture( corner, uv() ).r, 0.05 );
-	cartouche.opacityNode = smoothstep( float( 0.035 ), float( 0.06 ), texture( corner, uv() ).r );
-	cartouche.alphaTest = 0.5;
+	// The cartouches are carved meshes (their height map moves the vertices), too fine to bake:
+	// gold takes its look from reflections and from the projector anyway.
+	const cartouche = gilt( null );
+	{ const h = texture( corner, uv() ).r; cartouche.colorNode = ( cartouche.colorNode ?? vec3( 1.0, 0.76, 0.33 ) ).mul( mix( float( 0.4 ), float( 1 ), smoothstep( float( 0.1 ), float( 0.65 ), h ) ) ); }
 	cartouche.side = THREE.DoubleSide;
+	reflective.push( cartouche );
 	const carved = {};
 
 	for ( const p of PAINTINGS ) {
@@ -140,34 +176,40 @@ export async function createPaintings( { path = new URL( '../assets/thermes/pain
 		const plates = [];
 		const cartoucheAt = ( cs, ct, S, ux, uy ) => {
 
-			const plate = surface( 2, 2, ( u, v ) => put( cs + ( u - 0.5 ) * S, ct + ( v - 0.5 ) * S, F * 0.66 ), { face: behind( p.at ), away: true } );
 			// The image's "up" goes along ( ux, uy ) on the wall.
+			const image = ( u, v ) => [ 0.5 + ( u - 0.5 ) * uy - ( v - 0.5 ) * ux, 0.5 + ( u - 0.5 ) * ux + ( v - 0.5 ) * uy ];
+			const G = 64, lift = S * 0.11;
+			const plate = surface( G, G, ( u, v ) => put( cs + ( u - 0.5 ) * S, ct + ( v - 0.5 ) * S, F * 0.55 + Math.pow( heightAt( ...image( u, v ) ), 0.8 ) * lift ), { face: behind( p.at ), away: true, keep: ( u, v ) => heightAt( ...image( u, v ) ) > 0.045 } );
 			const U = plate.attributes.uv;
-			for ( let i = 0; i < U.count; i ++ ) { const x = U.getX( i ) / S - 0.5, y = U.getY( i ) / S - 0.5; U.setXY( i, 0.5 + x * uy - y * ux, 0.5 + x * ux + y * uy ); }
+			for ( let i = 0; i < U.count; i ++ ) { const k = i % ( G + 1 ), l = Math.floor( i / ( G + 1 ) ), q = image( k / G, l / G ); U.setXY( i, q[ 0 ], q[ 1 ] ); }
 			plates.push( plate );
 
 		};
-		for ( const [ sx, sy ] of [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ] ) cartoucheAt( sx * ( p.w / 2 + F * 0.5 ), sy * ( p.h / 2 + F * 0.5 ), F * 1.9, sx * Math.SQRT1_2, sy * Math.SQRT1_2 );
-		cartoucheAt( 0, p.h / 2 + F * 0.75, F * 2.3, 0, 1 );
+		for ( const [ sx, sy ] of [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ] ) cartoucheAt( sx * ( p.w / 2 + F * 0.5 ), sy * ( p.h / 2 + F * 0.5 ), F * 1.7, sx * Math.SQRT1_2, sy * Math.SQRT1_2 );
+		cartoucheAt( 0, p.h / 2 + F * 0.62, F * 1.75, 0, 1 );
 
 		const corners = merge( plates );
 		corners.computeTangents();
-		for ( const [ geometry, material, name ] of [ [ moulding, plain, 'frame' ], [ band, friezeMaterial, 'frieze' ], [ corners, cartouche, 'cartouche' ] ] ) {
+		const shells = new THREE.Mesh( corners, cartouche );
+		shells.name = 'cartouches ' + p.image;
+		shells.castShadow = shells.receiveShadow = true;
+		group.add( shells );
+		for ( const [ geometry, material, name ] of [ [ moulding, plain, 'frame' ], [ band, friezeMaterial, 'frieze' ] ] ) {
 
 			const m = new THREE.Mesh( geometry, material );
 			m.name = name + ' ' + p.image;
 			m.userData.bakeAlbedo = new THREE.Color( 0.3, 0.22, 0.08 );
-			m.castShadow = name !== 'cartouche'; m.receiveShadow = true;
+			m.castShadow = m.receiveShadow = true;
 			group.add( m ); baked.push( m );
 
 		}
 
 		canvas.receiveShadow = true;
 		group.add( canvas ); baked.push( canvas );
-		projector( onWall( p.at * DEG, 12.28, HALL.columns - 0.8 ), put( 0, - p.h * 0.18, 0 ), Math.hypot( p.w, p.h ) / 2 * 1.15, 1.5 );
+		projector( onWall( p.at * DEG, 11.98, HALL.columns - 0.8 ), put( 0, - p.h * 0.18, 0 ), Math.hypot( p.w, p.h ) / 2 * 1.2 + F, 1.5, HALL.columnH );
 
 	}
 
-	return { group, baked, materials, lights, projector };
+	return { group, baked, materials, lights, projector, reflective };
 
 }

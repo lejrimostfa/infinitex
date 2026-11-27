@@ -164,7 +164,7 @@ function pave( material ) {
 }
 
 const { parts, pane, water, fountain } = buildBaths();
-const spots = []; // the projectors (thermes/paintings.js)
+const spots = [], unbaked = []; // the projectors and what takes reflections but no baked light (thermes/paintings.js)
 const baked = [];
 for ( const [ name, geometry ] of Object.entries( parts ) ) {
 
@@ -212,8 +212,9 @@ if ( ! params.has( 'nopaintings' ) ) {
 	for ( const m of paintings.baked ) { m.material.shadowSide = THREE.DoubleSide; baked.push( m ); }
 	// A projector in each alcove too, on its statue: the figure throws its shadow on the back wall.
 	const D = Math.PI / 180, on = ( a, y, r ) => new THREE.Vector3( r * Math.sin( a * D ), y, r * Math.cos( a * D ) );
-	if ( ! params.has( 'nostatues' ) ) for ( const a of [ ...STATUE_BAYS.nereid, ...STATUE_BAYS.dolphins ] ) paintings.projector( on( a, 8.1, HALL.R + 0.35 ), on( a, 2.3, HALL.R + 1.5 ), 2.2, 2.2 );
+	if ( ! params.has( 'nostatues' ) ) for ( const a of [ ...STATUE_BAYS.nereid, ...STATUE_BAYS.dolphins ] ) paintings.projector( on( a, 8.0, HALL.R + 0.35 ), on( a, 2.3, HALL.R + 1.5 ), 2.2, 2.2, 8.5 );
 	spots.push( ...paintings.lights );
+	unbaked.push( ...paintings.reflective );
 
 }
 
@@ -347,7 +348,7 @@ let probeDue = 0;
 const probe = params.has( 'noprobe' ) || params.has( 'light' ) ? null : createProbe( renderer, {
 	position: new THREE.Vector3( 0, 5, 0 ), min: new THREE.Vector3( - HALL.R, 0, - HALL.R ), max: new THREE.Vector3( HALL.R, HALL.crown, HALL.R ),
 } );
-if ( probe ) for ( const material of [ ...Object.values( made ), waterMesh.material, ...fountainWater.map( ( m ) => m.material ) ] ) probe.applyTo( material );
+if ( probe ) for ( const material of [ ...Object.values( made ), ...unbaked, waterMesh.material, ...fountainWater.map( ( m ) => m.material ) ] ) probe.applyTo( material );
 
 // The aquarium's pane: thick acrylic (thermes/pane.js). It needs the probe
 // for its reflections. ?nopane: an open hole, as before.
