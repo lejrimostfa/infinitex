@@ -42,7 +42,7 @@ import { createDust } from './thermes/dust.js';
 import { createStatues } from './thermes/statues.js';
 import { createPane } from './thermes/pane.js';
 import { createFps, POSTS } from './thermes/fps.js';
-import { createSplash, rippled, streamMaterial } from './thermes/fountain.js';
+import { createMist, createSplash, rippled, streamMaterial } from './thermes/fountain.js';
 import { createMosquito } from './vehicles/mosquito.js';
 import { createFlyer } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
@@ -224,10 +224,10 @@ scene.add( waterMesh );
 const fountainWater = [];
 if ( ! params.has( 'stillwater' ) ) {
 
-	rippled( waterMesh.material, fountain.impacts );
+	rippled( waterMesh.material, fountain.rings[ 0 ] );
 	for ( const b of fountain.basins ) {
 
-		const disc = new THREE.Mesh( new THREE.CircleGeometry( b.r, 48 ).rotateX( - Math.PI / 2 ), rippled( waterMesh.material.clone(), [ [ 0, 0 ] ] ) );
+		const disc = new THREE.Mesh( new THREE.CircleGeometry( b.r, 48 ).rotateX( - Math.PI / 2 ), rippled( waterMesh.material.clone(), b.ring ) );
 		disc.position.y = b.y;
 		disc.name = 'basin water';
 		scene.add( disc ); fountainWater.push( disc );
@@ -340,7 +340,7 @@ if ( ! params.has( 'stillwater' ) ) {
 	streams.name = 'streams';
 	streams.userData.noFocus = true;
 	streams.renderOrder = 3; // after the pool's water, which it is seen against
-	scene.add( streams, createSplash( fountain.landings ) );
+	scene.add( streams, createSplash( fountain.landings ), createMist( fountain.landings ) );
 
 }
 

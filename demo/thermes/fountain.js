@@ -19,7 +19,7 @@
 // Event bus: none. The streams read the shared clock (src/core/clock.js).
 
 import * as THREE from 'three/webgpu';
-import { attribute, cameraWorldMatrix, cos, exp, float, hash, instanceIndex, int, mix, mx_noise_float, normalView, positionViewDirection, positionWorld, screenUV, sin, smoothstep, step, transformNormalToView, uniformArray, uv, vec2, vec3, viewportSharedTexture } from 'three/tsl';
+import { atan, attribute, cameraWorldMatrix, cos, exp, float, hash, instanceIndex, int, mix, mx_noise_float, normalView, positionViewDirection, positionWorld, screenUV, sin, smoothstep, step, transformNormalToView, uniformArray, uv, vec2, vec3, viewportSharedTexture } from 'three/tsl';
 import { ixTime } from '../../src/core/clock.js';
 
 export const WATER = - 0.18;
@@ -117,39 +117,55 @@ export function buildFountain( poolDepth ) {
 	streams.setAttribute( 'fall', new THREE.Float32BufferAttribute( sf, 2 ) );
 	streams.setIndex( si );
 	streams.computeVertexNormals();
-	return { solid, streams, impacts, landings: falls.map( ( f ) => [ ( f.r0 + 0.55 * f.fall ) * Math.sin( f.a ), f.landY, ( f.r0 + 0.55 * f.fall ) * Math.cos( f.a ) ] ), basins: [ { r: 1.75, y: 3.17 - poolDepth }, { r: 0.8, y: 4.58 - poolDepth } ] };
+	// Where each veil lands: a scalloped ring (its mean radius, its lobes, its height).
+	const rings = tiers.map( ( tier ) => ( { radius: tier.rim + 0.55 * tier.fall, lobes: tier.lobes, y: tier.landY } ) );
+	return { solid, streams, impacts, rings, landings: falls.map( ( f ) => [ ( f.r0 + 0.55 * f.fall ) * Math.sin( f.a ), f.landY, ( f.r0 + 0.55 * f.fall ) * Math.cos( f.a ) ] ), basins: [ { r: 1.75, y: 3.17 - poolDepth, ring: { radius: rings[ 1 ].radius, lobes: rings[ 1 ].lobes } }, { r: 0.8, y: 4.58 - poolDepth, ring: { radius: 0.12, lobes: 0 } } ] };
 
 }
 
-// Ripples of the pool as a world-space slope ( dh/dx, dh/dz ) and the foam,
-// at the pixel: rings that spread from each impact and fade over 3 m, on a
-// slow swell that never quite stops.
-export function ripples( impacts ) {
+// What the falling veil does to the water it lands on, at the pixel: the
+// slope of the surface ( dh/dx, dh/dz ) and the foam.
+//   rings   waves leave the landing line both ways, inwards to the stem and
+//           outwards over the pool, and die out over a few metres. Taller
+//           under each lobe's tip, where more water falls.
+//   chop    right under the fall the surface is beaten: a quick, rough slope
+//   foam    a white band on the landing line, boiling, and streaks of it
+//           that the rings carry outwards and that fade
+//   swell   a slow movement that never quite stops, far from the fountain
+// `ring`: { radius, lobes } of the landing line, round the y axis.
+export function ripples( ring ) {
 
 	const p = positionWorld.xz, t = ixTime;
-	let slope = vec2( cos( p.x.mul( 1.7 ).add( p.y.mul( 0.9 ) ).add( t.mul( 0.8 ) ) ).mul( 0.03 ), cos( p.y.mul( 2.3 ).sub( p.x.mul( 0.6 ) ).add( t.mul( 0.6 ) ) ).mul( 0.03 ) );
-	let foam = float( 0 );
-	for ( const [ x, z ] of impacts ) {
-
-		const d = p.sub( vec2( x, z ) ), r = d.length().max( 0.02 );
-		const ring = cos( r.mul( 13 ).sub( t.mul( 7 ) ) ).mul( exp( r.mul( - 0.55 ) ) ).mul( 0.32 );
-		slope = slope.add( d.div( r ).mul( ring ) );
-		foam = foam.add( exp( r.div( 0.34 ).pow( 2 ).negate() ) );
-
-	}
-
-	return { slope, foam: foam.mul( mx_noise_float( vec3( p.mul( 14 ), t.mul( 3 ) ) ).mul( 0.5 ).add( 0.75 ) ).clamp( 0, 1 ) };
+	const r = p.length().max( 0.02 ), out = p.div( r ), turn = atan( p.x, p.y ).mul( ring.lobes );
+	const tip = cos( turn ).mul( 0.5 ).add( 0.5 ); // 1 under a lobe's tip
+	const d = r.sub( float( ring.radius ).mul( cos( turn ).mul( 0.068 ).add( 1 ) ) ); // metres outside the landing line
+	const away = d.abs(), side = d.sign();
+	const strength = tip.mul( 0.7 ).add( 0.5 );
+	// Two trains of rings (their beat is not regular), moving away from the line.
+	const train = cos( away.mul( 15 ).sub( t.mul( 8.5 ) ) ).mul( 0.6 ).add( cos( away.mul( 9 ).sub( t.mul( 6 ) ).add( turn ) ).mul( 0.4 ) );
+	const rings = train.mul( exp( away.mul( - 0.55 ) ) ).mul( 0.34 ).mul( strength ).mul( side );
+	const beaten = exp( away.div( 0.28 ).pow( 2 ).negate() ).mul( strength );
+	const chop = vec2( mx_noise_float( vec3( p.mul( 16 ), t.mul( 5 ) ) ), mx_noise_float( vec3( p.mul( 16 ).add( 7 ), t.mul( 5 ) ) ) ).mul( beaten ).mul( 0.7 );
+	const swell = vec2( cos( p.x.mul( 1.7 ).add( p.y.mul( 0.9 ) ).add( t.mul( 0.8 ) ) ), cos( p.y.mul( 2.3 ).sub( p.x.mul( 0.6 ) ).add( t.mul( 0.6 ) ) ) ).mul( 0.03 );
+	const slope = out.mul( rings ).add( chop ).add( swell );
+	// Foam: the boil on the line, and what drifts off it.
+	const boil = exp( away.div( tip.mul( 0.14 ).add( 0.1 ) ).pow( 2 ).negate() ).mul( mx_noise_float( vec3( p.mul( 20 ), t.mul( 4 ) ) ).mul( 0.5 ).add( 0.7 ) );
+	const drift = exp( d.max( 0 ).mul( - 1.3 ) ).mul( smoothstep( float( 0.15 ), float( 0.55 ), mx_noise_float( vec3( out.mul( r.sub( t.mul( 0.5 ) ) ).mul( 5 ), turn.mul( 0.3 ) ) ) ) ).mul( strength ).mul( 0.55 ).mul( step( 0, d ) );
+	return { slope, foam: boil.add( drift ).clamp( 0, 1 ) };
 
 }
 
-// Puts ripples and foam on a water material (a level surface).
-export function rippled( material, impacts ) {
+// Puts the ripples and the foam on a water material (a level surface).
+export function rippled( material, ring ) {
 
-	const { slope, foam } = ripples( impacts );
+	const { slope, foam } = ripples( ring );
 	material.normalNode = transformNormalToView( vec3( slope.x.negate(), 1, slope.y.negate() ).normalize() );
-	material.colorNode = mix( material.colorNode ?? vec3( 0.01, 0.03, 0.03 ), vec3( 0.75, 0.82, 0.82 ), foam );
-	material.opacityNode = mix( float( material.opacity ), float( 0.95 ), foam );
-	material.roughnessNode = mix( float( 0.03 ), float( 0.6 ), foam );
+	material.colorNode = mix( material.colorNode ?? vec3( 0.01, 0.03, 0.03 ), vec3( 0.72, 0.8, 0.8 ), foam );
+	material.opacityNode = mix( float( material.opacity ), float( 0.96 ), foam );
+	material.roughnessNode = mix( float( 0.03 ), float( 0.7 ), foam );
+	// The water takes no baked light (it only mirrors the hall), so foam, which
+	// is matte, would stay black: it is given the hall's dim light here.
+	material.emissiveNode = vec3( 0.34, 0.39, 0.4 ).mul( foam );
 	return material;
 
 }
@@ -211,7 +227,7 @@ export function streamMaterial( probe = null ) {
 // The splash: drops thrown up where each fall lands, on short arcs, again
 // and again. `landings`: [ x, y, z ] of each. One small sprite a drop; where
 // it is follows from the clock alone.
-export function createSplash( landings, perFall = 16 ) {
+export function createSplash( landings, perFall = 30 ) {
 
 	const count = landings.length * perFall;
 	const where = uniformArray( landings.map( ( p ) => new THREE.Vector3( ...p ) ), 'vec3' );
@@ -219,11 +235,11 @@ export function createSplash( landings, perFall = 16 ) {
 	const at = where.element( int( i.div( perFall ).floor() ) );
 	const life = h( 0 ).mul( 0.25 ).add( 0.3 ); // seconds in the air
 	const age = ixTime.div( life ).add( h( 1 ) ).fract().mul( life );
-	const turn = h( 2 ).mul( 2 * Math.PI ), speed = h( 3 ).mul( 0.7 ).add( 0.25 ), up = h( 4 ).mul( 1.1 ).add( 0.9 );
+	const turn = h( 2 ).mul( 2 * Math.PI ), speed = h( 3 ).mul( 0.9 ).add( 0.25 ), up = h( 4 ).mul( 1.4 ).add( 0.9 );
 	const place = at.add( vec3( sin( turn ).mul( speed ).mul( age ), up.mul( age ).sub( age.mul( age ).mul( 4.905 ) ), cos( turn ).mul( speed ).mul( age ) ) );
 	const material = new THREE.SpriteNodeMaterial();
 	material.positionNode = place;
-	material.scaleNode = h( 3 ).mul( 0.014 ).add( 0.008 );
+	material.scaleNode = h( 3 ).mul( 0.022 ).add( 0.012 );
 	material.colorNode = vec3( 0.75, 0.82, 0.84 ).mul( h( 4 ).mul( 0.6 ).add( 0.5 ) );
 	// Round, and gone when it falls back under the surface it rose from.
 	material.opacityNode = uv().sub( 0.5 ).length().mul( 2 ).oneMinus().mul( 2 ).clamp( 0, 1 ).mul( step( 0, place.y.sub( at.y ).add( 0.01 ) ) );
@@ -231,6 +247,36 @@ export function createSplash( landings, perFall = 16 ) {
 	const mesh = new THREE.InstancedMesh( new THREE.PlaneGeometry( 1, 1 ), material, count );
 	mesh.name = 'splash';
 	mesh.frustumCulled = false;
+	mesh.userData.noFocus = true;
+	return mesh;
+
+}
+
+// The mist: where a veil lands a fine spray hangs over the water, lifts and
+// thins out. Soft puffs, each a sprite that grows as it rises and fades.
+export function createMist( landings, perFall = 5 ) {
+
+	const count = landings.length * perFall;
+	const where = uniformArray( landings.map( ( p ) => new THREE.Vector3( ...p ) ), 'vec3' );
+	const i = float( instanceIndex ), h = ( k ) => hash( i.mul( 7 ).add( k ) );
+	const at = where.element( int( i.div( perFall ).floor() ) );
+	const life = h( 0 ).mul( 1.2 ).add( 1.4 ), age = ixTime.div( life ).add( h( 1 ) ).fract(); // 0 to 1
+	const turn = h( 2 ).mul( 2 * Math.PI );
+	const place = at.add( vec3( sin( turn ).mul( age.mul( 0.25 ).add( 0.05 ) ), age.mul( 0.55 ).add( 0.04 ), cos( turn ).mul( age.mul( 0.25 ).add( 0.05 ) ) ) );
+	const material = new THREE.SpriteNodeMaterial();
+	material.positionNode = place;
+	material.scaleNode = age.mul( 0.5 ).add( 0.22 ).mul( h( 3 ).mul( 0.5 ).add( 0.75 ) );
+	material.transparent = true;
+	material.depthWrite = false;
+	material.colorNode = vec3( 0.55, 0.62, 0.64 );
+	const soft = uv().sub( 0.5 ).length().mul( 2 ).oneMinus().clamp( 0, 1 );
+	material.opacityNode = soft.mul( soft ).mul( age.oneMinus() ).mul( smoothstep( float( 0 ), float( 0.15 ), age ) ).mul( 0.07 );
+	const mesh = new THREE.InstancedMesh( new THREE.PlaneGeometry( 1, 1 ), material, count );
+	mesh.name = 'mist';
+	mesh.frustumCulled = false;
+	// In the kit's overlay pass, as the beams: in the scene pass a soft sprite
+	// wrote its normal for the occlusion and came out as a dark ball.
+	mesh.userData.hairStrands = true;
 	mesh.userData.noFocus = true;
 	return mesh;
 
