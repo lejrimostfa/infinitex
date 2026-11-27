@@ -36,6 +36,7 @@ import { createVertexBake } from '../src/bake/vertexbake.js';
 import { buildBaths, HALL, oculi, STATUE_BAYS } from './thermes/building.js';
 import { caustic, createTank } from './thermes/tank.js';
 import { createPaintings } from './thermes/paintings.js';
+import { createMobile } from './thermes/mobile.js';
 import { createProbe } from './thermes/probe.js';
 import { createStainedGlass } from './thermes/glass.js';
 import { createMosaic, MOSAIC_ALBEDO } from './thermes/mosaic.js';
@@ -350,6 +351,10 @@ const probe = params.has( 'noprobe' ) || params.has( 'light' ) ? null : createPr
 } );
 if ( probe ) for ( const material of [ ...Object.values( made ), ...unbaked, waterMesh.material, ...fountainWater.map( ( m ) => m.material ) ] ) probe.applyTo( material );
 
+// The school of glass fish hung under the dome (thermes/mobile.js). ?nomobile: none.
+const mobile = params.has( 'nomobile' ) ? null : createMobile( { probe } );
+if ( mobile ) scene.add( mobile.group );
+
 // The aquarium's pane: thick acrylic (thermes/pane.js). It needs the probe
 // for its reflections. ?nopane: an open hole, as before.
 if ( tank && ! params.has( 'nopane' ) ) { paneMesh.material = createPane( { probe } ); paneMesh.visible = true; paneMesh.castShadow = false; paneMesh.renderOrder = 2; }
@@ -450,6 +455,7 @@ renderer.setAnimationLoop( () => {
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	// The glow breathes with the water, slowly.
 	beams?.update( clock );
+	mobile?.update( clock );
 	dust?.update( clock );
 	// The day layer is lifted above what the bake found: the steam of a bath
 	// scatters light that the bake, which only knows surfaces, does not see.
