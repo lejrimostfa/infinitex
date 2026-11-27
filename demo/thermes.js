@@ -36,6 +36,7 @@ import { createMosaic, MOSAIC_ALBEDO } from './thermes/mosaic.js';
 import { createBeams } from './thermes/beams.js';
 import { createDust } from './thermes/dust.js';
 import { createStatues } from './thermes/statues.js';
+import { createPane } from './thermes/pane.js';
 import { createVault, VAULT_ALBEDO } from './thermes/vault.js';
 import { createStarGlass, STARGLASS_ALBEDO } from './thermes/starglass.js';
 
@@ -274,6 +275,10 @@ const probe = params.has( 'noprobe' ) || params.has( 'light' ) ? null : createPr
 } );
 if ( probe ) for ( const material of [ ...Object.values( made ), waterMesh.material ] ) probe.applyTo( material );
 
+// The aquarium's pane: thick acrylic (thermes/pane.js). It needs the probe
+// for its reflections. ?nopane: an open hole, as before.
+if ( tank && ! params.has( 'nopane' ) ) { paneMesh.material = createPane( { probe } ); paneMesh.visible = true; paneMesh.castShadow = false; paneMesh.renderOrder = 2; }
+
 const VIEWS = {
 	hall: { pos: [ 0.5, 1.7, 11.5 ], look: [ 0, 5.5, - 6 ] },
 	pool: { pos: [ 7.5, 1.7, 3 ], look: [ 0, 0.2, - 1 ] },
@@ -288,6 +293,9 @@ const VIEWS = {
 	column: { pos: [ 3.2, 1.5, 7.4 ], look: [ 2.4, 1.2, 8.2 ] },
 	floor: { pos: [ 5, 0.5, 9 ], look: [ 5.6, 0, 9.9 ] },
 	dome: { pos: [ 0, 1.2, 9 ], look: [ 0, 19, 0 ] },
+	// Along the pane at a low angle, and close to it at hand height.
+	graze: { pos: [ 9.6, 1.6, - 7.6 ], look: [ - 2, 3.5, - 13.4 ] },
+	glass: { pos: [ 0.6, 1.5, - 11.6 ], look: [ - 0.4, 1.7, - 13 ] },
 	// The sculptures: a nereid by the window, the dolphins by the door.
 	nereid: { pos: [ 6.8, 1.7, - 3.6 ], look: [ 10.2, 2.2, - 6.6 ] },
 	dolphins: { pos: [ 0.4, 1.6, 8.2 ], look: [ 2.6, 1.6, 11.2 ] },

@@ -56,6 +56,9 @@ export function createProbe( renderer, { position, min: lo, max: hi, size = 256,
 
 	return {
 		texture: filtered.texture, intensity: u.intensity,
+		// The probe seen along a world direction at a roughness, for a material
+		// that shades itself (the aquarium's pane).
+		sample: ( direction, rough ) => pmremTexture( filtered.texture, boxProjected( direction ), rough ).rgb.mul( u.intensity ),
 		applyTo( material ) { material.setupEnvironment = () => new ProbeReflectionNode(); material.needsUpdate = true; return material; },
 		// Draws the six faces and filters them. `hide`: objects left out (what moves).
 		capture( scene, hide = [] ) {
