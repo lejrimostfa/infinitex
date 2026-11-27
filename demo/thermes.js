@@ -20,7 +20,7 @@
 // Event bus: none of its own, a viewing page. The nav (nav.js) waits for __ix.ready.
 
 import * as THREE from 'three/webgpu';
-import { positionWorld, positionWorldDirection, vec3, mix, smoothstep, float, max, min, uniform, atan, fwidth, mx_cell_noise_float } from 'three/tsl';
+import { positionWorld, positionWorldDirection, vec2, vec3, mix, smoothstep, float, max, min, uniform, atan, fwidth, mx_cell_noise_float, mx_noise_float } from 'three/tsl';
 import './nav.js';
 import { createMaterial } from '../src/index.js';
 import { setTime } from '../src/core/clock.js';
@@ -35,6 +35,7 @@ import { createStainedGlass } from './thermes/glass.js';
 import { createMosaic, MOSAIC_ALBEDO } from './thermes/mosaic.js';
 import { createBeams } from './thermes/beams.js';
 import { createDust } from './thermes/dust.js';
+import { createStatues } from './thermes/statues.js';
 import { createVault, VAULT_ALBEDO } from './thermes/vault.js';
 import { createStarGlass, STARGLASS_ALBEDO } from './thermes/starglass.js';
 
@@ -139,6 +140,30 @@ for ( const [ name, geometry ] of Object.entries( parts ) ) {
 
 }
 
+// The sculptures (thermes/statues.js). ?nostatues: none.
+if ( ! params.has( 'nostatues' ) ) {
+
+	// A statuary marble made for them: white, a faint grey veining and warm
+	// clouds from noise on the world position, a soft polish. The infinitex
+	// marble laid on world coordinates came out black and streaked here
+	// (its relief wants UVs in metres, which a generated mesh does not have).
+	const stone = made.statue = new THREE.MeshPhysicalNodeMaterial( { roughness: 0.38, clearcoat: 0.25, clearcoatRoughness: 0.2 } );
+	{
+
+		const p = positionWorld, cloud = mx_noise_float( p.mul( 1.4 ) ).mul( 0.5 ).add( 0.5 );
+		const vein = mx_noise_float( vec3( p.x.mul( 3 ).add( mx_noise_float( p.mul( 2 ) ).mul( 1.5 ) ), p.y.mul( 0.8 ), p.z.mul( 3 ) ) ).abs().oneMinus().pow( 14 );
+		stone.colorNode = mix( vec3( 0.86, 0.84, 0.8 ), vec3( 0.78, 0.74, 0.68 ), cloud.mul( 0.6 ) ).mul( vein.mul( 0.35 ).oneMinus() );
+		stone.roughnessNode = float( 0.34 ).add( cloud.mul( 0.12 ) );
+
+	}
+
+	stone.shadowSide = THREE.DoubleSide;
+	const statues = await createStatues( { material: stone } );
+	scene.add( statues.group );
+	for ( const m of statues.baked ) { m.userData.bakeAlbedo = new THREE.Color().setRGB( ...PRESETS.marble.albedo ); baked.push( m ); }
+
+}
+
 // The aquarium's pane: a glowing blue for now, deeper at the bottom.
 const GLOW = new THREE.Color( 0.05, 0.32, 0.6 );
 const glass = new THREE.MeshBasicNodeMaterial();
@@ -177,6 +202,7 @@ const stained = params.has( 'noglass' ) ? null : createStainedGlass( oculi() );
 if ( stained ) {
 
 	scene.add( stained.discs );
+	if ( params.has( 'glass' ) ) stained.glow.value = + params.get( 'glass' ); // the discs' brightness (default 13)
 	// The dome is a night sky of aventurine glass, flakes of gold and mica
 	// held in its depth (thermes/starglass.js); the stained glass glows on it
 	// and each oculus has its ring of gold. ?plaster: the plain dome.
@@ -185,7 +211,7 @@ if ( stained ) {
 
 		// ?vault=mosaic: the starry mosaic instead of the aventurine glass.
 		const mosaicVault = params.get( 'vault' ) === 'mosaic';
-		const own = ( mosaicVault ? createVault : createStarGlass )( { halo: stained.halo( positionWorld ).mul( 0.22 ), rings: stained.rimDistance( positionWorld ) } );
+		const own = ( mosaicVault ? createVault : createStarGlass )( { halo: stained.halo( positionWorld ).mul( 0.1 ), rings: stained.rimDistance( positionWorld ) } );
 		own.shadowSide = THREE.DoubleSide;
 		domeMesh.material = made.vault = own;
 		domeMesh.userData.bakeAlbedo = new THREE.Color().setRGB( ...( mosaicVault ? VAULT_ALBEDO : STARGLASS_ALBEDO ) );
@@ -262,6 +288,9 @@ const VIEWS = {
 	column: { pos: [ 3.2, 1.5, 7.4 ], look: [ 2.4, 1.2, 8.2 ] },
 	floor: { pos: [ 5, 0.5, 9 ], look: [ 5.6, 0, 9.9 ] },
 	dome: { pos: [ 0, 1.2, 9 ], look: [ 0, 19, 0 ] },
+	// The sculptures: a nereid by the window, the dolphins by the door.
+	nereid: { pos: [ 6.8, 1.7, - 3.6 ], look: [ 10.2, 2.2, - 6.6 ] },
+	dolphins: { pos: [ 0.4, 1.6, 8.2 ], look: [ 2.6, 1.6, 11.2 ] },
 	// Under the vault, looking at a stretch of it between two oculi.
 	stars: { pos: [ 2, 1.7, 3 ], look: [ 6.5, 15.5, - 4 ] },
 };

@@ -15,11 +15,13 @@ import * as THREE from 'three/webgpu';
 import { Fn, If, int, abs, atan, cos, cross, float, max, mix, normalize, positionWorld, smoothstep, uniform, uniformArray, vec3, vec4 } from 'three/tsl';
 
 // Ruby, cobalt, amber, emerald, violet: what each lets through.
-const PALETTE = [ [ 0.85, 0.06, 0.08 ], [ 0.06, 0.2, 0.9 ], [ 1.0, 0.62, 0.1 ], [ 0.06, 0.62, 0.25 ], [ 0.5, 0.14, 0.7 ] ];
+// Lit glass is never near black: even a deep blue lets a little of every
+// colour through.
+const PALETTE = [ [ 1.0, 0.12, 0.14 ], [ 0.12, 0.34, 1.0 ], [ 1.0, 0.66, 0.14 ], [ 0.12, 0.8, 0.34 ], [ 0.62, 0.22, 0.95 ] ];
 
 export function createStainedGlass( { rho, centre, holes } ) {
 
-	const glow = uniform( 3.2 ); // the discs' brightness, against a sunlit wall at about 1
+	const glow = uniform( 13 ); // the discs' brightness, against a sunlit wall at about 1
 
 	const N = holes.length;
 	const data = uniformArray( holes.map( ( h ) => new THREE.Vector4( h.c.x, h.c.y, h.c.z, h.r ) ), 'vec4' );
@@ -54,7 +56,7 @@ export function createStainedGlass( { rho, centre, holes } ) {
 		const r = x.mul( x ).add( y.mul( y ) ).sqrt(), theta = atan( y, x );
 		const petalR = abs( cos( theta.mul( 4 ) ) ).mul( 0.42 ).add( 0.3 );
 		const core = palette.element( i.mod( 5 ) ), petal = palette.element( i.add( 2 ).mod( 5 ) ), ground = palette.element( i.add( 3 ).mod( 5 ) ), rim = palette.element( 2 );
-		const w = 0.035; // half width of a lead, in radii
+		const w = 0.022; // half width of a lead, in radii
 		const e = soft.mul( 0.6 ).add( 0.01 ); // half width of a zone's edge
 		const edge = ( at ) => below( float( w * 0.4 ), float( w ), abs( r.sub( at ) ) );
 		let c = mix( ground, petal, below( petalR.sub( e ), petalR.add( e ), r ) );
@@ -161,7 +163,7 @@ export function createStainedGlass( { rho, centre, holes } ) {
 	// Backlit by the sky: several times brighter than the plaster round it, or
 	// the glass reads as dark paint on the ceiling. A little white is let
 	// through, as real glass does, so the deep colours glow instead of going black.
-	material.colorNode = tint( C, normalize( positionWorld.sub( C ) ) ).mul( glow ).add( glow.mul( 0.04 ) );
+	material.colorNode = tint( C, normalize( positionWorld.sub( C ) ) ).mul( glow ).add( glow.mul( 0.07 ) );
 	const discs = new THREE.Mesh( geometry, material );
 	discs.name = 'stained glass';
 	discs.frustumCulled = false;
