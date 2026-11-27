@@ -9,6 +9,9 @@
 //   ?light       the baked light alone, on grey
 //   ?nobake      the sun alone
 //   ?notaa       no temporal anti-aliasing
+//   ?still       the clock stands (for stills and checks)
+//   ?notank      the plain glowing pane instead of the tank and the whale
+//   ?t=20        start the clock there (the whale is along the glass at 20 s)
 // window.__ix: renderer, scene, camera, controls, kit, bake, view( name ), ready.
 // Event bus: none of its own, a viewing page. The nav (nav.js) waits for __ix.ready.
 
@@ -20,6 +23,7 @@ import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { createVertexBake } from '../src/bake/vertexbake.js';
 import { buildBaths, HALL } from './thermes/building.js';
+import { createTank } from './thermes/tank.js';
 
 const params = new URLSearchParams( location.search );
 const ctx = await createStage( { forceWebGL: false } );
@@ -87,9 +91,14 @@ const paneMesh = new THREE.Mesh( pane, glass );
 paneMesh.name = 'pane';
 paneMesh.castShadow = true;
 paneMesh.userData.bakeEmission = GLOW.clone().multiplyScalar( 0.45 );
+// The pane itself is not drawn: the tank is behind it (thermes/tank.js). It
+// stays in the bake, as the emitter of the glow layer.
+paneMesh.visible = false;
 scene.add( paneMesh );
+const tank = params.has( 'notank' ) ? null : await createTank( { scene } );
+if ( ! tank ) paneMesh.visible = true;
 
-const waterMesh = new THREE.Mesh( water, new THREE.MeshPhysicalNodeMaterial( { color: new THREE.Color( 0.55, 0.85, 0.85 ), roughness: 0.05, transmission: 0.9, thickness: 1, ior: 1.33 } ) );
+const waterMesh = new THREE.Mesh( water, new THREE.MeshStandardNodeMaterial( { color: new THREE.Color( 0.2, 0.55, 0.55 ), roughness: 0.05, transparent: true, opacity: 0.45, depthWrite: false } ) );
 waterMesh.name = 'water';
 scene.add( waterMesh );
 
@@ -159,14 +168,16 @@ const kit = createDemoKit( { renderer, scene, camera, controls, params, options:
 const { adaptive, lens, post } = kit;
 
 const stats = createStats( { renderer, camera, adaptive, post, backend: 'WebGPU' } );
-let clock = 0, last = performance.now();
+let clock = + ( params.get( 't' ) ?? 0 ), last = performance.now();
 renderer.setAnimationLoop( () => {
 
 	const now = performance.now(), dt = ( now - last ) / 1000;
-	clock += dt; last = now;
+	if ( ! params.has( 'still' ) ) clock += dt;
+	last = now;
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	// The glow breathes with the water, slowly.
 	bake.layers.glow.gain.value = params.has( 'still' ) ? 1 : 0.85 + 0.15 * Math.sin( clock * 0.7 ) * Math.sin( clock * 0.23 + 1 );
+	tank?.update( clock, params.has( 'still' ) ? 0 : dt );
 	kit.update( dt, {} );
 	stats.beginFrame();
 	renderer.setRenderTarget( null );
@@ -176,4 +187,4 @@ renderer.setAnimationLoop( () => {
 
 } );
 
-window.__ix = { renderer, scene, camera, controls, kit, lens, post, bake, view, matters, HALL, ready: true };
+window.__ix = { tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters, HALL, ready: true };
