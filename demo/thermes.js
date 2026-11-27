@@ -36,6 +36,7 @@ import { createMosaic, MOSAIC_ALBEDO } from './thermes/mosaic.js';
 import { createBeams } from './thermes/beams.js';
 import { createDust } from './thermes/dust.js';
 import { createVault, VAULT_ALBEDO } from './thermes/vault.js';
+import { createStarGlass, STARGLASS_ALBEDO } from './thermes/starglass.js';
 
 const params = new URLSearchParams( location.search );
 const ctx = await createStage( { forceWebGL: false } );
@@ -176,15 +177,18 @@ const stained = params.has( 'noglass' ) ? null : createStainedGlass( oculi() );
 if ( stained ) {
 
 	scene.add( stained.discs );
-	// The dome is a night sky in mosaic (thermes/vault.js); the glass glows
-	// on it and each oculus has its ring of gold. ?plaster: the plain dome.
+	// The dome is a night sky of aventurine glass, flakes of gold and mica
+	// held in its depth (thermes/starglass.js); the stained glass glows on it
+	// and each oculus has its ring of gold. ?plaster: the plain dome.
 	const domeMesh = baked.find( ( m ) => m.name === 'dome' );
 	if ( ! params.has( 'plain' ) && ! params.has( 'plaster' ) ) {
 
-		const own = createVault( { halo: stained.halo( positionWorld ).mul( 0.22 ), rings: stained.rimDistance( positionWorld ) } );
+		// ?vault=mosaic: the starry mosaic instead of the aventurine glass.
+		const mosaicVault = params.get( 'vault' ) === 'mosaic';
+		const own = ( mosaicVault ? createVault : createStarGlass )( { halo: stained.halo( positionWorld ).mul( 0.22 ), rings: stained.rimDistance( positionWorld ) } );
 		own.shadowSide = THREE.DoubleSide;
 		domeMesh.material = made.vault = own;
-		domeMesh.userData.bakeAlbedo = new THREE.Color().setRGB( ...VAULT_ALBEDO );
+		domeMesh.userData.bakeAlbedo = new THREE.Color().setRGB( ...( mosaicVault ? VAULT_ALBEDO : STARGLASS_ALBEDO ) );
 
 	}
 
@@ -258,6 +262,8 @@ const VIEWS = {
 	column: { pos: [ 3.2, 1.5, 7.4 ], look: [ 2.4, 1.2, 8.2 ] },
 	floor: { pos: [ 5, 0.5, 9 ], look: [ 5.6, 0, 9.9 ] },
 	dome: { pos: [ 0, 1.2, 9 ], look: [ 0, 19, 0 ] },
+	// Under the vault, looking at a stretch of it between two oculi.
+	stars: { pos: [ 2, 1.7, 3 ], look: [ 6.5, 15.5, - 4 ] },
 };
 function view( name ) {
 
