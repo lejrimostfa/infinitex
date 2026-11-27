@@ -11,7 +11,7 @@
 //   ?notaa       no temporal anti-aliasing
 //   ?soft=0.025  how fast the glass's image blurs below the dome (per metre; 0: sharp)
 //   ?nodir       the baked light ignores the matters' relief (flat, as before)
-//   ?nobeams     no beams in the air; ?fill=1  the baked day light as computed (default 7)
+//   ?nobeams     no beams in the air; ?fill=1  the baked day light as computed (default 3.4)
 //   ?noprobe     no reflections; ?plain  flat colours instead of the matters
 //   ?still       the clock stands (for stills and checks)
 //   ?notank      the plain glowing pane instead of the tank and the whale
@@ -34,10 +34,12 @@ import { createProbe } from './thermes/probe.js';
 import { createStainedGlass } from './thermes/glass.js';
 import { createMosaic, MOSAIC_ALBEDO } from './thermes/mosaic.js';
 import { createBeams } from './thermes/beams.js';
+import { createDust } from './thermes/dust.js';
+import { createVault, VAULT_ALBEDO } from './thermes/vault.js';
 
 const params = new URLSearchParams( location.search );
 const ctx = await createStage( { forceWebGL: false } );
-ctx.renderer.toneMappingExposure = 3.0;
+ctx.renderer.toneMappingExposure = 2.6;
 const { renderer, scene, camera, controls } = ctx;
 ctx.floor.visible = false;
 document.getElementById( 'panel' ).style.display = 'none';
@@ -75,10 +77,12 @@ const PRESETS = {
 	// The ring beam: gilded.
 	gold: { albedo: [ 0.3, 0.22, 0.08 ], preset: { family: 'metal', metal: 'gold', patina: 0, tarnish: 0.1, hammer_depth: 0.12, roughness: 0.2, scratches: 0.45, seed: 4 } },
 	terry: { albedo: [ 0.75, 0.72, 0.66 ], preset: { family: 'pile', mode: 'terry', color: '#ebe5d8', color2: '#bdb5a4', tuft_mm: 2.4, row_mm: 2, plies: 2, twist_mm: 2.2, fiber_um: 16, tuft_depth: 0.7, roughness: 0.9, sheen: 0.35, color_variation: 0.1 } },
+	// Urns: old hammered bronze.
+	bronze: { albedo: [ 0.2, 0.14, 0.08 ], preset: { family: 'metal', metal: 'bronze' } },
 	// The dado: an ancient mosaic (thermes/mosaic.js), not a preset.
 	mosaic: { albedo: MOSAIC_ALBEDO, make: createMosaic },
 };
-const USE = { bases: 'marble', capitals: 'gold', cornice: 'gold', floor: 'cream', columns: 'porphyry', curb: 'marble', benches: 'marble', dado: 'mosaic', pool: 'verde', wall: 'plaster', dome: 'plaster', beam: 'gold', towels: 'terry' };
+const USE = { urns: 'bronze', plinths: 'marble', bases: 'marble', capitals: 'gold', cornice: 'gold', floor: 'cream', columns: 'porphyry', curb: 'marble', benches: 'marble', dado: 'mosaic', pool: 'verde', wall: 'plaster', dome: 'plaster', beam: 'gold', towels: 'terry' };
 const made = {};
 const matterOf = ( part ) => {
 
@@ -157,7 +161,7 @@ scene.add( waterMesh );
 const toSun = new THREE.Vector3( 0.32, 1, 0.42 ).normalize();
 const key = scene.children.find( ( o ) => o.isDirectionalLight && o.castShadow );
 key.color.set( 0xfff0dc );
-key.intensity = 4.5; // low: a patch of coloured light keeps its colour instead of burning to white
+key.intensity = 6; // low: a patch of coloured light keeps its colour instead of burning to white
 key.position.copy( toSun ).multiplyScalar( 60 ).add( new THREE.Vector3( 0, 8, 0 ) );
 key.target.position.set( 0, 8, 0 );
 scene.add( key.target );
@@ -172,15 +176,15 @@ const stained = params.has( 'noglass' ) ? null : createStainedGlass( oculi() );
 if ( stained ) {
 
 	scene.add( stained.discs );
-	// The glass glows on the plaster round it (the dome has its own copy of
-	// the plaster, so the walls do not pay for the lookup).
+	// The dome is a night sky in mosaic (thermes/vault.js); the glass glows
+	// on it and each oculus has its ring of gold. ?plaster: the plain dome.
 	const domeMesh = baked.find( ( m ) => m.name === 'dome' );
-	if ( ! params.has( 'plain' ) ) {
+	if ( ! params.has( 'plain' ) && ! params.has( 'plaster' ) ) {
 
-		const own = createMaterial( PRESETS.plaster.preset ).material;
+		const own = createVault( { halo: stained.halo( positionWorld ).mul( 0.22 ), rings: stained.rimDistance( positionWorld ) } );
 		own.shadowSide = THREE.DoubleSide;
-		own.emissiveNode = ( own.emissiveNode ?? vec3( 0 ) ).add( stained.halo( positionWorld ).mul( 0.5 ) );
-		domeMesh.material = made.domePlaster = own;
+		domeMesh.material = made.vault = own;
+		domeMesh.userData.bakeAlbedo = new THREE.Color().setRGB( ...VAULT_ALBEDO );
 
 	}
 
@@ -197,6 +201,10 @@ if ( stained && ! params.has( 'nobeams' ) && ! params.has( 'light' ) ) {
 	scene.add( beams.mesh );
 
 }
+
+// Dust that glitters in the beams (thermes/dust.js). ?nodust: none.
+const dust = stained && ! params.has( 'nodust' ) && ! params.has( 'light' ) ? createDust( { toSun, through: ( o, d ) => stained.through( o, d, float( 0.012 ) ) } ) : null;
+if ( dust ) scene.add( dust.mesh );
 
 const status = document.createElement( 'div' );
 status.style.cssText = 'position:fixed;left:12px;bottom:12px;font:12px ui-monospace,monospace;color:#e8e6e3;background:rgba(16,17,20,.82);padding:6px 9px;border-radius:6px';
@@ -242,6 +250,9 @@ const VIEWS = {
 	window: { pos: [ 1, 1.7, - 5.5 ], look: [ - 2, 4, - 13 ] },
 	alcove: { pos: [ 7.6, 1.6, 7.3 ], look: [ 11.2, 0.6, 10.9 ] },
 	towel: { pos: [ 10.75, 0.95, 11.3 ], look: [ 11.0, 0.6, 11.75 ] },
+	// Coming in from the vestibule, and standing in a beam.
+	enter: { pos: [ 0, 1.7, 17.5 ], look: [ 0, 4.5, 0 ] },
+	beam: { pos: [ 4.2, 1.5, 4.6 ], look: [ 1.5, 3.2, 1.2 ] },
 	// Close to the mosaic, a column and the floor: the matters' relief.
 	mosaic: { pos: [ 2.2, 1.5, 11.2 ], look: [ 3.2, 1.3, 12.6 ] },
 	column: { pos: [ 3.2, 1.5, 7.4 ], look: [ 2.4, 1.2, 8.2 ] },
@@ -280,9 +291,10 @@ renderer.setAnimationLoop( () => {
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	// The glow breathes with the water, slowly.
 	beams?.update( clock );
+	dust?.update( clock );
 	// The day layer is lifted above what the bake found: the steam of a bath
 	// scatters light that the bake, which only knows surfaces, does not see.
-	bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 7 );
+	bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 3.4 );
 	bake.layers.glow.gain.value = params.has( 'still' ) ? 1 : 0.85 + 0.15 * Math.sin( clock * 0.7 ) * Math.sin( clock * 0.23 + 1 );
 	setTime( clock );
 	tank?.update( clock, params.has( 'still' ) ? 0 : dt );

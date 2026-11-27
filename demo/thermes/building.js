@@ -287,6 +287,12 @@ export function buildBaths() {
 	const feet = Array.from( { length: 12 }, ( _, k ) => onWall( ( 15 + 30 * k ) * DEG, 0, columns ) );
 	parts.bases = merge( feet.map( ( c ) => turned( c, BASE, 28 ) ) );
 	parts.capitals = merge( feet.map( ( c ) => turned( c, CAPITAL, 28 ) ) );
+	// Tall bronze urns against the wall, between the niches, on stone plinths.
+	const URN = [ [ 0.2, 0.42 ], [ 0.16, 0.5 ], [ 0.3, 0.72 ], [ 0.44, 1.05 ], [ 0.47, 1.3 ], [ 0.4, 1.58 ], [ 0.24, 1.82 ], [ 0.17, 1.95 ], [ 0.19, 2.08 ], [ 0.27, 2.14 ], [ 0.27, 2.18 ], [ 0.2, 2.2 ] ];
+	const PLINTH = [ [ 0.42, 0 ], [ 0.42, 0.34 ], [ 0.36, 0.42 ], [ 0.2, 0.42 ] ];
+	const spots = [ 21, 71, 113, - 21, - 71, - 113 ].map( ( d ) => onWall( d * DEG, 0, R - 0.75 ) );
+	parts.urns = merge( spots.map( ( c ) => turned( c, URN, 32 ) ) );
+	parts.plinths = merge( spots.map( ( c ) => turned( c, PLINTH, 24 ) ) );
 	// A cornice over the mosaic and one under the dome, on the wall's face.
 	const open = ( a, y ) => ! ( ( inAngle( a, WINDOW.from, WINDOW.to ) && y > WINDOW.sill && y < WINDOW.head ) || NICHES.some( ( n ) => inAngle( a, n.at - n.half, n.at + n.half ) && y < n.height ) );
 	parts.cornice = merge( [

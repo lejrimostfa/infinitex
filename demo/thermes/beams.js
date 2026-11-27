@@ -5,13 +5,15 @@
 // through its middle and fades at its rim, so it reads as a volume and not
 // as a pipe; a slow noise makes the steam drift.
 // A fake: no scattering is computed, and a column does not cut a beam.
+// From the vestibule the hall's wall hides them (doorway.js).
 //
 // Event bus: none. update( t ) once per frame.
 
 import * as THREE from 'three/webgpu';
+import { seenThroughDoor } from './doorway.js';
 import { attribute, float, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 
-export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, strength = 0.024 } ) {
+export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, strength = 0.012 } ) {
 
 	const time = uniform( 0 );
 	const d = toSun.clone().normalize().negate();
@@ -53,8 +55,9 @@ export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, 
 	// Denser low down, where the steam is; thin under the dome.
 	const low = smoothstep( float( 2 ), float( 19 ), positionWorld.y ).oneMinus().mul( 0.7 ).add( 0.3 );
 	// Brighter than the hall behind it, or the veil would darken it.
-	material.colorNode = g.xyz.mul( 0.8 ).add( 0.3 ).mul( 1.6 );
-	material.opacityNode = g.w.max( 0.6 ).mul( core ).mul( steam ).mul( low ).mul( strength ).clamp( 0, 1 );
+	material.colorNode = g.xyz.mul( 0.9 ).add( 0.12 ).mul( 1.6 );
+	const veil = g.w.max( 0.6 ).mul( core ).mul( steam ).mul( low ).mul( strength ).clamp( 0, 1 );
+	material.opacityNode = veil.mul( seenThroughDoor( positionWorld ) );
 	const mesh = new THREE.Mesh( geometry, material );
 	mesh.name = 'beams';
 	mesh.frustumCulled = false;
@@ -64,6 +67,6 @@ export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, 
 	// only, laid over the finished frame. That pass has no depth test: a
 	// beam also shows in front of a column that should hide it.
 	mesh.userData.hairStrands = true;
-	return { mesh, strength: material, update( t ) { time.value = t; } };
+	return { mesh, update( t ) { time.value = t; } };
 
 }

@@ -19,7 +19,7 @@ const PALETTE = [ [ 0.85, 0.06, 0.08 ], [ 0.06, 0.2, 0.9 ], [ 1.0, 0.62, 0.1 ], 
 
 export function createStainedGlass( { rho, centre, holes } ) {
 
-	const glow = uniform( 7 ); // the discs' brightness, against a sunlit wall at about 1
+	const glow = uniform( 3.2 ); // the discs' brightness, against a sunlit wall at about 1
 
 	const N = holes.length;
 	const data = uniformArray( holes.map( ( h ) => new THREE.Vector4( h.c.x, h.c.y, h.c.z, h.r ) ), 'vec4' );
@@ -126,6 +126,16 @@ export function createStainedGlass( { rho, centre, holes } ) {
 
 	} );
 
+	// Distance from a point of the dome to the rim of the nearest oculus, m
+	// (for a ring of gold round each, thermes/vault.js).
+	const rimDistance = Fn( ( [ point ] ) => {
+
+		const best = float( 9 ).toVar();
+		for ( const i of near( point ) ) { const h = data.element( i ); best.assign( best.min( point.sub( h.xyz ).length().sub( h.w ) ) ); }
+		return best;
+
+	} );
+
 	// The discs: one mesh for all, each facing the dome's centre.
 	const pos = [], index = [], which = [];
 	holes.forEach( ( h, k ) => {
@@ -156,6 +166,6 @@ export function createStainedGlass( { rho, centre, holes } ) {
 	discs.name = 'stained glass';
 	discs.frustumCulled = false;
 
-	return { discs, tint, through, sunlight, glow, halo };
+	return { discs, tint, through, sunlight, glow, halo, rimDistance };
 
 }
