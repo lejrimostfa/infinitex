@@ -10,6 +10,7 @@
 //   ?nobake      the sun alone
 //   ?notaa       no temporal anti-aliasing
 //   ?soft=0.025  how fast the glass's image blurs below the dome (per metre; 0: sharp)
+//   ?nodir       the baked light ignores the matters' relief (flat, as before)
 //   ?nobeams     no beams in the air; ?fill=1  the baked day light as computed (default 7)
 //   ?noprobe     no reflections; ?plain  flat colours instead of the matters
 //   ?still       the clock stands (for stills and checks)
@@ -19,7 +20,7 @@
 // Event bus: none of its own, a viewing page. The nav (nav.js) waits for __ix.ready.
 
 import * as THREE from 'three/webgpu';
-import { positionWorld, positionWorldDirection, vec3, mix, smoothstep, float, max, uniform } from 'three/tsl';
+import { positionWorld, positionWorldDirection, vec3, mix, smoothstep, float, max, min, uniform, atan, fwidth, mx_cell_noise_float } from 'three/tsl';
 import './nav.js';
 import { createMaterial } from '../src/index.js';
 import { setTime } from '../src/core/clock.js';
@@ -63,21 +64,21 @@ const SKY = new THREE.Color( 0.42, 0.62, 1.0 );
 // measure). `albedo` is the mean colour the bake bounces.
 const PRESETS = {
 	// Floor: a warm cream marble. Benches and curb: white Carrara.
-	cream: { albedo: [ 0.7, 0.62, 0.5 ], preset: { family: 'stone', mode: 'marble', intent: 'cream marble, polished', color: '#e2d3b6', color2: '#c8b48f', vein_color: '#8c6b47', angle_deg: 20, veins: 0.7, vein_mm: 1.8, grain_mm: 0.5, polish: 1, scatter: 0.6, pores: 0.4, color_variation: 0.1, roughness: 0.7, seed: 5 } },
+	cream: { albedo: [ 0.7, 0.62, 0.5 ], preset: { family: 'stone', mode: 'marble', intent: 'cream marble, honed and worn by feet', color: '#e2d3b6', color2: '#c8b48f', vein_color: '#8c6b47', angle_deg: 20, veins: 0.85, vein_mm: 2.4, grain_mm: 0.8, polish: 0.55, scatter: 0.6, pores: 0.4, color_variation: 0.1, roughness: 0.7, seed: 5 } },
 	marble: { albedo: [ 0.68, 0.67, 0.64 ], preset: { family: 'stone', mode: 'marble', intent: 'Carrara marble, polished', color: '#d2d0cb', color2: '#acaba9', vein_color: '#4f4e4e', angle_deg: 35, veins: 0.8, vein_mm: 1.6, grain_mm: 0.5, polish: 1, scatter: 0.6, pores: 0.4, color_variation: 0.08, roughness: 0.7, seed: 2 } },
 	// Columns: imperial porphyry, deep purple red with pale crystals.
-	porphyry: { albedo: [ 0.24, 0.09, 0.1 ], preset: { family: 'stone', mode: 'granite', intent: 'imperial porphyry, polished', color: '#5c1d26', color2: '#c9a9a2', color3: '#3d1219', color4: '#1c090c', grain_mm: 3, quartz: 0.14, mica: 0.03, pink: 0.2, polish: 1, roughness: 0.7, seed: 4 } },
+	porphyry: { albedo: [ 0.24, 0.09, 0.1 ], preset: { family: 'stone', mode: 'granite', intent: 'imperial porphyry, polished long ago', color: '#5c1d26', color2: '#c9a9a2', color3: '#4a1a22', color4: '#34121a', grain_mm: 4.5, quartz: 0.16, mica: 0, pink: 0.2, polish: 0.8, roughness: 0.7, seed: 4 } },
 	// The basin: a dark green marble with white veins. With still water over
 	// it, a mirror, not a swimming pool.
 	verde: { albedo: [ 0.05, 0.08, 0.07 ], preset: { family: 'stone', mode: 'marble', intent: 'verde antico, dark green marble, polished', color: '#16241e', color2: '#0c1512', vein_color: '#c9d2c6', angle_deg: 60, veins: 0.9, vein_mm: 2.2, grain_mm: 0.5, polish: 1, scatter: 0.2, pores: 0.3, color_variation: 0.12, roughness: 0.7, seed: 9 } },
-	plaster: { albedo: [ 0.7, 0.63, 0.5 ], preset: { family: 'stone', mode: 'plaster', intent: 'trowelled lime plaster, warm ivory', color: '#e0d2b4', color2: '#c4b592', trowel: 0.8, trowel_mm: 140, pores: 0.6, polish: 0.1, roughness: 0.85, color_variation: 0.08, seed: 7 } },
+	plaster: { albedo: [ 0.7, 0.63, 0.5 ], preset: { family: 'stone', mode: 'plaster', intent: 'trowelled lime plaster, warm ivory, old', color: '#e0d2b4', color2: '#bfae8a', trowel: 1, trowel_mm: 180, pores: 0.9, polish: 0, roughness: 0.92, color_variation: 0.14, seed: 7 } },
 	// The ring beam: gilded.
 	gold: { albedo: [ 0.3, 0.22, 0.08 ], preset: { family: 'metal', metal: 'gold', patina: 0, tarnish: 0.1, hammer_depth: 0.12, roughness: 0.2, scratches: 0.45, seed: 4 } },
 	terry: { albedo: [ 0.75, 0.72, 0.66 ], preset: { family: 'pile', mode: 'terry', color: '#ebe5d8', color2: '#bdb5a4', tuft_mm: 2.4, row_mm: 2, plies: 2, twist_mm: 2.2, fiber_um: 16, tuft_depth: 0.7, roughness: 0.9, sheen: 0.35, color_variation: 0.1 } },
 	// The dado: an ancient mosaic (thermes/mosaic.js), not a preset.
 	mosaic: { albedo: MOSAIC_ALBEDO, make: createMosaic },
 };
-const USE = { floor: 'cream', columns: 'porphyry', curb: 'marble', benches: 'marble', dado: 'mosaic', pool: 'verde', wall: 'plaster', dome: 'plaster', beam: 'gold', towels: 'terry' };
+const USE = { bases: 'marble', capitals: 'gold', cornice: 'gold', floor: 'cream', columns: 'porphyry', curb: 'marble', benches: 'marble', dado: 'mosaic', pool: 'verde', wall: 'plaster', dome: 'plaster', beam: 'gold', towels: 'terry' };
 const made = {};
 const matterOf = ( part ) => {
 
@@ -85,10 +86,38 @@ const matterOf = ( part ) => {
 	if ( params.has( 'plain' ) ) return made[ key ] ??= new THREE.MeshStandardNodeMaterial( { color: new THREE.Color().setRGB( ...p.albedo ), roughness: 0.6 } );
 	if ( made[ key ] ) return made[ key ];
 	const m = p.make ? p.make() : createMaterial( p.preset ).material;
+	if ( key === 'cream' && ! params.has( 'nopave' ) ) pave( m );
 	if ( params.has( 'noao' ) ) m.aoNode = null;
 	return made[ key ] = m;
 
 };
+
+// The floor is paved: rings of slabs 0.9 m deep round the pool, their end
+// joints staggered from ring to ring. A joint is a groove 3 mm wide: darker,
+// shadowed, with a rounded lip. Laid over the marble's own nodes.
+function pave( material ) {
+
+	const p = positionWorld.xz, r = p.length(), a = atan( p.x, p.y );
+	const RING = 0.9, ring = r.div( RING ).floor();
+	const toRing = r.div( RING ).fract().sub( 0.5 ).abs().oneMinus().sub( 0.5 ).mul( RING ); // metres from the nearest ring joint
+	const slabs = ring.add( 8 ).mul( 5 ).floor(); // slabs in this ring, about 1.1 m long
+	const along = a.div( 2 * Math.PI ).mul( slabs ).add( ring.mul( 0.37 ) );
+	const toEnd = along.fract().sub( 0.5 ).abs().oneMinus().sub( 0.5 ).mul( r.mul( 2 * Math.PI ).div( slabs ) );
+	const d = min( toRing.abs(), toEnd.abs() );
+	const w = fwidth( r ).max( 1e-4 );
+	// The share of the pixel the groove covers (a box filter one pixel wide):
+	// from afar a joint fades to a faint line, it does not thicken.
+	const J = 0.0015;
+	const joint = min( d.add( w.mul( 0.5 ) ), J ).sub( max( d.sub( w.mul( 0.5 ) ), - J ) ).div( w ).clamp( 0, 1 );
+	const lip = smoothstep( float( 0.0015 ), float( 0.012 ), d ).oneMinus().mul( smoothstep( float( 0.004 ), float( 0.012 ), w ).oneMinus() );
+	// Each slab its own cut of the stone: a little lighter or darker.
+	const tone = mx_cell_noise_float( vec3( ring, along.floor(), 5 ) ).mul( 0.16 ).add( 0.92 );
+	material.colorNode = material.colorNode.mul( tone ).mul( joint.mul( 0.6 ).oneMinus() );
+	material.aoNode = ( material.aoNode ?? float( 1 ) ).mul( joint.mul( 0.7 ).oneMinus() ).mul( lip.mul( 0.25 ).oneMinus() );
+	material.roughnessNode = mix( material.roughnessNode ?? float( 0.5 ), float( 0.9 ), joint );
+	return material;
+
+}
 
 const { parts, pane, water } = buildBaths();
 const baked = [];
@@ -195,6 +224,7 @@ if ( params.has( 'light' ) ) {
 
 }
 
+if ( params.has( 'nodir' ) ) bake.directional.value = 0;
 if ( ! params.has( 'nobake' ) || params.has( 'light' ) ) bake.start();
 
 // Reflections: one cube map of the hall, taken when the baked light is in
@@ -212,6 +242,10 @@ const VIEWS = {
 	window: { pos: [ 1, 1.7, - 5.5 ], look: [ - 2, 4, - 13 ] },
 	alcove: { pos: [ 7.6, 1.6, 7.3 ], look: [ 11.2, 0.6, 10.9 ] },
 	towel: { pos: [ 10.75, 0.95, 11.3 ], look: [ 11.0, 0.6, 11.75 ] },
+	// Close to the mosaic, a column and the floor: the matters' relief.
+	mosaic: { pos: [ 2.2, 1.5, 11.2 ], look: [ 3.2, 1.3, 12.6 ] },
+	column: { pos: [ 3.2, 1.5, 7.4 ], look: [ 2.4, 1.2, 8.2 ] },
+	floor: { pos: [ 5, 0.5, 9 ], look: [ 5.6, 0, 9.9 ] },
 	dome: { pos: [ 0, 1.2, 9 ], look: [ 0, 19, 0 ] },
 };
 function view( name ) {

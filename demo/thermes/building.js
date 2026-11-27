@@ -200,6 +200,19 @@ function dome() {
 
 }
 
+// A turned profile round a vertical axis through `c`: `profile` is a list
+// of [ radius, height ], bottom to top. Faces away from the axis, or towards
+// it (`inward`, for a moulding on the inside of the wall). `keep( a )`
+// leaves out the angles of the openings.
+function turned( c, profile, nu, { inward = false, keep = null } = {} ) {
+
+	const n = profile.length - 1, at = ( v ) => { const x = Math.min( n - 1e-6, v * n ), k = Math.floor( x ), t = x - k; return [ profile[ k ][ 0 ] + ( profile[ k + 1 ][ 0 ] - profile[ k ][ 0 ] ) * t, profile[ k ][ 1 ] + ( profile[ k + 1 ][ 1 ] - profile[ k ][ 1 ] ) * t ]; };
+	// Each straight piece of the profile is its own strip, so its corners stay sharp.
+	return merge( profile.slice( 0, - 1 ).map( ( _, k ) => surface( nu, 1, ( u, v ) => { const [ r, y ] = at( ( k + v ) / n ); return new THREE.Vector3( c.x + r * Math.sin( u * 2 * Math.PI ), c.y + y, c.z + r * Math.cos( u * 2 * Math.PI ) ); },
+		{ face: new THREE.Vector3( c.x, c.y + ( profile[ k ][ 1 ] + profile[ k + 1 ][ 1 ] ) / 2 + ( profile[ k + 1 ][ 0 ] - profile[ k ][ 0 ] ) * ( inward ? - 30 : 30 ), c.z ), away: ! inward, keep: keep ? ( u ) => keep( u * 2 * Math.PI ) : null } ) ) );
+
+}
+
 // A box without its under side: `c` the middle of its base, `sx` and `sz`
 // two level unit vectors, sizes in metres. Cut in squares of about 0.3 m.
 function box( c, sx, sz, w, h, d ) {
@@ -268,6 +281,18 @@ export function buildBaths() {
 		surface( 96, 1, ( u, v ) => onWall( u * 2 * Math.PI, 0.3 * v, pool ), { face: axis( 0.15 ) } ),
 	] );
 	Object.assign( parts, furniture() );
+	// The columns' bases and capitals: turned mouldings.
+	const BASE = [ [ 0.62, 0 ], [ 0.62, 0.14 ], [ 0.56, 0.2 ], [ 0.6, 0.27 ], [ 0.52, 0.34 ], [ 0.47, 0.42 ], [ 0.42, 0.5 ] ];
+	const CAPITAL = [ [ 0.42, 7.7 ], [ 0.48, 7.76 ], [ 0.45, 7.83 ], [ 0.5, 7.92 ], [ 0.63, 8.18 ], [ 0.68, 8.26 ], [ 0.68, 8.4 ] ];
+	const feet = Array.from( { length: 12 }, ( _, k ) => onWall( ( 15 + 30 * k ) * DEG, 0, columns ) );
+	parts.bases = merge( feet.map( ( c ) => turned( c, BASE, 28 ) ) );
+	parts.capitals = merge( feet.map( ( c ) => turned( c, CAPITAL, 28 ) ) );
+	// A cornice over the mosaic and one under the dome, on the wall's face.
+	const open = ( a, y ) => ! ( ( inAngle( a, WINDOW.from, WINDOW.to ) && y > WINDOW.sill && y < WINDOW.head ) || NICHES.some( ( n ) => inAngle( a, n.at - n.half, n.at + n.half ) && y < n.height ) );
+	parts.cornice = merge( [
+		turned( new THREE.Vector3(), [ [ R, DADO - 0.06 ], [ R - 0.05, DADO - 0.03 ], [ R - 0.03, DADO + 0.02 ], [ R - 0.1, DADO + 0.09 ], [ R - 0.1, DADO + 0.15 ], [ R, DADO + 0.2 ] ], 180, { inward: true, keep: ( a ) => open( a, DADO ) } ),
+		turned( new THREE.Vector3(), [ [ R, H - 0.5 ], [ R - 0.08, H - 0.42 ], [ R - 0.05, H - 0.3 ], [ R - 0.18, H - 0.14 ], [ R - 0.18, H - 0.04 ], [ R, H ] ], 180, { inward: true } ),
+	] );
 	// The pane of the aquarium, just behind the wall's face, and the water.
 	const pane = surface( 50, 1, ( u, v ) => onWall( WINDOW.from + u * ( WINDOW.to - WINDOW.from ), WINDOW.sill + v * ( WINDOW.head - WINDOW.sill ), R + 0.03 ) );
 	const water = surface( 64, 1, ( u, v ) => onWall( u * 2 * Math.PI, - 0.18, pool * v ), up );

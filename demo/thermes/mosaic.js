@@ -17,7 +17,7 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { abs, cos, float, floor, fwidth, max, min, mix, mx_cell_noise_float, sin, smoothstep, step, uv, vec2, vec3 } from 'three/tsl';
+import { abs, bitangentView, cos, float, floor, fwidth, max, min, mix, mx_cell_noise_float, normalView, sin, smoothstep, step, tangentView, uv, vec2, vec3 } from 'three/tsl';
 
 export const MOSAIC_ALBEDO = [ 0.3, 0.3, 0.27 ];
 const T = 0.012; // tessera, m
@@ -82,6 +82,17 @@ export function createMosaic() {
 	// Glass and stone, a little uneven; gold leaf under glass, brighter.
 	// Far off the gold's sparkle widens into a soft sheen.
 	material.roughnessNode = mix( mix( h2.mul( 0.25 ).add( 0.3 ), h.mul( 0.2 ).add( 0.16 ).add( far.mul( 0.22 ) ), metal ), float( 0.9 ), joint );
+	// Relief. Each tessera is set by hand, a little askew: its face tilts up
+	// to about 7 degrees. Its edges are rounded down into the joint, and the
+	// mortar sits 1 to 2 mm below. All of it fades out with the tesserae.
+	const near = far.oneMinus();
+	const tilt = vec2( h.sub( 0.5 ), h2.sub( 0.5 ) ).mul( 0.24 );
+	const toEdge = vec2( f.x.sub( 0.5 ), f.y.sub( 0.5 ) );
+	const rim = smoothstep( float( 0.3 ), float( 0.5 ), max( abs( toEdge.x ), abs( toEdge.y ) ) );
+	const slope = tilt.add( toEdge.mul( rim ).mul( 1.6 ) ).mul( near );
+	material.normalNode = normalView.sub( tangentView.mul( slope.x ) ).sub( bitangentView.mul( slope.y ) ).normalize();
+	// The joint is a groove: it sees little of the room.
+	material.aoNode = joint.mul( 0.65 ).mul( near ).oneMinus();
 	return material;
 
 }

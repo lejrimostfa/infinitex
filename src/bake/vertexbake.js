@@ -21,6 +21,10 @@
 //            surface reads the last pass's records at the hit, times the
 //            surface's colour. Passes: direct, then each bounce, then the
 //            final pass without the direct sun.
+//   from     each record also keeps where its light comes from (the mean
+//            direction, weighed by brightness). A material whose normal is
+//            bent by a relief takes the directional share by that normal:
+//            bumps and pores read under baked light, not only under the sun.
 //   smooth   a few neighbour averaging steps. They fill the records no
 //            point reached and damp the noise of thin facets.
 //
@@ -35,7 +39,7 @@
 // `state`; `onDone` fires once per bake.
 
 import { Color, IrradianceNode, Mesh, StorageBufferAttribute, Vector3 } from 'three/webgpu';
-import { Fn, If, Loop, attribute, cos, cross, dot, float, hash, instanceIndex, length, max, normalize, select, sin, sqrt, storage, uint, uniform, vec2, vec3, vec4, vertexStage, abs } from 'three/tsl';
+import { Fn, If, Loop, attribute, cos, cross, dot, float, hash, instanceIndex, length, max, normalize, normalWorld, normalWorldGeometry, select, sin, sqrt, storage, uint, uniform, vec2, vec3, vec4, vertexStage, abs } from 'three/tsl';
 import { BVHComputeData, rayIntersectionResultStruct, rayStruct, wgslTagFn } from 'three-mesh-bvh/webgpu';
 import { prepare } from './records.js';
 
@@ -66,7 +70,8 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 
 	const recData = storage( new StorageBufferAttribute( recs, 4 ), 'vec4', recs.length / 4 ).toReadOnly();
 	const fanData = storage( new StorageBufferAttribute( fans, 4 ), 'uvec4', fans.length / 4 ).toReadOnly();
-	const prevAttr = zeros( R ), accumAttr = zeros( R ), tmpAttr = zeros( R );
+	// The sums take two items a record: the light, then where it comes from.
+	const prevAttr = zeros( R ), accumAttr = zeros( R * 2 ), tmpAttr = zeros( R );
 	const S = ( attr ) => storage( attr, 'vec4', attr.count );
 	const prev = S( prevAttr ), accum = S( accumAttr ), tmp = S( tmpAttr );
 
@@ -148,7 +153,7 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 		If( inRange( i ), () => {
 
 			const a = recData.element( i.mul( uint( 2 ) ) ).toVar(), an = recData.element( i.mul( uint( 2 ) ).add( uint( 1 ) ) ).toVar();
-			const sum = vec4( 0 ).toVar();
+			const sum = vec4( 0 ).toVar(), from = vec4( 0 ).toVar();
 
 			Loop( { start: uint( a.w ), end: uint( an.w ), type: 'uint', condition: '<', name: 'f' }, ( { f } ) => {
 
@@ -217,20 +222,28 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 
 				} );
 
+				// Where this light comes from, weighed by how bright it is.
+				const rayLight = dot( E, vec3( 0.2126, 0.7152, 0.0722 ) ).toVar();
+				const fromHere = vec4( direction.mul( rayLight ), rayLight ).toVar();
 				const cosSun = dot( normal, u.toSun ).toVar();
 				If( u.useSun.greaterThan( 0 ).and( cosSun.greaterThan( 0 ) ).and( dot( u.toSun, face ).greaterThan( 0 ) ), () => {
 
 					const sunHere = u.sun.mul( cosSun.mul( visibility( origin, u.toSun ) ) );
-					E.addAssign( tint ? sunHere.mul( tint( origin, u.toSun ) ) : sunHere );
+					const sunLit = ( tint ? sunHere.mul( tint( origin, u.toSun ) ) : sunHere ).toVar();
+					E.addAssign( sunLit );
+					const sunLum = dot( sunLit, vec3( 0.2126, 0.7152, 0.0722 ) );
+					fromHere.addAssign( vec4( u.toSun.mul( sunLum ), sunLum ) );
 
 				} );
 
 				const weight = w0.mul( area ).mul( valid );
 				sum.addAssign( vec4( E.mul( weight ), weight ) );
+				from.addAssign( fromHere.mul( weight ) );
 
 			} );
 
-			accum.element( i ).addAssign( sum );
+			accum.element( i.mul( uint( 2 ) ) ).addAssign( sum );
+			accum.element( i.mul( uint( 2 ) ).add( uint( 1 ) ) ).addAssign( from );
 
 		} );
 
@@ -238,7 +251,12 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 
 	const clear = Fn( () => {
 
-		If( inRange( instanceIndex ), () => { accum.element( instanceIndex ).assign( vec4( 0 ) ); } );
+		If( inRange( instanceIndex ), () => {
+
+			accum.element( instanceIndex.mul( uint( 2 ) ) ).assign( vec4( 0 ) );
+			accum.element( instanceIndex.mul( uint( 2 ) ).add( uint( 1 ) ) ).assign( vec4( 0 ) );
+
+		} );
 
 	} )().computeKernel( [ 64 ] );
 
@@ -249,7 +267,7 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 		const i = instanceIndex;
 		If( inRange( i ), () => {
 
-			const sums = accum.element( i ).toVar();
+			const sums = accum.element( i.mul( uint( 2 ) ) ).toVar();
 			target.element( i ).assign( select( sums.w.greaterThan( 0 ), vec4( sums.xyz.div( sums.w.max( 1e-20 ) ), 1 ), vec4( 0 ) ) );
 
 		} );
@@ -282,13 +300,28 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 
 	} )().computeKernel( [ 64 ] );
 
+	// Where the light comes from: the mean direction, its length the share of
+	// the light that is directional (0: from all round, 1: one direction).
+	const resolveFrom = ( target ) => Fn( () => {
+
+		const i = instanceIndex;
+		If( inRange( i ), () => {
+
+			const sums = accum.element( i.mul( uint( 2 ) ).add( uint( 1 ) ) ).toVar();
+			target.element( i ).assign( select( sums.w.greaterThan( 0 ), vec4( sums.xyz.div( sums.w.max( 1e-20 ) ), 1 ), vec4( 0 ) ) );
+
+		} );
+
+	} )().computeKernel( [ 64 ] );
+
 	// One light buffer a layer, with its own resolve and smoothing kernels.
 	const black = new Color( 0, 0, 0 );
 	const L = ( layers ?? [ { name: 'main', sun, sky, emission: 1 } ] ).map( ( spec ) => {
 
-		const attr = zeros( R ), light = S( attr );
+		const attr = zeros( R ), light = S( attr ), fromAttr = zeros( R );
 		return {
 			name: spec.name, spec, attr, gain: uniform( 1 ), tint: uniform( new Color( 1, 1, 1 ) ),
+			fromAttr, toFrom: resolveFrom( S( fromAttr ) ),
 			toLight: resolve( light ), relax: [ relax( light, tmp ), relax( tmp, light ) ],
 		};
 
@@ -337,6 +370,7 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 
 					if ( ! pass.final ) { renderer.compute( kernels.toPrev, R ); return; }
 					renderer.compute( layer.toLight, R );
+					renderer.compute( layer.toFrom, R );
 					// An even count ends in the layer's buffer.
 					for ( let k = 0; k < smooth * 2; k ++ ) renderer.compute( layer.relax[ k % 2 ], R );
 
@@ -384,7 +418,25 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 	// The record's light at each vertex: an irradiance.
 	// The layers are summed in the vertex stage, each times its live gain and tint.
 	const rec = uint( attribute( 'ixRec', 'float' ) );
-	const node = vertexStage( L.map( ( l ) => storage( l.attr, 'vec4', l.attr.count ).toReadOnly().element( rec ).xyz.mul( l.tint ).mul( l.gain ) ).reduce( ( a, b ) => a.add( b ) ) );
+	const read = ( attr ) => storage( attr, 'vec4', attr.count ).toReadOnly().element( rec );
+	const lights = L.map( ( l ) => read( l.attr ).xyz.mul( l.tint ).mul( l.gain ) );
+	const node = vertexStage( lights.reduce( ( a, b ) => a.add( b ) ) );
+	// The layers' directions, each weighed by its light.
+	const lum = ( c ) => dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+	const direction = vertexStage( L.map( ( l, k ) => read( l.fromAttr ).xyz.mul( lum( lights[ k ] ) ) ).reduce( ( a, b ) => a.add( b ) ).div( lights.map( lum ).reduce( ( a, b ) => a.add( b ) ).max( 1e-6 ) ) );
+	// The baked light on a surface whose normal is not the mesh's (a relief
+	// from a normal map): the directional share follows the normal, the rest
+	// does not. Flat, it is the light as baked. So a relief reads under baked
+	// light as it does under a lamp.
+	const directional = uniform( 1 );
+	const shaped = Fn( () => {
+
+		const m = length( direction ).mul( directional ).clamp( 0, 0.92 ).toVar(), d = normalize( direction.add( vec3( 0, 1e-5, 0 ) ) );
+		const bent = float( 1 ).sub( m ).add( m.mul( max( dot( normalWorld, d ), 0 ) ) );
+		const flat = float( 1 ).sub( m ).add( m.mul( max( dot( normalWorldGeometry, d ), 0 ) ) );
+		return node.mul( bent.div( flat.max( 0.15 ) ).clamp( 0, 2.5 ) );
+
+	} )();
 	const layerOf = ( name ) => ( typeof name === 'number' ? L[ name ] : L.find( ( l ) => l.name === name ) ) ?? L[ 0 ];
 
 	return {
@@ -393,7 +445,8 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 		layers: Object.fromEntries( L.map( ( l ) => [ l.name, { gain: l.gain, tint: l.tint } ] ) ),
 		// The baked light replaces the material's light map slot: diffuse
 		// indirect light, weighed by the albedo like any irradiance.
-		applyTo( material ) { material.setupLightMap = () => new IrradianceNode( node ); material.needsUpdate = true; return material; },
+		directional, direction,
+		applyTo( material ) { material.setupLightMap = () => new IrradianceNode( shaped ); material.needsUpdate = true; return material; },
 		// The records' light, for checks: Float32Array of R vec4.
 		async read( layer = 0 ) { return new Float32Array( await renderer.getArrayBufferAsync( layerOf( layer ).attr ) ); },
 		// The baked light per square metre of surface (RGB), for checks: it
@@ -421,7 +474,7 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 		get state() { return state; },
 		get progress() { return state === 'baking' ? done / jobs.length : state === 'done' ? 1 : 0; },
 		get seconds() { return seconds; },
-		dispose() { for ( const k of [ gather, clear, kernels.toPrev, ...L.flatMap( ( l ) => [ l.toLight, ...l.relax ] ) ] ) k.dispose(); bvh.dispose(); geometry.dispose(); },
+		dispose() { for ( const k of [ gather, clear, kernels.toPrev, ...L.flatMap( ( l ) => [ l.toLight, ...l.relax ] ) ] ) k.dispose(); for ( const l of L ) l.toFrom.dispose(); bvh.dispose(); geometry.dispose(); },
 	};
 
 }
