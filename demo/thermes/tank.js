@@ -50,15 +50,17 @@ const waterPath = () => {
 
 };
 
-export function tankMaterial( base, { caustics = 1, side = THREE.FrontSide } = {} ) {
+// `haze`: the share of the water's veil this thing takes (under 1: it stays
+// readable further off, as a pale animal does against dark water). `gain`: its own brightness.
+export function tankMaterial( base, { caustics = 1, side = THREE.FrontSide, haze = 1, gain = 1 } = {} ) {
 
 	const m = new THREE.MeshBasicNodeMaterial( { side } );
 	const depth = max( float( TANK.level ).sub( positionWorld.y ), 0 );
 	const sun = exp( depth.mul( vec3( 0.24, 0.085, 0.05 ) ).negate() ).mul( 1.5 ).mul( exp( inward().mul( - 1.2 ) ) );
 	const facing = normalWorld.y.mul( 0.5 ).add( 0.5 );
 	const lit = sun.mul( facing.mul( 0.85 ).add( 0.22 ) ).mul( caustic( positionWorld ).mul( max( normalWorld.y, 0 ) ).mul( caustics ).add( 1 ) );
-	const fog = exp( waterPath().mul( 0.07 ).negate() ).oneMinus();
-	m.colorNode = mix( base.mul( lit ), hazeColour(), fog ).mul( GAIN );
+	const fog = exp( waterPath().mul( 0.07 * haze ).negate() ).oneMinus();
+	m.colorNode = mix( base.mul( lit ).mul( gain ), hazeColour(), fog ).mul( GAIN );
 	return m;
 
 }
@@ -146,7 +148,7 @@ export async function createTank( { scene } ) {
 		o.frustumCulled = false;
 		const map = o.material.map;
 		if ( map ) map.colorSpace = THREE.SRGBColorSpace;
-		o.material = tankMaterial( map ? texture( map, uv() ).rgb : vec3( 0.25, 0.27, 0.3 ), { caustics: 0.8 } );
+		o.material = tankMaterial( map ? texture( map, uv() ).rgb : vec3( 0.25, 0.27, 0.3 ), { caustics: 1.1, haze: 0.45, gain: 1.7 } );
 
 	} );
 	// A giant: 40 m (the file is 13 m long). Its fins reach 8 m each side.
@@ -162,10 +164,15 @@ export async function createTank( { scene } ) {
 	// far wall and more from the ends. One turn in 80 s, under 1 m/s.
 	// It follows the glass: along the window 13 m behind the pane (its
 	// middle; a fin's tip comes to 4 m), a wide turn at each end, then back
-	// along the far side, lost in the haze. One lap of about 330 m in 150 s:
-	// 2.2 m/s, a twentieth of its length each second.
-	// Nearest the middle of the window at t = 0.75 PERIOD.
-	const centre = onRing( Math.PI, 10, R + 30 ), NEAR = R + 13, FAR = R + 47, SWEEP = 64 * Math.PI / 180, PERIOD = 150;
+	// along the far side, lost in the haze. One lap of about 330 m in 110 s:
+	// 3 m/s, a thirteenth of its length each second.
+	// Nearest the middle of the window at 0.75 PERIOD of its lap.
+	// It waits out of sight at the east end, deep in the haze (PARK), and
+	// sets off when someone walks up to the glass: it rises out of the blue
+	// some ten seconds later. It keeps swimming while someone stays there,
+	// and goes back to wait when a lap ends with nobody near.
+	const centre = onRing( Math.PI, 10, R + 30 ), NEAR = R + 13, FAR = R + 47, SWEEP = 64 * Math.PI / 180, PERIOD = 110, PARK = PERIOD * ( Math.PI - 0.1 ) / ( 2 * Math.PI );
+	let lap = PARK, running = false, since = 0;
 	const at = ( t, out ) => {
 
 		const w = t / PERIOD * 2 * Math.PI, a = Math.PI + SWEEP * Math.cos( w );
@@ -179,19 +186,31 @@ export async function createTank( { scene } ) {
 	const life = createSealife( { group, tankMaterial, time, centre, floorAt: dune,
 		spans: [ { a: from + span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: to - span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: from + span * 0.5, width: span * 0.3, r: R + 5, depth: 5 } ] } );
 
-	function update( t, dt ) {
+	// `eye`: where the visitor is (the camera). North of z = -6 is "at the glass".
+	function update( t, dt, eye = null ) {
 
 		time.value = t;
-		at( t, here ); at( t + 4, ahead );
+		const near = eye ? eye.z < - 6 : true;
+		if ( ! running && near ) { running = true; since = 0; }
+		if ( running ) {
+
+			lap += dt; since += dt;
+			if ( since >= PERIOD ) { since = 0; if ( ! near ) { running = false; lap = PARK; } }
+
+		}
+
+		at( lap, here ); at( lap + 3, ahead );
 		whale.position.copy( here );
 		whale.lookAt( ahead ); // the model's nose is on +z
-		whale.rotateZ( Math.cos( t / PERIOD * 2 * Math.PI ) * 0.1 ); // leans into the turns at the ends
+		whale.rotateZ( Math.cos( lap / PERIOD * 2 * Math.PI ) * 0.1 ); // leans into the turns at the ends
 		mixer.update( dt );
 		life.update( t );
 
 	}
 
 	update( 0, 0 );
-	return { group, whale, mixer, update, time, path: at };
+	return { group, whale, mixer, update, time, path: at, PERIOD, PARK,
+		// The whale's place on its lap, in seconds (for stills and checks: it then swims on from there).
+		get lap() { return lap; }, set lap( v ) { lap = v; running = true; since = 0; } };
 
 }

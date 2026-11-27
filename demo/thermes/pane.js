@@ -20,7 +20,7 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { cameraWorldMatrix, exp, float, fwidth, max, min, mix, mx_noise_float, normalView, positionViewDirection, screenUV, smoothstep, uv, vec2, vec3, viewportSharedTexture } from 'three/tsl';
+import { cameraWorldMatrix, dot, exp, float, fwidth, max, min, mix, mx_noise_float, normalView, positionViewDirection, screenUV, smoothstep, uv, vec2, vec3, viewportSharedTexture } from 'three/tsl';
 
 const N = 1.49, THICK = 0.45, PANEL = 3.2;
 
@@ -74,10 +74,13 @@ export function createPane( { probe = null } = {} ) {
 	if ( probe ) {
 
 		const mirror = positionViewDirection.negate().reflect( normalView );
-		const front = probe.sample( mirror.transformDirection( cameraWorldMatrix ), smudge.mul( 0.3 ).add( 0.02 ) );
+		// The brightest things of the hall (the lit roses of the dome) are held down: their
+		// mirror images must not outshine the tank.
+		const front = probe.sample( mirror.transformDirection( cameraWorldMatrix ), smudge.mul( 0.3 ).add( 0.06 ) ).toVar();
+		const held = ( c ) => c.mul( float( 0.7 ).div( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ).max( 0.7 ) ) ); // keeps the colour
 		// Off the back face, through the block twice: tinted, displaced by the waviness.
 		const back = probe.sample( mirror.add( vec3( wave.mul( 9 ), 0 ) ).normalize().transformDirection( cameraWorldMatrix ), float( 0.08 ) ).mul( kept ).mul( kept ).mul( 0.3 );
-		colour = colour.add( front.add( back ).mul( fresnel ).mul( scratch.mul( 2.5 ).add( 1 ) ) ).add( front.mul( scratch ).mul( 0.03 ) );
+		colour = colour.add( held( front.add( back ) ).mul( fresnel ).mul( scratch.mul( 2.5 ).add( 1 ) ) ).add( front.mul( scratch ).mul( 0.03 ) );
 
 	}
 

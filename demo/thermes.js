@@ -17,7 +17,8 @@
 //   ?noprobe     no reflections; ?plain  flat colours instead of the matters
 //   ?still       the clock stands (for stills and checks)
 //   ?notank      the plain glowing pane instead of the tank and the whale
-//   ?t=20        start the clock there (the whale is along the glass at 20 s)
+//   ?t=20        start the clock there
+//   ?whale=82    put the whale there on its lap, in seconds (82: the middle of the window)
 // Controls: click to capture the mouse, the mouse looks, WASD or ZQSD walks,
 // the arrows walk and turn, Shift runs. V boards the mosquito (flyer.js).
 // window.__ix: renderer, scene, camera, controls, kit, bake, view( name ), ready.
@@ -34,6 +35,7 @@ import { createDemoKit } from './camerakit.js';
 import { createVertexBake } from '../src/bake/vertexbake.js';
 import { buildBaths, HALL, oculi } from './thermes/building.js';
 import { caustic, createTank } from './thermes/tank.js';
+import { createPaintings } from './thermes/paintings.js';
 import { createProbe } from './thermes/probe.js';
 import { createStainedGlass } from './thermes/glass.js';
 import { createMosaic, MOSAIC_ALBEDO } from './thermes/mosaic.js';
@@ -100,7 +102,7 @@ const PRESETS = {
 };
 // Marble carries the building, basalt the columns; gold only on the capitals
 // and the dome's ribs.
-const USE = { floor: 'cream', dado: 'mosaic', wall: 'plaster', upper: 'plaster', dome: 'plaster', pool: 'verde', curb: 'marble', columns: 'basalt', bases: 'marble', capitals: 'gold', architrave: 'marble', cornice: 'marble', galleryFloor: 'marble', balustrade: 'marble', colonnettes: 'basalt', galleryBeam: 'marble', piers: 'basalt', benches: 'marble', towels: 'terry', urns: 'bronze', plinths: 'marble', fountain: 'bronze' };
+const USE = { floor: 'cream', dado: 'mosaic', wall: 'plaster', upper: 'plaster', dome: 'plaster', pool: 'verde', curb: 'marble', columns: 'basalt', bases: 'marble', capitals: 'gold', architrave: 'marble', cornice: 'marble', galleryFloor: 'marble', balustrade: 'marble', colonnettes: 'basalt', galleryBeam: 'marble', piers: 'basalt', pierTrim: 'marble', benches: 'marble', towels: 'terry', urns: 'bronze', plinths: 'marble', fountain: 'bronze' };
 const made = {};
 const matterOf = ( part ) => {
 
@@ -200,6 +202,16 @@ if ( ! params.has( 'nostatues' ) ) {
 
 }
 
+// The paintings and their frames (thermes/paintings.js). ?nopaintings: bare walls.
+if ( ! params.has( 'nopaintings' ) ) {
+
+	const paintings = await createPaintings();
+	scene.add( paintings.group );
+	Object.assign( made, paintings.materials );
+	for ( const m of paintings.baked ) { m.material.shadowSide = THREE.DoubleSide; baked.push( m ); }
+
+}
+
 // The aquarium's pane: a glowing blue for now, deeper at the bottom.
 const GLOW = new THREE.Color( 0.05, 0.32, 0.6 );
 const glass = new THREE.MeshBasicNodeMaterial();
@@ -207,13 +219,15 @@ glass.colorNode = mix( vec3( 0.01, 0.1, 0.22 ), vec3( 0.1, 0.5, 0.75 ), smoothst
 const paneMesh = new THREE.Mesh( pane, glass );
 paneMesh.name = 'pane';
 paneMesh.castShadow = true;
-paneMesh.userData.bakeEmission = GLOW.clone().multiplyScalar( 0.45 );
+// The pane is four times the size it first had: its light is brought down to keep the hall warm.
+paneMesh.userData.bakeEmission = GLOW.clone().multiplyScalar( 0.2 );
 // The pane itself is not drawn: the tank is behind it (thermes/tank.js). It
 // stays in the bake, as the emitter of the glow layer.
 paneMesh.visible = false;
 scene.add( paneMesh );
 const tank = params.has( 'notank' ) ? null : await createTank( { scene } );
 if ( ! tank ) paneMesh.visible = true;
+if ( tank && params.has( 'whale' ) ) tank.lap = + params.get( 'whale' );
 
 const waterMesh = new THREE.Mesh( water, new THREE.MeshStandardNodeMaterial( { color: new THREE.Color( 0.01, 0.03, 0.03 ), roughness: 0.03, transparent: true, opacity: 0.6, depthWrite: false } ) );
 waterMesh.name = 'water';
@@ -300,7 +314,7 @@ const bake = createVertexBake( renderer, {
 	layers: [
 		{ name: 'day', sun: { direction: toSun, color: key.color.clone().multiplyScalar( key.intensity ) }, sky: SKY },
 		// The tank's light comes through moving water: a slow net of light over the hall.
-		{ name: 'glow', emission: 1, modulate: params.has( 'nocaustics' ) ? null : caustic( vec3( positionWorld.x, 0, positionWorld.z.add( positionWorld.y.mul( 0.7 ) ) ).mul( 0.55 ) ).mul( 0.9 ).add( 0.45 ) },
+		{ name: 'glow', emission: 1, modulate: params.has( 'nocaustics' ) ? null : caustic( vec3( positionWorld.x, 0, positionWorld.z.add( positionWorld.y.mul( 0.7 ) ) ).mul( 0.8 ) ).mul( 1.1 ).add( 0.3 ) },
 	],
 	onDone: ( { seconds, stats } ) => { probeDue = 2; status.textContent = `baked in ${ seconds.toFixed( 1 ) } s, ${ stats.records.toLocaleString() } vertices, ${ stats.sceneTriangles.toLocaleString() } triangles`; },
 } );
@@ -433,10 +447,10 @@ renderer.setAnimationLoop( () => {
 	dust?.update( clock );
 	// The day layer is lifted above what the bake found: the steam of a bath
 	// scatters light that the bake, which only knows surfaces, does not see.
-	bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 3.4 );
+	bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 4.2 );
 	bake.layers.glow.gain.value = params.has( 'still' ) ? 1 : 0.85 + 0.15 * Math.sin( clock * 0.7 ) * Math.sin( clock * 0.23 + 1 );
 	setTime( clock );
-	tank?.update( clock, params.has( 'still' ) ? 0 : dt );
+	tank?.update( clock, params.has( 'still' ) ? 0 : dt, camera.position );
 	vehicle?.update( dt, clock ); // while flown it moves the camera
 	if ( fps ) { fps.enabled = ! vehicle?.active; fps.update( dt ); }
 	kit.update( dt, { move: ! fps && ! vehicle?.active, dist: vehicle?.active ? () => camera.position.distanceTo( controls.target ) : null } );

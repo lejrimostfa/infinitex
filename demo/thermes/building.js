@@ -7,7 +7,7 @@
 // ( R sin a, y, R cos a ).
 //
 //   hall      round, 22 m in radius. Two storeys under the dome:
-//             0 - 14 m   the ground storey: a mosaic dado, six deep niches
+//             0 - 14 m   the ground storey: a mosaic dado, four deep niches
 //                        and the door, between tall engaged columns
 //             14 - 22 m  the gallery: a walkway behind a balustrade and a
 //                        row of small columns
@@ -30,10 +30,10 @@ const inAngle = ( a, from, to ) => { const d = ( ( a - from ) % ( 2 * Math.PI ) 
 // Openings of the wall, on the wall's grid (2 degrees, 0.5 m).
 export const WINDOW = { from: 96 * DEG, to: 264 * DEG, sill: 1.0, head: 21 };
 export const DADO = 4;
-// The door, then six alcoves at the middle of each bay the window leaves free.
+// The door, then four alcoves. The bays at 52 degrees are plain wall: a giant painting hangs there (thermes/paintings.js).
 export const NICHES = [
 	{ name: 'vestibule', at: 0, half: 4 * DEG, height: 6, depth: 9 },
-	...[ 26, 52, 78, - 26, - 52, - 78 ].map( ( d ) => ( { name: 'alcove' + d, at: d * DEG, half: 6 * DEG, height: 8.5, depth: 2.8 } ) ),
+	...[ 26, 78, - 26, - 78 ].map( ( d ) => ( { name: 'alcove' + d, at: d * DEG, half: 6 * DEG, height: 8.5, depth: 2.8 } ) ),
 ];
 // A column at the edge of each bay, but none in front of the window.
 export const COLUMNS = [ 13, 39, 65, - 13, - 39, - 65 ].map( ( d ) => d * DEG );
@@ -42,16 +42,17 @@ export const PIERS = [ WINDOW.from - 2.5 * DEG, WINDOW.to + 2.5 * DEG ];
 const SOUTH = ( a ) => ! inAngle( a, PIERS[ 0 ], PIERS[ 1 ] );
 // Alcoves with a statue, alcoves with a bench; urns flank the benches.
 export const STATUE_BAYS = { nereid: [ 26, - 26 ], dolphins: [ 78, - 78 ] };
-const BENCH_BAYS = [ 52, - 52 ];
-export const URNS = BENCH_BAYS.flatMap( ( d ) => [ d - 8, d + 8 ] ).map( ( d ) => d * DEG );
+const BENCH_BAYS = [];
+// Urns flank the two giant paintings.
+export const URNS = [ 44, 60, - 44, - 60 ].map( ( d ) => d * DEG );
 
-const onWall = ( a, y, r = HALL.R ) => new THREE.Vector3( r * Math.sin( a ), y, r * Math.cos( a ) );
+export const onWall = ( a, y, r = HALL.R ) => new THREE.Vector3( r * Math.sin( a ), y, r * Math.cos( a ) );
 
 // A grid of nu x nv quads over f( u, v ) -> Vector3, u and v from 0 to 1.
 // `keep( u, v )` (the quad's middle) leaves holes. The normals come from
 // the surface's slopes and are turned towards `face` (or away from it).
 // uv is in metres along u and v, measured on the middle lines.
-function surface( nu, nv, f, { keep = null, face = new THREE.Vector3( 0, 5, 0 ), away = false } = {} ) {
+export function surface( nu, nv, f, { keep = null, face = new THREE.Vector3( 0, 5, 0 ), away = false } = {} ) {
 
 	const pos = [], nrm = [], uvs = [], index = [];
 	const e = 1e-3, a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3();
@@ -100,7 +101,7 @@ function surface( nu, nv, f, { keep = null, face = new THREE.Vector3( 0, 5, 0 ),
 
 }
 
-function merge( geometries ) {
+export function merge( geometries ) {
 
 	const pos = [], nrm = [], uvs = [], index = [];
 	for ( const g of geometries ) {
@@ -225,7 +226,7 @@ function turned( c, profile, nu, { inward = false, keep = null } = {} ) {
 
 // A box without its under side: `c` the middle of its base, `sx` and `sz`
 // two level unit vectors, sizes in metres. Cut in squares of about 0.3 m.
-function box( c, sx, sz, w, h, d ) {
+function box( c, sx, sz, w, h, d, under = false ) {
 
 	const at = ( x, y, z ) => c.clone().addScaledVector( sx, x ).addScaledVector( sz, z ).setY( c.y + y );
 	const n = ( l ) => Math.max( 1, Math.round( l / 0.3 ) ), inside = at( 0, h / 2, 0 ), o = { face: inside, away: true };
@@ -235,6 +236,7 @@ function box( c, sx, sz, w, h, d ) {
 		surface( n( w ), n( h ), ( u, v ) => at( ( u - 0.5 ) * w, v * h, d / 2 ), o ),
 		surface( n( d ), n( h ), ( u, v ) => at( - w / 2, v * h, ( u - 0.5 ) * d ), o ),
 		surface( n( d ), n( h ), ( u, v ) => at( w / 2, v * h, ( u - 0.5 ) * d ), o ),
+		...( under ? [ surface( n( w ), n( d ), ( u, v ) => at( ( u - 0.5 ) * w, 0, ( v - 0.5 ) * d ), o ) ] : [] ),
 	] );
 
 }
@@ -253,7 +255,7 @@ function furniture() {
 
 	}
 
-	return { benches: merge( benches ), towels: merge( towels ) };
+	return benches.length ? { benches: merge( benches ), towels: merge( towels ) } : {};
 
 }
 
@@ -301,6 +303,8 @@ export function buildBaths() {
 		colonnettes: merge( Array.from( { length: 36 }, ( _, i ) => ( 5 + 10 * i ) * DEG ).filter( ( a ) => SOUTH( a ) && SOUTH( a + 3 * DEG ) && SOUTH( a - 3 * DEG ) ).map( ( a ) => shaft( onWall( a, 0, columns - 1.4 ), 0.2, G + 1.1, G + 5.4, 14 ) ) ),
 		galleryBeam: merge( [ ring( columns - 1.75, columns - 1.05, G + 5.4, - 1000, 1, SOUTH ), ring( columns - 1.75, columns - 1.05, G + 6, 1000, 1, SOUTH ), tube( columns - 1.75, G + 5.4, G + 6, true, 1, SOUTH ), tube( columns - 1.05, G + 5.4, G + 6, false, 1, SOUTH ) ] ),
 		// A pier each side of the window, floor to cornice: the colonnade and the gallery end in it.
+		// Their marble: a plinth, a band at the gallery's floor, a cap under the cornice.
+		pierTrim: merge( PIERS.flatMap( ( a, i ) => { const out = onWall( a, 0, 1 ), side = new THREE.Vector3( out.z, 0, - out.x ), c = onWall( a + ( i ? 1 : - 1 ) * 1.5 * DEG, 0, R - 1.9 ); return [ [ 0, 1.1, 0.22 ], [ columnH, G + 0.3 - columnH, 0.16 ], [ H - 1.9, 1.2, 0.2 ] ].map( ( [ y, h, e ] ) => box( c.clone().setY( y ), side, out, 2.2 + 2 * e, h, 3.8 + 2 * e, true ) ); } ) ),
 		piers: merge( PIERS.map( ( a, i ) => { const out = onWall( a, 0, 1 ), side = new THREE.Vector3( out.z, 0, - out.x ); return box( onWall( a + ( i ? 1 : - 1 ) * 1.5 * DEG, 0, R - 1.9 ), side, out, 2.2, H - 0.7, 3.8 ); } ) ),
 	};
 	Object.assign( parts, furniture() );

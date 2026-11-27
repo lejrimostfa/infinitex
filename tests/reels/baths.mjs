@@ -1,40 +1,46 @@
 // The baths showcase (tests/reel.mjs): a walk from the dark vestibule into
-// the hall, the dome, an alcove and its mosaic, the fountain, then the whale
-// passing the aquarium window.
-// The page's clock is set from the film's time: the whale is at the middle
-// of the window at 42 s (its loop puts it there at clock 22.5).
+// the hall, the dome, the paintings, the fountain, then up to the aquarium's
+// glass, where the whale comes out of the blue.
+// The whale waits out of sight until someone walks up to the glass
+// (thermes/tank.js). The film sets its place itself, from the moment the
+// camera crosses that line (39.7 s), so every render is the same.
 // The path keeps to the floor a walker can stand on: round the pool, clear
-// of the columns. Under 1.5 m/s everywhere.
+// of the columns. Under 1.6 m/s everywhere.
 export const url = '/thermes.html?fullres&nofly';
-export const seconds = Number( process.env.REEL_SECONDS ?? 63 );
+export const seconds = Number( process.env.REEL_SECONDS ?? 84 );
 export const title = { text: 'Infinitex', sub: 'The baths: a temple, a whale, light baked into the stone', seconds: 4.5 };
 export const end = { text: 'github.com/lejrimostfa/infinitex', sub: 'Open source, MIT. Runs in the browser.', seconds: 4 };
 export const captions = [
 	[ 5.5, 10.5, 'A hall 44 m wide under its dome' ],
-	[ 11.5, 17.5, 'Aventurine glass: gold flakes held at five depths' ],
-	[ 18.5, 24, 'Basalt, marble and mosaic, lit by baked bounce light' ],
-	[ 26, 31, 'A fountain: veils of water, rings and foam' ],
-	[ 34, 40, 'Behind 45 cm of acrylic' ],
-	[ 41, 49, 'A humpback whale, 17 m' ],
+	[ 11.5, 17, 'Aventurine glass: gold flakes held at five depths' ],
+	[ 20, 26, 'Seven impressionist canvases in gilded baroque frames' ],
+	[ 27.5, 33, 'Linen weave, impasto, varnish, gold leaf: procedural materials' ],
+	[ 35, 40, 'A fountain: veils of water, rings and foam' ],
+	[ 42, 48, 'An aquarium wall 64 m long and 20 m high' ],
+	[ 51, 58, 'Walk up to the glass, and it comes' ],
+	[ 62, 71, 'A whale, 40 m' ],
+	[ 76, 82, 'The water throws a moving net of light into the hall' ],
 ];
 
 export function setup( ix ) {
 
-	// [ time, eye, look at ]
+	// [ time, eye, look at ]. From 47 s to 77 s the camera looks at the whale itself.
 	window.__path = [
 		[ 0, [ 0, 1.7, 30.5 ], [ 0, 6, 0 ] ],
 		[ 9, [ 0, 1.7, 17.5 ], [ 0, 12, - 4 ] ],
 		[ 13, [ 0, 1.7, 15 ], [ 0, 36, 0 ] ],
 		[ 17, [ 3, 1.7, 14.5 ], [ 10, 30, - 6 ] ],
-		[ 20.5, [ 9, 1.7, 13.5 ], [ 11.7, 3.2, 20.3 ] ],
-		[ 25, [ 12.5, 1.7, 10.5 ], [ 19, 2.5, 11 ] ],
-		[ 29, [ 9.8, 1.7, 6.5 ], [ 0, 1.8, 0 ] ],
-		[ 31.5, [ 11.2, 1.7, - 2 ], [ 2, 3, - 8 ] ],
-		[ 34.5, [ 6.5, 1.7, - 10 ], [ 6, 6, - 22 ] ],
-		[ 42, [ 0, 1.7, - 13.5 ], [ 0, 6.5, - 24 ] ],
-		[ 52, [ - 3, 1.7, - 12.5 ], [ - 9, 6, - 23 ] ],
-		[ 60, [ - 11, 1.7, - 4 ], [ 2, 7, - 22 ] ],
-		[ 64, [ - 11.5, 1.7, - 3 ], [ 2, 7.5, - 22 ] ],
+		[ 21, [ 6, 1.7, 11 ], [ 17.3, 8.3, 13.5 ] ],
+		[ 26, [ 9.5, 1.7, 9.5 ], [ 17.3, 8.3, 13.5 ] ],
+		[ 30, [ 11, 1.7, 5.5 ], [ 21.5, 9, 4.6 ] ],
+		[ 34, [ 11.3, 1.7, 0 ], [ 0, 1.8, 0 ] ],
+		[ 40, [ 10, 1.7, - 6.2 ], [ 4, 8, - 30 ] ],
+		[ 46, [ 5, 1.7, - 11 ], [ 10, 9, - 30 ] ],
+		[ 56, [ 0, 1.7, - 12 ], [ 6, 9, - 30 ] ],
+		[ 66, [ - 4, 1.7, - 11.5 ], [ - 6, 9, - 30 ] ],
+		[ 74, [ - 7, 1.7, - 12.5 ], [ - 14, 9, - 30 ] ],
+		[ 80, [ - 7.5, 1.7, - 13 ], [ 4, 9, 22 ] ],
+		[ 86, [ - 8, 1.7, - 13.3 ], [ 6, 9, 22 ] ],
 	];
 
 }
@@ -56,9 +62,19 @@ export function pose( ix, t ) {
 		return ( 2 * u3 - 3 * u2 + 1 ) * p1 + ( u3 - 2 * u2 + u ) * m1 + ( - 2 * u3 + 3 * u2 ) * p2 + ( u3 - u2 ) * m2;
 
 	} );
-	const eye = at( 1 );
+	const eye = at( 1 ), look = at( 2 );
 	eye[ 1 ] = 1.7;
-	ix.setTime( t - 19.5 ); // the whale at the middle of the window at 42 s
-	ix.fps.look( eye, at( 2 ) );
+	ix.setTime( t );
+	if ( ix.tank ) {
+
+		// The whale leaves its hiding place when the camera reaches the glass, at 39.7 s.
+		ix.tank.lap = ix.tank.PARK + Math.max( 0, t - 39.7 );
+		// The camera follows it while it passes, then turns back to the hall.
+		const w = ix.tank.whale.position, x = Math.min( 1, Math.max( 0, ( t - 46 ) / 5 ) ) * Math.min( 1, Math.max( 0, ( 78 - t ) / 5 ) ), k = x * x * ( 3 - 2 * x );
+		look[ 0 ] += ( w.x - look[ 0 ] ) * k; look[ 1 ] += ( w.y + 1 - look[ 1 ] ) * k; look[ 2 ] += ( w.z - look[ 2 ] ) * k;
+
+	}
+
+	ix.fps.look( eye, look );
 
 }
