@@ -18,6 +18,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { cameraPosition, exp, float, max, mix, mx_worley_noise_float, normalWorld, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { HALL, WINDOW } from './building.js';
+import { createSealife } from './sealife.js';
 
 export const TANK = { depth: 24, floor: - 3, level: 13, from: WINDOW.from - 12 * Math.PI / 180, to: WINDOW.to + 12 * Math.PI / 180 };
 const time = uniform( 0 );
@@ -145,16 +146,22 @@ export async function createTank( { scene } ) {
 		o.material = tankMaterial( map ? texture( map, uv() ).rgb : vec3( 0.25, 0.27, 0.3 ), { caustics: 0.8 } );
 
 	} );
+	// A large humpback: 17.5 m (the file is 13 m long).
+	whale.scale.setScalar( 1.35 );
 	group.add( whale );
 	const mixer = new THREE.AnimationMixer( whale );
 	const swim = gltf.animations.find( ( c ) => c.name === 'Swim' ) ?? gltf.animations[ 0 ];
 	if ( swim ) mixer.clipAction( swim ).play();
 
-	// Its loop: an ellipse in the open water, the near side 4 m behind the
-	// glass. Slow: one turn in 80 s, under 1 m/s.
-	const centre = onRing( Math.PI, 5, R + 12 ), RX = 13, RZ = 7.5, PERIOD = 80;
+	// Its loop: an ellipse in the open water. On the near side its flank is
+	// 2 m behind the glass and it fills the window. One turn in 80 s, under 1 m/s.
+	const centre = onRing( Math.PI, 4.6, R + 11.5 ), RX = 11, RZ = 7, PERIOD = 80;
 	const at = ( t, out ) => { const w = t / PERIOD * 2 * Math.PI; return out.set( centre.x + Math.cos( w ) * RX, centre.y + Math.sin( w * 2 + 1 ) * 1.2, centre.z + Math.sin( w ) * RZ ); };
 	const here = new THREE.Vector3(), ahead = new THREE.Vector3();
+
+	// Schools of fish and kelp groves (sealife.js).
+	const life = createSealife( { group, tankMaterial, time, centre, floorAt: dune,
+		spans: [ { a: from + span * 0.14, width: span * 0.2, r: R + 9, depth: 12 }, { a: to - span * 0.14, width: span * 0.2, r: R + 9, depth: 12 }, { a: from + span * 0.5, width: span * 0.3, r: R + 20, depth: 5 } ] } );
 
 	function update( t, dt ) {
 
@@ -164,6 +171,7 @@ export async function createTank( { scene } ) {
 		whale.lookAt( ahead ); // the model's nose is on +z
 		whale.rotateZ( Math.cos( t / PERIOD * 2 * Math.PI ) * 0.1 ); // leans into the turns at the ends
 		mixer.update( dt );
+		life.update( t );
 
 	}
 
