@@ -12,7 +12,7 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, abs, atan, cos, cross, float, max, mix, normalize, positionWorld, smoothstep, uniformArray, vec3 } from 'three/tsl';
+import { Fn, If, Loop, abs, atan, cos, cross, float, max, mix, normalize, positionWorld, smoothstep, uniformArray, vec3, vec4 } from 'three/tsl';
 
 // Ruby, cobalt, amber, emerald, violet: what each lets through.
 const PALETTE = [ [ 0.85, 0.06, 0.08 ], [ 0.06, 0.2, 0.9 ], [ 1.0, 0.62, 0.1 ], [ 0.06, 0.62, 0.25 ], [ 0.5, 0.14, 0.7 ] ];
@@ -43,21 +43,26 @@ export function createStainedGlass( { rho, centre, holes } ) {
 
 	};
 
-	const tint = Fn( ( [ origin, direction ] ) => {
+	// rgb: the glass's colour on the ray; w: 1 when the ray goes through an
+	// oculus (stained or, for `open` ones, clear), 0 when it meets the dome.
+	const through = Fn( ( [ origin, direction ] ) => {
 
 		const oc = origin.sub( C ), b = oc.dot( direction ), c = oc.dot( oc ).sub( rho * rho );
 		const t = b.negate().add( b.mul( b ).sub( c ).max( 0 ).sqrt() );
 		const Q = origin.add( direction.mul( t ) ).toVar();
-		const out = vec3( 1 ).toVar();
+		const out = vec4( 1, 1, 1, 0 ).toVar();
 		Loop( N, ( { i } ) => {
 
 			const h = data.element( i ).toVar(), d = Q.sub( h.xyz ).toVar();
-			If( d.length().lessThan( h.w ), () => { out.assign( rose( d, h, i ) ); } );
+			If( d.length().lessThan( h.w ), () => { out.assign( vec4( rose( d, h, i ), 1 ) ); } );
 
 		} );
+		// The central oculus, open: clear.
+		If( Q.sub( vec3( centre.x, centre.y + rho, centre.z ) ).length().lessThan( 1.5 ), () => { out.assign( vec4( 1 ) ); } );
 		return out;
 
 	} );
+	const tint = ( origin, direction ) => through( origin, direction ).xyz;
 
 	// The discs: one mesh for all, each facing the dome's centre.
 	const pos = [], index = [], which = [];
@@ -86,6 +91,6 @@ export function createStainedGlass( { rho, centre, holes } ) {
 	discs.name = 'stained glass';
 	discs.frustumCulled = false;
 
-	return { discs, tint };
+	return { discs, tint, through };
 
 }

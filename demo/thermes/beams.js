@@ -1,0 +1,57 @@
+// Light in the air of the baths: the steam shows the sun's beams.
+// One open tube per oculus, from the glass down along the sun's direction
+// to the floor, drawn additively. Its colour is the glass's at that ray
+// (thermes/glass.js), so a beam carries its rose. A tube is brightest seen
+// through its middle and fades at its rim, so it reads as a volume and not
+// as a pipe; a slow noise makes the steam drift.
+// A fake: no scattering is computed, and a column does not cut a beam.
+//
+// Event bus: none. update( t ) once per frame.
+
+import * as THREE from 'three/webgpu';
+import { float, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
+
+export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, strength = 0.038 } ) {
+
+	const time = uniform( 0 );
+	const d = toSun.clone().normalize().negate();
+	const e1 = new THREE.Vector3( 0, 1, 0 ).cross( d ).normalize(), e2 = d.clone().cross( e1 );
+	const pos = [], nrm = [], index = [];
+	const S = 28;
+	for ( const h of [ ...holes, ...open ] ) {
+
+		const len = ( h.c.y - floor ) / - d.y, base = pos.length / 3;
+		for ( let k = 0; k < 2; k ++ ) for ( let s = 0; s <= S; s ++ ) {
+
+			const a = s / S * 2 * Math.PI, n = e1.clone().multiplyScalar( Math.cos( a ) ).addScaledVector( e2, Math.sin( a ) );
+			const p = h.c.clone().addScaledVector( d, k * len ).addScaledVector( n, h.r );
+			pos.push( ...p.toArray() ); nrm.push( ...n.toArray() );
+
+		}
+
+		for ( let s = 0; s < S; s ++ ) index.push( base + s, base + s + 1, base + S + 2 + s, base + s, base + S + 2 + s, base + S + 1 + s );
+
+	}
+
+	const geometry = new THREE.BufferGeometry();
+	geometry.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+	geometry.setAttribute( 'normal', new THREE.Float32BufferAttribute( nrm, 3 ) );
+	geometry.setIndex( index );
+
+	const material = new THREE.MeshBasicNodeMaterial( { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide } );
+	const sun = vec3( toSun.x, toSun.y, toSun.z );
+	// The glass on this ray: its colour, and whether the ray is inside an
+	// oculus at all (the tube is round, the oculus seen from the sun is not).
+	const g = through( positionWorld, sun );
+	const core = normalView.dot( positionViewDirection ).abs().pow( 1.6 );
+	const steam = mx_noise_float( vec3( positionWorld.x.mul( 0.5 ), positionWorld.y.mul( 0.25 ).sub( time.mul( 0.06 ) ), positionWorld.z.mul( 0.5 ) ) ).mul( 0.35 ).add( 0.75 );
+	// Denser low down, where the steam is; thin under the dome.
+	const low = smoothstep( float( 19 ), float( 2 ), positionWorld.y ).mul( 0.7 ).add( 0.3 );
+	material.colorNode = g.xyz.mul( g.w ).mul( core ).mul( steam ).mul( low ).mul( strength );
+	const mesh = new THREE.Mesh( geometry, material );
+	mesh.name = 'beams';
+	mesh.frustumCulled = false;
+	mesh.renderOrder = 5;
+	return { mesh, strength: material, update( t ) { time.value = t; } };
+
+}

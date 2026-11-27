@@ -9,6 +9,7 @@
 //   ?light       the baked light alone, on grey
 //   ?nobake      the sun alone
 //   ?notaa       no temporal anti-aliasing
+//   ?nobeams     no beams in the air; ?fill=1  the baked day light as computed (default 2.4)
 //   ?noprobe     no reflections; ?plain  flat colours instead of the matters
 //   ?still       the clock stands (for stills and checks)
 //   ?notank      the plain glowing pane instead of the tank and the whale
@@ -30,6 +31,7 @@ import { createTank } from './thermes/tank.js';
 import { createProbe } from './thermes/probe.js';
 import { createStainedGlass } from './thermes/glass.js';
 import { createMosaic, MOSAIC_ALBEDO } from './thermes/mosaic.js';
+import { createBeams } from './thermes/beams.js';
 
 const params = new URLSearchParams( location.search );
 const ctx = await createStage( { forceWebGL: false } );
@@ -144,12 +146,22 @@ if ( stained ) {
 
 }
 
+// The beams in the steam (thermes/beams.js). ?nobeams: none.
+let beams = null;
+if ( stained && ! params.has( 'nobeams' ) && ! params.has( 'light' ) ) {
+
+	const o = oculi();
+	beams = createBeams( { holes: o.holes, open: [ { c: new THREE.Vector3( 0, HALL.crown, 0 ), r: 1.5 } ], toSun, through: stained.through } );
+	scene.add( beams.mesh );
+
+}
+
 const status = document.createElement( 'div' );
 status.style.cssText = 'position:fixed;left:12px;bottom:12px;font:12px ui-monospace,monospace;color:#e8e6e3;background:rgba(16,17,20,.82);padding:6px 9px;border-radius:6px';
 document.body.appendChild( status );
 
 const bake = createVertexBake( renderer, {
-	meshes: baked, occluders: [ paneMesh ], maxEdge: 0.6, finalSamples: 256, tint: stained?.tint ?? null,
+	meshes: baked, occluders: [ paneMesh ], maxEdge: 0.6, finalSamples: 256, bounces: 6, tint: stained?.tint ?? null,
 	layers: [
 		{ name: 'day', sun: { direction: toSun, color: key.color.clone().multiplyScalar( key.intensity ) }, sky: SKY },
 		{ name: 'glow', emission: 1 },
@@ -217,6 +229,10 @@ renderer.setAnimationLoop( () => {
 	if ( probe && probeDue > 0 && -- probeDue === 0 ) probe.capture( scene, [ waterMesh ] );
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	// The glow breathes with the water, slowly.
+	beams?.update( clock );
+	// The day layer is lifted above what the bake found: the steam of a bath
+	// scatters light that the bake, which only knows surfaces, does not see.
+	bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 2.4 );
 	bake.layers.glow.gain.value = params.has( 'still' ) ? 1 : 0.85 + 0.15 * Math.sin( clock * 0.7 ) * Math.sin( clock * 0.23 + 1 );
 	setTime( clock );
 	tank?.update( clock, params.has( 'still' ) ? 0 : dt );
