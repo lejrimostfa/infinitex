@@ -36,9 +36,12 @@ const caustic = ( p ) => {
 // What the water does to a colour at this point, seen from the camera.
 // The page's exposure is set for the dim hall; the tank's own light is
 // brought down to sit with it.
-const GAIN = 0.36;
-const DEEP = vec3( 0.0, 0.045, 0.11 ), BRIGHT = vec3( 0.03, 0.3, 0.46 );
-const hazeColour = () => mix( DEEP, BRIGHT, smoothstep( float( TANK.floor ), float( TANK.level ), positionWorld.y ) );
+const GAIN = 0.3;
+const DEEP = vec3( 0.0, 0.012, 0.04 ), BRIGHT = vec3( 0.02, 0.2, 0.33 );
+// The water's own light: brighter under the surface, and darker the further
+// into the tank one looks (less of the hall's and the sky's light gets there).
+const inward = () => positionWorld.xz.length().sub( HALL.R ).div( TANK.depth ).clamp( 0, 1 );
+const hazeColour = () => mix( DEEP, BRIGHT, smoothstep( float( TANK.floor ), float( TANK.level ), positionWorld.y ) ).mul( exp( inward().mul( - 2.6 ) ) );
 const waterPath = () => {
 
 	const rP = positionWorld.xz.length(), rC = cameraPosition.xz.length();
@@ -51,10 +54,10 @@ export function tankMaterial( base, { caustics = 1, side = THREE.FrontSide } = {
 
 	const m = new THREE.MeshBasicNodeMaterial( { side } );
 	const depth = max( float( TANK.level ).sub( positionWorld.y ), 0 );
-	const sun = exp( depth.mul( vec3( 0.16, 0.045, 0.02 ) ).negate() ).mul( 1.5 );
+	const sun = exp( depth.mul( vec3( 0.24, 0.085, 0.05 ) ).negate() ).mul( 1.5 ).mul( exp( inward().mul( - 1.2 ) ) );
 	const facing = normalWorld.y.mul( 0.5 ).add( 0.5 );
 	const lit = sun.mul( facing.mul( 0.85 ).add( 0.22 ) ).mul( caustic( positionWorld ).mul( max( normalWorld.y, 0 ) ).mul( caustics ).add( 1 ) );
-	const fog = exp( waterPath().mul( 0.055 ).negate() ).oneMinus();
+	const fog = exp( waterPath().mul( 0.1 ).negate() ).oneMinus();
 	m.colorNode = mix( base.mul( lit ), hazeColour(), fog ).mul( GAIN );
 	return m;
 
@@ -104,7 +107,7 @@ export async function createTank( { scene } ) {
 	const surface = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide } );
 	{
 
-		const fog = exp( waterPath().mul( 0.05 ).negate() ).oneMinus();
+		const fog = exp( waterPath().mul( 0.1 ).negate() ).oneMinus();
 		surface.colorNode = mix( vec3( 0.35, 0.75, 0.9 ).mul( caustic( positionWorld.mul( 0.6 ) ).mul( 0.5 ).add( 0.7 ) ), hazeColour(), fog ).mul( GAIN );
 
 	}
@@ -153,9 +156,10 @@ export async function createTank( { scene } ) {
 	const swim = gltf.animations.find( ( c ) => c.name === 'Swim' ) ?? gltf.animations[ 0 ];
 	if ( swim ) mixer.clipAction( swim ).play();
 
-	// Its loop: an ellipse in the open water. On the near side its flank is
-	// 2 m behind the glass and it fills the window. One turn in 80 s, under 1 m/s.
-	const centre = onRing( Math.PI, 4.6, R + 11.5 ), RX = 11, RZ = 7, PERIOD = 80;
+	// Its loop: an ellipse in the open water, clear of everything: with its
+	// fins spread (3.6 m each side) it keeps 4 m from the glass, 5 m from the
+	// far wall and more from the ends. One turn in 80 s, under 1 m/s.
+	const centre = onRing( Math.PI, 4.8, R + 13 ), RX = 10.5, RZ = 5.2, PERIOD = 80;
 	const at = ( t, out ) => { const w = t / PERIOD * 2 * Math.PI; return out.set( centre.x + Math.cos( w ) * RX, centre.y + Math.sin( w * 2 + 1 ) * 1.2, centre.z + Math.sin( w ) * RZ ); };
 	const here = new THREE.Vector3(), ahead = new THREE.Vector3();
 

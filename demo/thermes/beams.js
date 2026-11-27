@@ -68,6 +68,10 @@ export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, 
 	// only, laid over the finished frame. That pass has no depth test: a
 	// beam also shows in front of a column that should hide it.
 	mesh.userData.hairStrands = true;
+	// Light is not a wall: the kit's collision and focus queries skip it. Left
+	// solid, the mosquito slowed down and its camera pulled in each time it
+	// entered a beam.
+	mesh.userData.noFocus = true;
 	return { mesh, update( t ) { time.value = t; } };
 
 }

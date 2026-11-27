@@ -41,7 +41,7 @@ import { createBeams } from './thermes/beams.js';
 import { createDust } from './thermes/dust.js';
 import { createStatues } from './thermes/statues.js';
 import { createPane } from './thermes/pane.js';
-import { createFps } from './thermes/fps.js';
+import { createFps, POSTS } from './thermes/fps.js';
 import { createMosquito } from './vehicles/mosquito.js';
 import { createFlyer } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
@@ -69,7 +69,9 @@ const SKY = new THREE.Color( 0.42, 0.62, 1.0 );
 
 	const up = max( positionWorldDirection.y, 0 );
 	scene.background = null;
-	scene.backgroundNode = mix( vec3( 0.75, 0.85, 1.0 ), vec3( SKY.r, SKY.g, SKY.b ), up.pow( 0.5 ) ).mul( 1.6 );
+	// Kept low: seen in the pool's mirror through the central oculus, a
+	// brighter sky was a blank white disc on the water.
+	scene.backgroundNode = mix( vec3( 0.75, 0.85, 1.0 ), vec3( SKY.r, SKY.g, SKY.b ), up.pow( 0.5 ) ).mul( 0.5 );
 
 }
 
@@ -127,7 +129,22 @@ function pave( material ) {
 	const lip = smoothstep( float( 0.0015 ), float( 0.012 ), d ).oneMinus().mul( smoothstep( float( 0.004 ), float( 0.012 ), w ).oneMinus() );
 	// Each slab its own cut of the stone: a little lighter or darker.
 	const tone = mx_cell_noise_float( vec3( ring, along.floor(), 5 ) ).mul( 0.16 ).add( 0.92 );
-	material.colorNode = material.colorNode.mul( tone ).mul( joint.mul( 0.6 ).oneMinus() );
+	// Contact shadows. The baked light is held by vertices 60 cm apart: it
+	// cannot keep the dark ring where a column or a statue meets the floor.
+	// These stand at known places, so the ring is added here: darkest at the
+	// foot, gone 1.2 m out.
+	let contact = float( 1 );
+	for ( const [ x, z, reach ] of POSTS ) {
+
+		const out = p.sub( vec2( x, z ) ).length().sub( reach - 0.35 ).max( 0 ); // metres from the foot
+		contact = contact.mul( out.div( 0.45 ).negate().exp().mul( 0.62 ).oneMinus() );
+
+	}
+
+	// And along the foot of the wall and of the pool's curb.
+	const toWall = float( HALL.R ).sub( r ).max( 0 ), toCurb = r.sub( HALL.pool + 0.5 ).max( 0 );
+	contact = contact.mul( toWall.div( 0.5 ).negate().exp().mul( 0.45 ).oneMinus() ).mul( toCurb.div( 0.3 ).negate().exp().mul( 0.5 ).oneMinus() );
+	material.colorNode = material.colorNode.mul( tone ).mul( joint.mul( 0.6 ).oneMinus() ).mul( contact );
 	material.aoNode = ( material.aoNode ?? float( 1 ) ).mul( joint.mul( 0.7 ).oneMinus() ).mul( lip.mul( 0.25 ).oneMinus() );
 	material.roughnessNode = mix( material.roughnessNode ?? float( 0.5 ), float( 0.9 ), joint );
 	return material;
@@ -342,6 +359,8 @@ if ( ! params.has( 'orbit' ) ) {
 
 }
 
+// Speeds of a real mosquito, about 0.1, 0.3 and 0.9 m/s (Shift changes gear):
+// seen from 5 cm behind it, more looks supersonic.
 // A mosquito to fly (V boards it, V again lands): at its scale the mosaic
 // and the towels are landscapes. It waits in the air just inside the door.
 let vehicle = null;
@@ -350,7 +369,7 @@ if ( ! params.has( 'nofly' ) ) {
 	const mosquito = createMosquito();
 	scene.add( mosquito.group );
 	vehicle = createFlyer( { vehicle: mosquito, camera, controls, dom: renderer.domElement, collider: kit.collider,
-		home: new THREE.Vector3( 0.5, 1.5, 10.2 ), options: { name: 'mosquito', maxSpeed: 1.6, minSpeed: 0.003, near: 1.5, turnRate: 2, chase: 0.05, chaseMin: 0.01, chaseMax: 1.5 } } );
+		home: new THREE.Vector3( 0.5, 1.5, 10.2 ), options: { name: 'mosquito', maxSpeed: 0.3, minSpeed: 0.003, near: 1.5, turnRate: 1.6, gears: [ 0.3, 1, 3 ], chase: 0.05, chaseMin: 0.01, chaseMax: 1.5 } } );
 	addFlyHud( vehicle, { label: 'the mosquito' } );
 	// Back on foot where the flight ended.
 	vehicle.addEventListener( 'vehicleLeft', () => fps?.land() );
