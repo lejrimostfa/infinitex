@@ -1,6 +1,6 @@
 // Light in the air of the baths: the steam shows the sun's beams.
 // One open tube per oculus, from the glass down along the sun's direction
-// to the floor, drawn additively. Its colour is the glass's at that ray
+// to the floor, drawn as a thin bright veil. Its colour is the glass's at that ray
 // (thermes/glass.js), so a beam carries its rose. A tube is brightest seen
 // through its middle and fades at its rim, so it reads as a volume and not
 // as a pipe; a slow noise makes the steam drift.
@@ -11,7 +11,7 @@
 import * as THREE from 'three/webgpu';
 import { float, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 
-export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, strength = 0.038 } ) {
+export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, strength = 0.11 } ) {
 
 	const time = uniform( 0 );
 	const d = toSun.clone().normalize().negate();
@@ -38,7 +38,9 @@ export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, 
 	geometry.setAttribute( 'normal', new THREE.Float32BufferAttribute( nrm, 3 ) );
 	geometry.setIndex( index );
 
-	const material = new THREE.MeshBasicNodeMaterial( { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide } );
+	// Ordinary blending with a low opacity, not additive: additive blending is
+	// not kept by this pipeline, and a dim additive colour came out as a dark tube.
+	const material = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, side: THREE.DoubleSide } );
 	const sun = vec3( toSun.x, toSun.y, toSun.z );
 	// The glass on this ray: its colour, and whether the ray is inside an
 	// oculus at all (the tube is round, the oculus seen from the sun is not).
@@ -46,12 +48,19 @@ export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, 
 	const core = normalView.dot( positionViewDirection ).abs().pow( 1.6 );
 	const steam = mx_noise_float( vec3( positionWorld.x.mul( 0.5 ), positionWorld.y.mul( 0.25 ).sub( time.mul( 0.06 ) ), positionWorld.z.mul( 0.5 ) ) ).mul( 0.35 ).add( 0.75 );
 	// Denser low down, where the steam is; thin under the dome.
-	const low = smoothstep( float( 19 ), float( 2 ), positionWorld.y ).mul( 0.7 ).add( 0.3 );
-	material.colorNode = g.xyz.mul( g.w ).mul( core ).mul( steam ).mul( low ).mul( strength );
+	const low = smoothstep( float( 2 ), float( 19 ), positionWorld.y ).oneMinus().mul( 0.7 ).add( 0.3 );
+	// Brighter than the hall behind it, or the veil would darken it.
+	material.colorNode = g.xyz.mul( 0.9 ).add( 0.2 ).mul( 1.8 );
+	material.opacityNode = g.w.mul( core ).mul( steam ).mul( low ).mul( strength ).clamp( 0, 1 );
 	const mesh = new THREE.Mesh( geometry, material );
 	mesh.name = 'beams';
 	mesh.frustumCulled = false;
-	mesh.renderOrder = 5;
+	// The scene pass also writes normals for the occlusion, and a veil drawn
+	// there was taken for a wall and darkened. So the beams go to the kit's
+	// overlay pass (the one of the hair strands, src/camera/post.js): colour
+	// only, laid over the finished frame. That pass has no depth test: a
+	// beam also shows in front of a column that should hide it.
+	mesh.userData.hairStrands = true;
 	return { mesh, strength: material, update( t ) { time.value = t; } };
 
 }

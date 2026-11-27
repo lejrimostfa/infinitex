@@ -24,9 +24,15 @@ export function createStainedGlass( { rho, centre, holes } ) {
 	const palette = uniformArray( PALETTE.map( ( c ) => new THREE.Vector3( ...c ) ), 'vec3' );
 	const C = vec3( centre.x, centre.y, centre.z );
 
+	// 1 below lo, 0 above hi. (smoothstep with its edges reversed is undefined
+	// on Metal: it gave negative light.)
+	const below = ( lo, hi, x ) => smoothstep( lo, hi, x ).oneMinus();
+
 	// The rose at offset `d` from the middle of oculus `i` (int): a core,
-	// eight petals, a ground, a rim, parted by leads.
-	const rose = ( d, h, i ) => {
+	// eight petals, a ground, a rim, parted by leads. `soft` (in radii) is
+	// how far the image has spread on its way down: the zones run into each
+	// other, the leads fill in, and at last only the mean colour is left.
+	const rose = ( d, h, i, soft ) => {
 
 		const n = normalize( h.xyz.sub( C ) ), e1 = normalize( cross( vec3( 0, 1, 0 ), n ) ), e2 = cross( n, e1 );
 		const x = d.dot( e1 ).div( h.w ), y = d.dot( e2 ).div( h.w );
@@ -34,35 +40,55 @@ export function createStainedGlass( { rho, centre, holes } ) {
 		const petalR = abs( cos( theta.mul( 4 ) ) ).mul( 0.42 ).add( 0.3 );
 		const core = palette.element( i.mod( 5 ) ), petal = palette.element( i.add( 2 ).mod( 5 ) ), ground = palette.element( i.add( 3 ).mod( 5 ) ), rim = palette.element( 2 );
 		const w = 0.035; // half width of a lead, in radii
-		const edge = ( at ) => smoothstep( float( w ), float( w * 0.4 ), abs( r.sub( at ) ) );
-		let c = mix( ground, petal, smoothstep( petalR.add( 0.01 ), petalR.sub( 0.01 ), r ) );
-		c = mix( c, core, smoothstep( float( 0.21 ), float( 0.19 ), r ) );
-		c = mix( c, rim, smoothstep( float( 0.85 ), float( 0.87 ), r ) );
-		const lead = max( max( edge( float( 0.2 ) ), edge( petalR ) ), edge( float( 0.86 ) ) );
-		return c.mul( lead.oneMinus() );
+		const e = soft.mul( 0.6 ).add( 0.01 ); // half width of a zone's edge
+		const edge = ( at ) => below( float( w * 0.4 ), float( w ), abs( r.sub( at ) ) );
+		let c = mix( ground, petal, below( petalR.sub( e ), petalR.add( e ), r ) );
+		c = mix( c, core, below( float( 0.2 ).sub( e ), float( 0.2 ).add( e ), r ) );
+		c = mix( c, rim, smoothstep( float( 0.86 ).sub( e ), float( 0.86 ).add( e ), r ) );
+		const lead = max( max( edge( float( 0.2 ) ), edge( petalR ) ), edge( float( 0.86 ) ) ).mul( soft.div( 0.1 ).oneMinus().clamp( 0, 1 ) );
+		const mean = core.mul( 0.1 ).add( petal.mul( 0.45 ) ).add( ground.mul( 0.35 ) ).add( rim.mul( 0.1 ) );
+		return mix( c.mul( lead.oneMinus() ), mean, smoothstep( float( 0.5 ), float( 1.6 ), soft ) );
 
 	};
 
-	// rgb: the glass's colour on the ray; w: 1 when the ray goes through an
-	// oculus (stained or, for `open` ones, clear), 0 when it meets the dome.
-	const through = Fn( ( [ origin, direction ] ) => {
+	// rgb: the glass's colour on the ray. w: how much of the light gets
+	// through there, 1 inside an oculus (stained, or the open central one)
+	// and 0 on the dome. `spread` is the blur's growth per metre below the
+	// glass: the sun is a disc and the steam scatters, so the image of a
+	// window is sharp on a sill and a soft pool of colour on the floor.
+	// With a spread the rim fades inwards, so the light is gone before the
+	// shadow's hard edge.
+	const through = Fn( ( [ origin, direction, spread ] ) => {
 
 		const oc = origin.sub( C ), b = oc.dot( direction ), c = oc.dot( oc ).sub( rho * rho );
 		const t = b.negate().add( b.mul( b ).sub( c ).max( 0 ).sqrt() );
 		const Q = origin.add( direction.mul( t ) ).toVar();
+		const blur = t.mul( spread ).toVar(); // metres
+		// The rim fades inwards over the blur, but never more than 70% of the
+		// radius: a core of full light is kept.
+		const fade = ( radius ) => blur.mul( 1.6 ).min( radius.mul( 0.7 ) ).add( 1e-3 );
 		const out = vec4( 1, 1, 1, 0 ).toVar();
 		Loop( N, ( { i } ) => {
 
-			const h = data.element( i ).toVar(), d = Q.sub( h.xyz ).toVar();
-			If( d.length().lessThan( h.w ), () => { out.assign( vec4( rose( d, h, i ), 1 ) ); } );
+			const h = data.element( i ).toVar(), d = Q.sub( h.xyz ).toVar(), dist = d.length();
+			If( dist.lessThan( h.w ), () => {
+
+				const soft = blur.div( h.w );
+				out.assign( vec4( rose( d, h, i, soft ), below( h.w.sub( fade( h.w ) ), h.w, dist ) ) );
+
+			} );
 
 		} );
 		// The central oculus, open: clear.
-		If( Q.sub( vec3( centre.x, centre.y + rho, centre.z ) ).length().lessThan( 1.5 ), () => { out.assign( vec4( 1 ) ); } );
+		const dc = Q.sub( vec3( centre.x, centre.y + rho, centre.z ) ).length();
+		If( dc.lessThan( 1.5 ), () => { out.assign( vec4( 1, 1, 1, below( float( 1.5 ).sub( fade( float( 1.5 ) ) ), float( 1.5 ), dc ) ) ); } );
 		return out;
 
 	} );
-	const tint = ( origin, direction ) => through( origin, direction ).xyz;
+	// For the bake's rays and the discs: the glass as it is, no spread.
+	const tint = ( origin, direction ) => through( origin, direction, float( 0 ) ).xyz;
+	// The live sun at a point: coloured, and soft.
+	const sunlight = ( origin, direction, spread = 0.025 ) => { const g = through( origin, direction, float( spread ) ); return g.xyz.mul( g.w ); };
 
 	// The discs: one mesh for all, each facing the dome's centre.
 	const pos = [], index = [], which = [];
@@ -91,6 +117,6 @@ export function createStainedGlass( { rho, centre, holes } ) {
 	discs.name = 'stained glass';
 	discs.frustumCulled = false;
 
-	return { discs, tint, through };
+	return { discs, tint, through, sunlight };
 
 }

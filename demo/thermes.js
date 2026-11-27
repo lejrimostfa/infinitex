@@ -9,7 +9,8 @@
 //   ?light       the baked light alone, on grey
 //   ?nobake      the sun alone
 //   ?notaa       no temporal anti-aliasing
-//   ?nobeams     no beams in the air; ?fill=1  the baked day light as computed (default 2.4)
+//   ?soft=0.025  how fast the glass's image blurs below the dome (per metre; 0: sharp)
+//   ?nobeams     no beams in the air; ?fill=1  the baked day light as computed (default 7)
 //   ?noprobe     no reflections; ?plain  flat colours instead of the matters
 //   ?still       the clock stands (for stills and checks)
 //   ?notank      the plain glowing pane instead of the tank and the whale
@@ -127,7 +128,7 @@ scene.add( waterMesh );
 const toSun = new THREE.Vector3( 0.32, 1, 0.42 ).normalize();
 const key = scene.children.find( ( o ) => o.isDirectionalLight && o.castShadow );
 key.color.set( 0xfff0dc );
-key.intensity = 13; // strong enough to carry the glass colours, low enough not to wash them out
+key.intensity = 4.5; // low: a patch of coloured light keeps its colour instead of burning to white
 key.position.copy( toSun ).multiplyScalar( 60 ).add( new THREE.Vector3( 0, 8, 0 ) );
 key.target.position.set( 0, 8, 0 );
 scene.add( key.target );
@@ -142,7 +143,7 @@ const stained = params.has( 'noglass' ) ? null : createStainedGlass( oculi() );
 if ( stained ) {
 
 	scene.add( stained.discs );
-	key.colorNode = uniform( key.color.clone().multiplyScalar( key.intensity ) ).mul( stained.tint( positionWorld, vec3( toSun.x, toSun.y, toSun.z ) ) );
+	key.colorNode = uniform( key.color.clone().multiplyScalar( key.intensity ) ).mul( stained.sunlight( positionWorld, vec3( toSun.x, toSun.y, toSun.z ), + ( params.get( 'soft' ) ?? 0.025 ) ) );
 
 }
 
@@ -151,7 +152,7 @@ let beams = null;
 if ( stained && ! params.has( 'nobeams' ) && ! params.has( 'light' ) ) {
 
 	const o = oculi();
-	beams = createBeams( { holes: o.holes, open: [ { c: new THREE.Vector3( 0, HALL.crown, 0 ), r: 1.5 } ], toSun, through: stained.through } );
+	beams = createBeams( { holes: o.holes, open: [ { c: new THREE.Vector3( 0, HALL.crown, 0 ), r: 1.5 } ], toSun, through: ( o, d ) => stained.through( o, d, float( 0.015 ) ) } );
 	scene.add( beams.mesh );
 
 }
@@ -232,7 +233,7 @@ renderer.setAnimationLoop( () => {
 	beams?.update( clock );
 	// The day layer is lifted above what the bake found: the steam of a bath
 	// scatters light that the bake, which only knows surfaces, does not see.
-	bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 2.4 );
+	bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 7 );
 	bake.layers.glow.gain.value = params.has( 'still' ) ? 1 : 0.85 + 0.15 * Math.sin( clock * 0.7 ) * Math.sin( clock * 0.23 + 1 );
 	setTime( clock );
 	tank?.update( clock, params.has( 'still' ) ? 0 : dt );
