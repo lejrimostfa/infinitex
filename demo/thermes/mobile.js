@@ -41,7 +41,7 @@ function glass( m, { probe, toSun } ) {
 	if ( m === MATTERS.ice ) {
 
 		// Frost and cracks: white veins, a milky body.
-		const crack = smoothstep( float( 0.06 ), float( 0.0 ), mx_worley_noise_float( positionLocal.mul( 3.2 ) ).sub( 0.12 ).abs() );
+		const crack = smoothstep( float( 0.0 ), float( 0.06 ), mx_worley_noise_float( positionLocal.mul( 3.2 ) ).sub( 0.12 ).abs() ).oneMinus(); // (no reversed smoothstep: undefined on Metal)
 		colour = mix( colour, vec3( 0.2, 0.3, 0.36 ).add( facing.oneMinus().mul( 0.25 ) ), m.milk ).add( vec3( 0.16, 0.2, 0.22 ).mul( crack ) );
 
 	} else if ( m === MATTERS.amber ) {
