@@ -12,6 +12,7 @@
 import { Color } from 'three';
 import { uniform } from 'three/tsl';
 import { SURFACE_DEFAULTS, createSurfaceUniforms, applySurfacePreset } from '../../core/surface.js';
+import { STATES_DEFAULTS, createStatesUniforms, applyStatesPreset } from '../../core/states.js';
 
 export const STONE_DEFAULTS = {
 	schema_version: 1,
@@ -53,6 +54,7 @@ export const STONE_DEFAULTS = {
 	roughness: 0.7,
 	sheen: 0,
 	...SURFACE_DEFAULTS,
+	...STATES_DEFAULTS,
 };
 
 export const STONE_SLIDERS = [
@@ -84,7 +86,7 @@ const COL = { color: 'color', color2: 'color2', color3: 'color3', color4: 'color
 
 export function createStoneUniforms() {
 
-	const u = { mode: 'granite', angle: uniform( 0 ), surface: createSurfaceUniforms() };
+	const u = { mode: 'granite', angle: uniform( 0 ), surface: createSurfaceUniforms(), states: createStatesUniforms() };
 	for ( const k in NUM ) u[ k ] = uniform( 0 );
 	for ( const k in MM ) u[ k ] = uniform( 1e-3 );
 	for ( const k in COL ) u[ k ] = uniform( new Color() );
@@ -101,6 +103,7 @@ export function applyStonePreset( u, preset ) {
 	for ( const k in COL ) u[ k ].value.set( p[ COL[ k ] ] );
 	u.angle.value = p.angle_deg * Math.PI / 180;
 	applySurfacePreset( u.surface, p );
+	applyStatesPreset( u.states, p );
 	return { preset: p, stats: {}, derived: { stitchW: u.grainM.value } };
 
 }

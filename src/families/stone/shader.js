@@ -8,6 +8,7 @@
 import { uv, float, vec3, mix, normalView, tangentView, bitangentView } from 'three/tsl';
 import { footprint, composeRoughness, specularAA, perturbNormal } from '../../core/lod.js';
 import { applySurface } from '../../core/surface.js';
+import { applyStates } from '../../core/states.js';
 import { buildGranite } from './granite.js';
 import { buildMarble } from './marble.js';
 import { buildSandstone, buildSlate } from './sediment.js';
@@ -62,6 +63,9 @@ export function buildStoneNodes( u, opts = {} ) {
 		nodes.clearcoatRoughnessNode = mix( nodes.clearcoatRoughnessNode, float( 0.03 ), u.polish );
 
 	}
+
+	// After the polish: a state that lies on the stone dulls its coat.
+	applyStates( nodes, u.states, { cavity: S.cavity, flatNormal: base, coords: p, fp } );
 	nodes.debug = { fp, w1: float( 1 ), w2: float( 1 ), w3: float( 1 ), covered: float( 1 ) };
 	return nodes;
 

@@ -377,10 +377,16 @@ Second layer, `core/states.js` (`applyStates`, right after `applySurface`): what
 | `bloody` | `bloody_color`, `bloody_mm`, `bloody_age` | soaked stains with a tide line, wicked along the threads; beaded drops and satellites, glossy when fresh, matt and cracked when dried | states_drops.js |
 | `sweaty` | `sweaty_mm` | damp film; droplets as lenses (highlight on their own clear-coat normal, dark rim, caustic on the side away from the light); micro beads | states_drops.js |
 | `greasy` | `greasy_color`, `greasy_mm` | stains and finger wipes; tide line, thread fingers; each thread and fibre soaked by its share, oil beads; darker, saturated, no fibre sheen | states_stain.js |
+| `verdigris` | `verdigris_color`, `verdigris_mm` | copper sources with a green run-off under each (it follows world down), a pale pool and its drying line on a face turned up; edges of the run-off, rivulets, stain sunk in the grooves; crust of clustered lumps with a brown oxide heart, powder | states_verdigris.js |
+| `salty` | `salty_color`, `salty_um` | efflorescence: white bloom in patches, more in the joints, thickest along its drying fronts; crust of packed lumps where it is thick; salt cubes that glint and whiskers | states_salt.js |
+| `limy` | `limy_color`, `limy_mm` | hard water: a ring per dried drop, rings of puddles that cross, pauses inside; on a wall, trails with lime on both edges and a bead at the end; crust lumps; calcite crystals | states_lime.js |
+| `sooty` | `sooty_color`, `sooty_mm` | plumes that rise above each flame (against world down), licked into tongues; round smudges on a ceiling or a floor; grey film, deeper in the grooves; mottle; carbon aggregates | states_soot.js |
+| `streaked` | `streaked_color`, `streaked_mm` | a film of grime; on a wall the tracks each rain drop washed in it, on a face turned up the spot each drop cleared; dark lines along the track edges, a mark where the drop stopped, a ring around each spot; grime particles. With `dusty` on, the same tracks are washed in the dust | states_rain.js |
+| `fingerprinted` | `fingerprinted_mm` | prints of 12 by 18 mm, seen far away by their gloss only; ridges 0.45 mm apart around a core (whorl or loop); beads of sebum along each ridge. Matt on a mirror, shiny on a matt matter | states_print.js |
 
-Shared shapes in `core/states_shape.js`: `blobs` (splashes, spots, drops, stains: one per cell, 3 x 3 search, ragged or wicked edges, signed distance in meters), `dome` (slope of a liquid cap), `lens` (drop optics), `over`, `hero`. `hero` puts one mark near the middle of a 30 cm face so the deepest zoom of the demo lands on a mark edge; on a real asset it is one mark at that coordinate.
+Shared shapes in `core/states_shape.js`: `blobs` (splashes, spots, drops, stains: one per cell, 3 x 3 search, ragged or wicked edges, signed distance in meters), `dome` (slope of a liquid cap), `lens` (drop optics), `over`, `hero`. `hero` puts one mark near the middle of a 30 cm face so the deepest zoom of the demo lands on a mark edge; on a real asset it is one mark at that coordinate. Also `thin` (a tide line or ring that is never thinner than a pixel and keeps its light) and `veil` (the cover left to a haze once its grains come into view, so far and near covers match; the grain covers it needs were measured, 0.71 for the packed lumps). What runs down a face is in `core/states_flow.js`: `streaks` (one under each spot of `blobs`) and `runs` (free tracks: rain, lime drips, and soot with the direction reversed).
 
-Families wired: wood, leather, woven, metal, knit (not fleece), skin. To opt in another family:
+Families wired: wood, leather, woven, metal, knit (not fleece), skin, stone, ceramic, plastic (the last three since the wear states of 2026-11-28; in stone and ceramic the call comes after the polish or glaze coat is set, so a state dulls it). To opt in another family:
 1. In params.js: import `STATES_DEFAULTS, createStatesUniforms, applyStatesPreset` from `core/states.js`; add `...STATES_DEFAULTS` to the defaults, `states: createStatesUniforms()` to the uniforms, `applyStatesPreset( u.states, p )` after `applySurfacePreset`.
 2. In shader.js, after `applySurface`: `applyStates( nodes, u.states, { cavity, flatNormal: base, coords: p, fp } );`
 
@@ -394,8 +400,16 @@ Families wired: wood, leather, woven, metal, knit (not fleece), skin. To opt in 
 | Blood | white cotton |
 | Sweat | skin |
 | Grease | khaki canvas twill |
+| Verdigris | lime render |
+| Efflorescence | red brick wall |
+| Limescale | dark glazed tile |
+| Soot | white plaster |
+| Rain on dust | red painted steel, with `dusty` |
+| Fingerprints | glossy black plastic |
 
-Limits: amounts at 0 when the material is built stay out of the graph (set() cannot switch a state on later). Streaks and drips use the world down of the tangent frame, so meshes need tangents. The drop lens fakes refraction in the albedo (no transmission). Burnt holes show a dark colour, not a real cut-out. Frost far away reads as a grey veil on the dark wool; sweat is subtle at 30 cm (gloss only). Blood drops stay a little bead-like.
+Limits: amounts at 0 when the material is built stay out of the graph (set() cannot switch a state on later). Streaks, drips and plumes use world down in surface coordinates (`worldDown` in states.js): per vertex from the mesh's tangents when it has them, from screen derivatives of world height otherwise (then it is constant per triangle, so a track can step at a triangle edge of a coarse curved mesh). Before 2026-11-28 it was read from three's `tangentWorld` and `bitangentWorld`, which followed the camera: a floor seen from above got the streaks of a wall. The drop lens fakes refraction in the albedo (no transmission). Burnt holes show a dark colour, not a real cut-out. Frost far away reads as a grey veil on the dark wool; sweat is subtle at 30 cm (gloss only). Blood drops stay a little bead-like.
+
+Wear states of 2026-11-28 (verdigris, salty, limy, sooty, streaked, fingerprinted). The subjects come from the wear studies of gokayfem/glsl-studies; no code was taken (that repository has no licence), each state was written here from the physical structure. Check one with `node tests/state_check.mjs <family> '<preset json>' [--wall]`: the gate, a contact sheet per height and, with `--perf --off <key>`, the cost it adds. `--wall` stands the swatch up, since nothing runs on a flat one (`check.html?...&wall`). Measured (M1 Max, WebGPU): the state adds under 2 points of mean shift on plaster, glaze and matt plastic. Limits: a layer mixes its roughness with the matter's, so sub-pixel grains on a mirror do not average right: fingerprints on glossy black plastic move the mean by 15 to 19 % between 4 mm and 1.5 cm, and `dusty` on glossy paint by up to 13 % (the latter is older than these states). The brick, the bare plaster at 1 mm and the painted steel seen from 50 cm fail the gate by themselves, state or not. Soot plumes and rain tracks sit on a lattice across the flow: on a face where world down turns (a sphere) they bend with it. Verdigris and lime crusts are lumps on a flat face, with no real thickness at the silhouette. Not done from the same list: fretting around a joint, pitting, lichen.
 
 ## 18. Painted and decorated (*in progress*: family written, first review)
 

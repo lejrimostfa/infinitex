@@ -2,6 +2,9 @@
 // viewer. Loads one family module, registers it, shows it on a rounded
 // cube and a floor swatch, and exposes the measures to Playwright.
 //   check.html?family=<module url>&name=<name>&preset=<json>[&webgl]
+//   check.html?...&wall                  the swatch stands up (a wall), seen
+//                                         face on: run-off, drips and plumes
+//                                         follow world down, a flat swatch has none
 //   check.html?volume=1&liquid=wine       a liquid volume in a glass and a bottle
 // <module url>: /src/families/terrazzo/index.js in this repository, or
 // /@fs/<absolute path>/index.js for a family in a game project.
@@ -47,7 +50,21 @@ async function buildFamilyScene() {
 	const preset = { family: name, ...JSON.parse( q.get( 'preset' ) ?? '{}' ) };
 
 	// Gate swatch: 30 cm flat square, uv in metres (as demo/scene.js).
-	const swatchGeo = uvToMeters( new THREE.PlaneGeometry( 0.3, 0.3, 1, 1 ), 0.3, 0.3 ).rotateX( - Math.PI / 2 );
+	// Wall mode: the same square standing up, v pointing up, and a camera
+	// that faces it at the same uv point as the top-down one.
+	const wall = q.has( 'wall' );
+	const lay = ( geo ) => wall ? geo : geo.rotateX( - Math.PI / 2 );
+	const place = ! wall ? undefined : ( cam, d ) => {
+
+		cam.position.set( 0.013, - 0.007, d );
+		cam.lookAt( 0.013, - 0.007, 0 );
+		cam.near = d * 0.05;
+		cam.far = d * 10;
+		cam.updateProjectionMatrix();
+
+	};
+
+	const swatchGeo = lay( uvToMeters( new THREE.PlaneGeometry( 0.3, 0.3, 1, 1 ), 0.3, 0.3 ) );
 	swatchGeo.computeTangents();
 	const ix = createMaterial( preset, { coords: uv() } );
 	ix.addEventListener( 'materialReady', ( e ) => { info.textContent = `${ e.detail.family }: ${ e.detail.preset.intent ?? '' }`; } );
@@ -65,7 +82,7 @@ async function buildFamilyScene() {
 	}
 
 	// Perf plane: 1 m, fills a 1080p frame from 30 cm down.
-	const perfGeo = uvToMeters( new THREE.PlaneGeometry( 1, 1 ), 1, 1 ).rotateX( - Math.PI / 2 );
+	const perfGeo = lay( uvToMeters( new THREE.PlaneGeometry( 1, 1 ), 1, 1 ) );
 	perfGeo.computeTangents();
 	const perfPlane = new THREE.Mesh( perfGeo, ix.material );
 	perfPlane.visible = false;
@@ -83,13 +100,13 @@ async function buildFamilyScene() {
 	controls.target.set( 0, size / 2, 0 );
 	camera.position.set( 0.25, 0.3, 0.4 );
 
-	ctx.gate = { swatch, hide: [ cube, floor ] };
+	ctx.gate = { swatch, hide: [ cube, floor ], place };
 	const run = async ( f ) => { renderer.setAnimationLoop( null ); try { return await f(); } finally { renderer.setAnimationLoop( loop ); } };
 	window.__ixCheck = {
 		family: name, kind, ix, errors,
 		gate: ( heights ) => run( async () => ( await import( '../../../tests/gate.js' ) ).runGate( ctx, heights ) ),
-		perf: ( dists, frames ) => run( () => framePerf( ctx, { plane: perfPlane, hide: [ cube, floor ] }, dists, frames ) ),
-		sheet: ( heights ) => run( () => contactSheet( ctx, { swatch, hide: [ cube, floor ] }, heights, name ) ),
+		perf: ( dists, frames ) => run( () => framePerf( ctx, { plane: perfPlane, hide: [ cube, floor ], place }, dists, frames ) ),
+		sheet: ( heights, T ) => run( () => contactSheet( ctx, { swatch, hide: [ cube, floor ], place }, heights, name, T ) ),
 		ready: true,
 	};
 

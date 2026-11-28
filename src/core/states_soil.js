@@ -52,7 +52,8 @@ export function buildDust( nodes, ctx ) {
 	const clean = smoothstep( 0.0352, 0.0345, r );
 	const ring = smoothstep( 0.041, 0.036, r ).mul( clean.oneMinus() );
 	const den = s.dusty.mul( drift ).mul( up ).mul( clean.oneMinus() ).mul( ring.mul( 0.8 ).add( 1 ) )
-		.add( cavity.mul( 0.35 ).mul( s.dusty ) ).min( 1 ).toVar();
+		.add( cavity.mul( 0.35 ).mul( s.dusty ) ).min( 1 )
+		.mul( ctx.rain ? ctx.rain.wash.mul( 0.93 ).oneMinus() : 1 ).toVar(); // the streaked state: rain washed its tracks in the dust
 
 	const tone = ( G ) => mix( s.dustColor, s.dustColor.mul( vec3( 1.25, 1.22, 1.18 ) ), G.id.y ).mul( G.id.z.mul( 0.6 ).add( 0.6 ) );
 	const M = specks( p, g, fp, den, 3.3, 0.3, tone );
