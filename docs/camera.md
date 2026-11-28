@@ -59,7 +59,7 @@ Every frame the lens casts five rays through the collision BVH: the screen centr
 - **Focus distance**: the nearest of the five hits. A figure a little off centre wins over the landscape behind it. It drives the depth of field, and the kit uses it as the subject distance for the AO radius and the shadow cascades.
 - **Macro distance**: the centre ray only. The field of view adapts to the observed surface, not to something at the edge of the area.
 
-When the rays hit nothing, the orbit target stands in, with a deeper and weaker blur. Both distances follow their target in log space with a critically damped spring (`focusTime` 0.4 s, `macroTime` 0.45 s), like a focus puller: the move starts slowly, travels, and lands slowly. The field of view is followed again (0.3 s). So a switch from a near object to a far one, or back, neither jumps nor kicks: at 60 fps the field of view moves under 0.5 degree per frame, and a full change takes about 2 s. Before 17 November 2026 these were one-pole eases, which leave at full speed the frame the target changes. `focusArea: false` casts the centre ray only.
+When the rays hit nothing, the orbit target stands in, with a deeper and weaker blur. A page walked in the first person keeps its target a fixed 3 m ahead, which says nothing of what is looked at. Such a page sets `idleFocus` (far), a `maxFocus` larger than the place and a tight `focusArea` (the temple's rooms: `FPS_LENS` in `demo/thermes/fps.js`). Without them a 44 m hall was blurred whenever nothing stood within 30 m, and a wall at the side of the frame took the focus. Both distances follow their target in log space with a critically damped spring (`focusTime` 0.4 s, `macroTime` 0.45 s), like a focus puller: the move starts slowly, travels, and lands slowly. The field of view is followed again (0.3 s). So a switch from a near object to a far one, or back, neither jumps nor kicks: at 60 fps the field of view moves under 0.5 degree per frame, and a full change takes about 2 s. Before 17 November 2026 these were one-pole eases, which leave at full speed the frame the target changes. `focusArea: false` casts the centre ray only.
 
 ### Collisions on skinned meshes
 
@@ -86,7 +86,8 @@ Skipped by the walk, the click and the focus: invisible meshes, meshes with `use
 | `lensKey` | `'KeyF'` | toggles the lens; `null` for none |
 | `adaptive` | `true` | adaptive pixel ratio |
 | `maxFocus` | `30` | m: farther hits do not count for the focus |
-| `focusArea` | `true` | five rays around the centre for the focus; `false`: the centre only |
+| `focusArea` | `true` | five rays around the centre for the focus, 0.16 (NDC) apart; a number: that half size instead; `false`: the centre only |
+| `idleFocus` | `null` | m: the focus when no ray hits within `maxFocus`; `null`: the controls' target |
 | `ao` | `true` | GTAO and hair pass. Off: `render()` draws the scene, through the depth of field if on |
 | `aoLit` | `true` | AO inside the lighting; `false`: AO over the finished colour |
 | `shadows` | `true` | sun shadows in cascades that follow the focus |

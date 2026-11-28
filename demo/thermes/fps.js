@@ -19,6 +19,8 @@
 // The camera kit keeps the lens, the occlusion and the adaptive resolution;
 // its own walk and the orbit controls are switched off by the page.
 // controls.target is kept 3 m ahead of the eye: the kit reads its distance.
+// That target says nothing of what is looked at, so the lens takes FPS_LENS
+// (below) from the page: it focuses on what the screen centre aims at.
 //
 // Event bus: 'footstep' on window as a heel lands, detail { foot: -1 left | 1 right, strength }.
 // update( dt ) once per frame; look( pos, at ) to jump.
@@ -28,6 +30,12 @@ import { COLUMNS, HALL, NICHES, PIERS, STATUE_BAYS, URNS } from './building.js';
 import { createGait } from './gait.js';
 
 const DEG = Math.PI / 180, EYE = 1.7, BODY = 0.35;
+
+// The kit's lens options for a room walked in the first person (src/camera/lens.js).
+//   maxFocus   farther than any wall of the hall (44 m across) or the gallery's apex (66 m)
+//   focusArea  a tight autofocus area: what the eye looks at, not a wall at the side of the frame
+//   idleFocus  the sky through an oculus: focus far, not on the walker's 3 m target
+export const FPS_LENS = Object.freeze( { maxFocus: 150, focusArea: 0.04, idleFocus: 60 } );
 
 // What stands on the floor: [ x, z, radius ].
 export const POSTS = [
