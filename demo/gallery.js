@@ -45,7 +45,9 @@ scene.background = null;
 scene.backgroundNode = mix( vec3( 0.8, 0.86, 1.0 ), vec3( SKY.r, SKY.g, SKY.b ), max( positionWorldDirection.y, 0 ).pow( 0.5 ) ).mul( 0.6 );
 
 const { X, Z, H, basin } = ROOM;
-const asset = ( name ) => new URL( './assets/gallery/' + name, import.meta.url ).href;
+// Every file of demo/assets/gallery, resolved by Vite (dev and build).
+const FILES = import.meta.glob( './assets/gallery/*.{glb,jpg}', { query: '?url', import: 'default', eager: true } );
+const asset = ( name ) => FILES[ './assets/gallery/' + name ];
 const loader = new THREE.TextureLoader();
 const image = async ( name ) => { const t = await loader.loadAsync( asset( name ) ); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const [ glassBay, glassApse ] = await Promise.all( [ image( 'glass_bay.jpg' ), image( 'glass_apse.jpg' ) ] );

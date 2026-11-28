@@ -40,10 +40,14 @@ const PROFILE = [ [ - 0.04, 0.06 ], [ 0, 0.18 ], [ 0.05, 0.25 ], [ 0.1, 0.19 ], 
 const FRIEZE = 5; // the strip of PROFILE that is carved
 const lum = ( c ) => dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 
-export async function createPaintings( { path = new URL( '../assets/thermes/paintings/', import.meta.url ).href } = {} ) {
+// Every image of demo/assets/thermes/paintings, resolved by Vite (dev and build): a directory URL
+// built with new URL( ..., import.meta.url ) is rewritten by Vite and broke.
+const FILES = import.meta.glob( '../assets/thermes/paintings/*.jpg', { query: '?url', import: 'default', eager: true } );
+
+export async function createPaintings() {
 
 	const { R } = HALL, loader = new THREE.TextureLoader();
-	const load = async ( name, colour ) => { const t = await loader.loadAsync( path.replace( /\/?$/, '/' ) + name + '.jpg' ); t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+	const load = async ( name, colour ) => { const t = await loader.loadAsync( FILES[ '../assets/thermes/paintings/' + name + '.jpg' ] ); t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 	const [ frieze, corner ] = await Promise.all( [ load( 'frame_frieze', false ), load( 'frame_corner', false ) ] );
 	const group = new THREE.Group();
 	group.name = 'paintings';

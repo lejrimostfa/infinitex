@@ -59,7 +59,7 @@ await page.addInitScript( () => {
 } );
 
 await page.goto( BASE + S.url );
-await page.waitForFunction( () => window.__ix?.ready, null, { timeout: 120000 } );
+await page.waitForFunction( () => window.__ix?.ready, null, { timeout: 420000 } );
 await page.waitForTimeout( 1500 ); // let the first pipelines compile on the real clock
 
 // Overlay: hide the page UI, add the caption and card layers.
@@ -124,7 +124,7 @@ for ( let i = 0; i < total; i ++ ) {
 
 	await page.evaluate( ( [ t, dt ] ) => window.__reelPose( window.__ix, t, dt ), [ t, 1 / FPS ] );
 	await page.evaluate( ( dt ) => window.__reel.step( dt ), 1 / FPS );
-	const png = await page.screenshot( { type: 'png', timeout: 120000 } );
+	const png = await page.screenshot( { type: 'png', timeout: 420000 } );
 	if ( ! ff.stdin.write( png ) ) await new Promise( ( r ) => ff.stdin.once( 'drain', r ) );
 	if ( process.env.REEL_DEBUG || i % 90 === 0 ) console.log( `frame ${ i }/${ total }, ${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 0 ) } s` );
 

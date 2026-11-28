@@ -1,76 +1,56 @@
-# The Baths: plan
+# The temple: the baths and the gallery
 
-A demo page for infinitex (`thermes.html`). A monumental bath hall under a dome, with a giant aquarium behind one wall and a humpback whale in it. Calm, slow, warm light. The camera can go from the whole hall down to the fibres of a towel.
+Two demo pages of infinitex, built by code and lit by the vertex bake (`src/bake/`). A film walks through both: `tests/reels/baths.mjs`, then `tests/reels/gallery.mjs`.
 
-Status: plan, 2026-11-27. Nothing paid has been spent. The vertex bake it relies on is on the branch `vertex-bake` (`src/bake/`).
+State on 2026-11-28. This file replaces the plan of 2026-11-27, which described a smaller hall.
 
-## Why this scene
-
-- It shows the zoom of infinitex on many families in one walk: glazed tile, wet marble, hammered brass, carved plaster, terry towels, water, whale skin.
-- The building is static with one sun. So the bounce light can be baked into the vertices and cost nothing per frame.
-- It reuses what exists: the aquarium page (tank, schools, jellies, kelp, coral), the underwater lens, the water surface, the walk collision.
-
-## Layout (metres)
+## The baths (`thermes.html`, `demo/thermes.js`, `demo/thermes/`)
 
 | Part | Size | Notes |
 |---|---|---|
-| Vestibule | 6 x 4 x 8 | Dark and low. The tour starts here, so the hall opens up. |
-| Great hall | round, 26 across | Ambulatory of 12 columns round the pool. |
-| Dome | crown at 20 | Central oculus 3 m, then 24 small star oculi in two rings. |
-| Pool | 12 across, 1.2 deep | Still water, steps down, brass spouts. |
-| Alcoves | 4, each 4 x 3 x 5 | Marble benches, folded towels, a basin. The macro shots happen here. |
-| Aquarium window | 22 x 9 | Replaces the north wall. One acrylic pane, bronze frame. |
-| Tank | 40 x 14 x 22 | Behind the window. Sand, rock, kelp forest, open water for the whale. |
+| Hall | round, 44 m across | Six basalt columns and four alcoves on the south side, a gallery above. |
+| Dome | crown at 44 m | Aventurine glass, sixteen stained glass roses, an open oculus. |
+| Aquarium | 168 degrees of the wall, 64 m long, 20 m high | Acrylic pane held in bronze over a marble coping. |
+| Tank | 98 m deep behind the glass | A whale of 52 m, five schools, manta rays, kelp, sea grass, corals. |
+| Pool | 18 m across | A bronze fountain: veils, rings, foam, mist. |
+| Paintings | seven, up to 7 m wide | Linen, impasto, gilded frames, one weak projector each. |
+| Mobile | thirty carved fish, 1.6 to 3.4 m | Crystal, ice, emerald, amber, hung under the dome. |
+
+- The whale waits out of sight and sets off when the visitor walks up to the glass.
+- What lives in the tank answers it: a shadow on the sand, marine snow dragged along, a bubble trail, fish that dive or rise, kelp laid over.
+- Walk it like a first-person game. V boards a mosquito.
+
+## The gallery (`gallery.html`, `demo/gallery.js`, `demo/gallery/room.js`)
+
+| Part | Size | Notes |
+|---|---|---|
+| Hall | 26 m square, walls 14 m | Marble and basalt. |
+| Pyramid | cut off at 36 m | Marble steps 1 m high, a basalt slab on top with a glass slot round it. |
+| Sculpture | 34 m tall, 13.5 m wide at its base | An inverted pyramid of twenty-one pieces, its point 2.2 m over the water. |
+| Basin | 18 m across, 18 cm of water | Four steps, the last one under water. A mirror. |
+| Glass | three windows 5 x 10 m, one 7 x 10.5 m | The low sun throws their image across the hall. |
+| Ramp | 1.7 m wide, to a belvedere 30 m up | Three flights on the east wall, then a square spiral up the pyramid. |
 
 ## Light
 
-- Sun: live, a static shadow map, through the oculi. It turns slowly. A new bake takes about 1 to 4 s, so it reruns each time the sun has moved a few degrees.
-- Bounce: baked into the vertices (`src/bake/vertexbake.js`).
-- Aquarium glow: baked as a second layer. The window is an emitter. At run time the layer is multiplied by one uniform, so the glow can pulse with the caustics and dim when the whale passes. This needs two additions to the bake: emissive surfaces and named layers.
-- Occlusion: GTAO on the indirect light only.
-- Reflections: one box-projected probe for the hall, a planar mirror for the pool and the wet floor.
-- Steam: lit haze above the pool, sun shafts through it.
+- One sun through the glass, coloured by it. The live light reads the glass's pattern; the bake reads a coarse copy.
+- The bake holds the bounce light in the vertices: two layers (day, glow), live gains.
+- Weak projectors with their own shadow maps, drawn once: nothing in the halls moves.
+- One box-projected reflection probe a room, specular only.
 
-## Materials (infinitex families)
+## Limits found
 
-| Surface | Family | Close-up |
-|---|---|---|
-| Zellige walls | ceramic | Hand-cut edges, glaze pits, crazing |
-| Marble floor and benches | ground or decor, wet state (`states_drops`) | Veins, water film, drops |
-| Brass spouts, frame, lamps | metal | Hammer marks, tarnish |
-| Dome plaster, muqarnas band | decor | Tool marks, hairline cracks |
-| Towels | pile, knit | Terry loops down to the fibre |
-| Pool water | liquid | Meniscus on the steps, caustics |
-| Whale skin | organic (preset "Whale, dolphin") | Ridges, scars, barnacle patches |
-| Kelp, coral | plant, sealife | Already built |
+- The bake returns nothing past about half a million triangles. The gallery's sculpture (6.3 million) is not baked: it has projectors and an ambient term of its own.
+- The sculpture at full weight costs 42 ms a frame (1280 x 720), 10 ms for the empty hall. The page uses lighter copies of twenty pieces: 18 ms. `?fullsculpture` keeps them whole.
+- Editing a file while a film records reloads the page and kills the recording.
+- A page with a long bake needs the recorder's wait raised (`tests/reel.mjs`, 7 minutes).
 
-Every fine pattern follows the footprint rules of `core/lod.js` (fade, gate). Thin lines (tile joints, the window frame) get a pixel-coverage filter so they do not crawl.
+## Assets
 
-## Aquarium
+Generated models and images, in `demo/assets/thermes/` and `demo/assets/gallery/`: only what the pages load. Their sources are kept out of this repository.
 
-- Reuse `demo/aquarium/` (tank, life) and `demo/sealife/` (fish schools, jellies, kelp, coral, anemones, crab, starfish). All free.
-- The whale: a humpback, 13 m. A closed slow loop through the tank. It passes along the glass about once a minute. See the quote below.
-- Water mood: `core/underwater.js`, shafts, marine snow. The pane refracts and carries the hall's probe as a faint reflection.
-- The whale's shadow and the caustics fall on the hall floor through the window (the aquarium layer above).
+## Not done
 
-## Pipeline checklist (CLAUDE.md of this repo)
-
-Camera kit, GTAO lit, cascades or one static map (to measure), grade, box probe, water. Temporal AA against MSAA is decided by measurement on this page, with a flag for each. Each stage keeps its off flag.
-
-## Phases
-
-| Phase | Work | Cost | Done when |
-|---|---|---|---|
-| T1 | Bake in the camera kit: AO on the indirect only, emissive surfaces, two layers, more samples | free | `bake_check` passes, test hall lit by sun and by an emissive window |
-| T2 | The building by code: hall, dome, oculi, pool, alcoves, window. Baked. | free | walkable, no light leak, 60 fps at 1080p on the M1 Max |
-| T3 | Materials pass, alcove macro shots | free | zoom from the hall to the towel fibre without shimmer (`npm run gate`) |
-| T4 | Tank with the procedural life, glass, glow layer | free | whale-less aquarium reads well from the hall |
-| T5 | The whale: mesh, code rig, swim, skin | paid, see quote | passes the pipeline-3d gate, swims the loop without squeeze |
-| T6 | Steam, sound, film (English, title card first, repo link last, slow camera) | free unless music is wanted | film reviewed |
-
-## Risks
-
-- The bake is new. Emissive surfaces and layers are not written yet.
-- Steam: GasFX lives in another repository and its fit with the WebGPU kit is not checked.
-- Dome and oculi need a dense mesh near the light patches. The vertex count may reach a few hundred thousand. Bake time and the 8 storage buffer limit hold on paper, not yet measured at that size.
-- A generated whale can come out with thick fins or a closed mouth line. One redo is in the quote.
+- The two rooms are two pages. The corridor does not join them yet.
+- Chamfers and transition bands are on the gallery and round the aquarium, not yet on every edge of the baths.
+- The sculpture's figures are soft from very close: the limit of the generated models.

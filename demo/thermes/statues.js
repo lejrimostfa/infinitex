@@ -22,6 +22,9 @@ const SETS = [
 	{ file: 'thermes_dolphins_01.glb', height: 3.2, drum: 0.9, at: STATUE_BAYS.dolphins, r: HALL.R + 1.5 },
 ];
 
+// The models of demo/assets/thermes, resolved by Vite (dev and build).
+const FILES = import.meta.glob( '../assets/thermes/*.glb', { query: '?url', import: 'default', eager: true } );
+
 export async function createStatues( { material } ) {
 
 	const group = new THREE.Group();
@@ -31,7 +34,7 @@ export async function createStatues( { material } ) {
 	for ( const set of SETS ) {
 
 		let gltf;
-		try { gltf = await loader.loadAsync( new URL( '../assets/thermes/' + set.file, import.meta.url ).href ); } catch { console.warn( 'baths: no ' + set.file ); continue; }
+		try { gltf = await loader.loadAsync( FILES[ '../assets/thermes/' + set.file ] ); } catch { console.warn( 'baths: no ' + set.file ); continue; }
 		const source = [];
 		gltf.scene.updateMatrixWorld( true );
 		gltf.scene.traverse( ( o ) => { if ( o.isMesh ) source.push( o ); } );
