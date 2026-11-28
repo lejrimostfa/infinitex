@@ -83,7 +83,7 @@ const SKY = new THREE.Color( 0.42, 0.62, 1.0 );
 // measure). `albedo` is the mean colour the bake bounces.
 // Marble carries the building, basalt the columns; gold only on the capitals
 // and the dome's ribs.
-const USE = { floor: 'cream', dado: 'mosaic', wall: 'plaster', upper: 'plaster', dome: 'plaster', pool: 'verde', curb: 'marble', columns: 'basalt', bases: 'marble', capitals: 'gold', architrave: 'marble', cornice: 'marble', galleryFloor: 'marble', balustrade: 'marble', colonnettes: 'basalt', galleryBeam: 'marble', piers: 'basalt', pierTrim: 'marble', benches: 'marble', towels: 'terry', urns: 'bronze', plinths: 'marble', fountain: 'bronze' };
+const USE = { floor: 'cream', dado: 'mosaic', wall: 'plaster', upper: 'plaster', dome: 'plaster', pool: 'verde', curb: 'marble', columns: 'basalt', bases: 'marble', capitals: 'gold', architrave: 'marble', cornice: 'marble', galleryFloor: 'marble', balustrade: 'marble', colonnettes: 'basalt', galleryBeam: 'marble', piers: 'basalt', pierTrim: 'marble', skirting: 'basalt', windowSill: 'marble', glazing: 'bronze', benches: 'marble', towels: 'terry', urns: 'bronze', plinths: 'marble', fountain: 'bronze' };
 const made = {};
 const matterOf = ( part ) => {
 

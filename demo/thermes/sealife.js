@@ -17,7 +17,7 @@
 // Event bus: none. update( t ) once per frame.
 
 import * as THREE from 'three/webgpu';
-import { attribute, float, hash, instanceIndex, mx_worley_noise_float, positionGeometry, positionLocal, positionWorld, sin, smoothstep, vec3 } from 'three/tsl';
+import { attribute, float, hash, instanceIndex, mix, mx_worley_noise_float, positionGeometry, positionLocal, positionWorld, sin, smoothstep, vec2, vec3 } from 'three/tsl';
 
 // A fish, nose on +z, `length` long.
 function fishGeometry( length ) {
@@ -70,7 +70,18 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 		const tint = hash( float( instanceIndex ).add( seed ) );
 		// Darker on the back, pale on the belly (countershading), a sheen that varies from fish to fish.
 		const base = vec3( ...colour ).mul( tint.mul( 0.5 ).add( 0.75 ) ).mul( positionGeometry.y.div( length * 0.15 ).clamp( - 1, 1 ).mul( 0.3 ).add( 0.85 ) ).add( vec3( ...colour2 ).mul( tint.mul( 0.25 ) ) );
-		const material = tankMaterial( base, { caustics: 1.2, side: THREE.DoubleSide } );
+		// Its skin: rows of overlapping scales from the gill to the tail (each a
+		// little brighter or duller than its neighbours, dark at its rim), a
+		// dark line along the flank, a round eye. A ray's skin is smooth.
+		const sz = positionGeometry.z.div( length ), sy = positionGeometry.y.div( length );
+		const grid = vec2( sz.mul( 17 ), sy.mul( 20 ) ), row = grid.y.floor(), col = grid.x.add( row.mod( 2 ).mul( 0.5 ) );
+		const inScale = vec2( col.fract().sub( 0.5 ), grid.y.fract() ), far = inScale.length();
+		const scale = hash( col.floor().add( row.mul( 57 ) ).add( seed ) ).mul( 0.5 ).add( 0.8 ).mul( float( 1.12 ).sub( smoothstep( float( 0.42 ), float( 0.56 ), far ).mul( 0.55 ) ).sub( inScale.y.mul( 0.2 ) ) );
+		const onBody = smoothstep( float( 0.2 ), float( 0.29 ), sz ).oneMinus();
+		const flank = smoothstep( float( 0.012 ), float( 0.03 ), sy.sub( 0.03 ).abs() ).mul( 0.3 ).add( 0.7 );
+		const eye = vec2( sz.sub( 0.31 ), sy.sub( 0.045 ) ).length();
+		const skin = mix( vec3( 0.02 ), mix( vec3( 0.85, 0.8, 0.6 ), base.mul( mix( float( 1 ), scale.mul( flank ), onBody ) ), smoothstep( float( 0.036 ), float( 0.044 ), eye ) ), smoothstep( float( 0.02 ), float( 0.027 ), eye ) );
+		const material = tankMaterial( ray ? base : skin, { caustics: 1.2, side: THREE.DoubleSide } );
 		// The beat: the body swings sideways, more towards the tail.
 		const back = positionGeometry.z.div( length ).negate().add( 0.3 ).clamp( 0, 1 );
 		const swing = sin( time.mul( beat ).add( tint.mul( 40 ) ).add( positionGeometry.z.mul( 5 / length ) ) ).mul( back.mul( back ) ).mul( length * 0.16 );

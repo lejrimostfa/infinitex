@@ -293,6 +293,16 @@ export function buildBaths() {
 		capitals: merge( feet.map( ( c ) => turned( c, scaled( CAPITAL, k, k, capY ), 36 ) ) ),
 		// What the columns carry: an architrave, then the cornice under the gallery.
 		architrave: merge( [ ring( columns - 1.0, columns + 1.0, columnH, - 1000, 2, SOUTH ), tube( columns - 1.0, columnH, G - 0.4, true, 2, SOUTH ) ] ),
+		// Where matters meet, a border. Round the hall's foot, a basalt skirting with a splayed foot.
+		skirting: turned( new THREE.Vector3(), [ [ R, 0.26 ], [ R - 0.05, 0.26 ], [ R - 0.09, 0.21 ], [ R - 0.09, 0.05 ], [ R - 0.15, 0 ] ], 180, { inward: true, keep: ( a ) => ! isOpen( a, 0.1 ) } ),
+		// Under the aquarium's glass, a marble coping over the mosaic: a ledge with a rounded nose.
+		windowSill: turned( new THREE.Vector3(), [ [ R, WINDOW.sill - 0.3 ], [ R - 0.12, WINDOW.sill - 0.26 ], [ R - 0.2, WINDOW.sill - 0.16 ], [ R - 0.22, WINDOW.sill - 0.08 ], [ R - 0.2, WINDOW.sill ], [ R - 0.14, WINDOW.sill + 0.04 ], [ R - 0.06, WINDOW.sill + 0.05 ] ], 180, { inward: true, keep: ( a ) => inAngle( a, WINDOW.from - 0.2 * DEG, WINDOW.to + 0.2 * DEG ) } ),
+		// The glass is held in bronze: a bead along its foot and its head, a post at each end.
+		glazing: merge( [
+			turned( new THREE.Vector3(), [ [ R - 0.06, WINDOW.sill + 0.05 ], [ R - 0.06, WINDOW.sill + 0.16 ], [ R - 0.03, WINDOW.sill + 0.21 ], [ R + 0.02, WINDOW.sill + 0.22 ] ], 180, { inward: true, keep: ( a ) => inAngle( a, WINDOW.from - 0.2 * DEG, WINDOW.to + 0.2 * DEG ) } ),
+			turned( new THREE.Vector3(), [ [ R + 0.02, WINDOW.head - 0.2 ], [ R - 0.04, WINDOW.head - 0.18 ], [ R - 0.07, WINDOW.head - 0.1 ], [ R - 0.07, WINDOW.head + 0.06 ], [ R, WINDOW.head + 0.12 ] ], 180, { inward: true, keep: ( a ) => inAngle( a, WINDOW.from - 0.2 * DEG, WINDOW.to + 0.2 * DEG ) } ),
+			...[ WINDOW.from, WINDOW.to ].map( ( a, i ) => { const out = onWall( a, 0, 1 ), side = new THREE.Vector3( out.z, 0, - out.x ); return box( onWall( a + ( i ? 0.25 : - 0.25 ) * DEG, WINDOW.sill + 0.05, R - 0.02 ), side, out, 0.2, WINDOW.head - WINDOW.sill, 0.14 ); } ),
+		] ),
 		cornice: merge( [
 			turned( new THREE.Vector3(), [ [ R, DADO - 0.06 ], [ R - 0.06, DADO - 0.02 ], [ R - 0.04, DADO + 0.04 ], [ R - 0.14, DADO + 0.12 ], [ R - 0.14, DADO + 0.2 ], [ R, DADO + 0.26 ] ], 180, { inward: true, keep: ( a ) => ! isOpen( a, DADO ) } ),
 			turned( new THREE.Vector3(), [ [ columns - 1.0, G - 0.4 ], [ columns - 1.25, G - 0.3 ], [ columns - 1.2, G - 0.16 ], [ columns - 1.5, G - 0.04 ], [ columns - 1.5, G ] ], 180, { inward: true, keep: SOUTH } ),
