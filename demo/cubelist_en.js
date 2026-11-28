@@ -210,6 +210,12 @@ export const CUBES_EN = {
 	'Sang': { name: 'Blood', zoom: 'Domed drops, dark ring, stained threads' },
 	'Sueur': { name: 'Sweat', zoom: 'Lens-shaped droplets, beads at the pores' },
 	'Graisse': { name: 'Grease', zoom: 'Soaked fibres, darker, no sheen' },
+	'Vert-de-gris': { name: 'Verdigris', zoom: 'Green run-off under each nail, clustered crust with a brown heart' },
+	'Salpêtre': { name: 'Efflorescence', zoom: 'White bloom, drying fronts, lumps, salt cubes and whiskers' },
+	'Calcaire': { name: 'Limescale', zoom: 'Rings of dried drops, drips, crust and calcite crystals' },
+	'Suie': { name: 'Soot', zoom: 'Rising plumes, grey film, carbon aggregates' },
+	'Pluie sur poussière': { name: 'Rain on dust', zoom: 'Tracks washed by the drops, dark deposit on their edges, grime grains' },
+	'Empreintes': { name: 'Fingerprints', zoom: 'Ridges in loops or whorls, beads of sebum' },
 	// 18. Painted and decorated
 	'Peinture à l’huile': { name: 'Oil paint', zoom: 'Brush-hair furrows, canvas, crazing, pigments' },
 	'Broderie': { name: 'Embroidery', zoom: 'Straight stitches of glossy thread, twisted plies' },

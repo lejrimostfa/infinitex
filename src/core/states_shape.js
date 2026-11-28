@@ -8,6 +8,11 @@
 //   lens    the optics of a clear drop seen from above: a dark rim (the
 //           steep edge refracts the dark surroundings) and a bright
 //           caustic on the side away from the light (the drop is a lens)
+//   thin    a line of half width w around d = 0 (meters): a tide line, a
+//           ring. Thinner than a pixel, it is drawn a pixel wide and that
+//           much fainter, so it keeps its light and never flickers
+//   veil    the cover left to a haze of cover v once grains of mean cover
+//           m have come into view on it, so far and near covers match
 // Every blob returns its signed distance in meters (> 0 inside), so a
 // state can draw rings, halos and holes at real widths.
 
@@ -90,6 +95,15 @@ export function lens( B, down, fp, strength = 1 ) {
 	const off = B.rad.mul( B.rho ).sub( dn.mul( 0.38 ) );
 	const caustic = smoothstep( 0.42, 0.12, off.length() ).mul( float( 1 ).sub( rim ) );
 	return mix( float( 1 ), float( 1 ).sub( rim.mul( 0.6 ) ).add( caustic.mul( 0.7 ) ), w );
+
+}
+
+export const veil = ( v, m ) => clamp( v.sub( m ).div( m.oneMinus().max( 0.05 ) ), 0, 1 );
+
+export function thin( d, w, fp ) {
+
+	const ww = w.max( fp.mul( 0.75 ) );
+	return clamp( ww.sub( d.abs() ).div( fp ).add( 0.5 ), 0, 1 ).mul( w.div( ww ) );
 
 }
 

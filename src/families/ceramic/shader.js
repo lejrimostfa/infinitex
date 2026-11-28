@@ -16,6 +16,7 @@
 import { uv, float, normalView, tangentView, bitangentView } from 'three/tsl';
 import { footprint, composeRoughness, specularAA, perturbNormal } from '../../core/lod.js';
 import { applySurface } from '../../core/surface.js';
+import { applyStates } from '../../core/states.js';
 import { buildGlaze } from './glaze.js';
 import { buildClay } from './clay.js';
 import { buildGlass } from './glass.js';
@@ -49,6 +50,9 @@ export function buildCeramicNodes( u, opts = {} ) {
 		nodes.clearcoatNormalNode = coatNormal;
 
 	}
+
+	// After the glaze coat: a state that lies on it dulls it.
+	applyStates( nodes, u.states, { cavity: W.cavity, flatNormal: base, coords: p, fp } );
 
 	if ( W.transmission ) {
 

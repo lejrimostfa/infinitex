@@ -85,7 +85,9 @@ export async function runGate( { renderer, scene, gate }, heights ) {
 	const toneMapping = renderer.toneMapping;
 	renderer.toneMapping = THREE.NoToneMapping;
 
-	const place = ( d ) => {
+	// gate.place: another way to face the swatch (the check page's wall
+	// mode, where the swatch stands up so run-off has a way down).
+	const place = gate.place ? ( d ) => gate.place( cam, d ) : ( d ) => {
 
 		cam.position.set( 0.013, d, 0.007 );
 		cam.lookAt( 0.013, 0, 0.007 );

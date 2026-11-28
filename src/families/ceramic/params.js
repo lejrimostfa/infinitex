@@ -15,6 +15,7 @@
 import { Color } from 'three';
 import { uniform } from 'three/tsl';
 import { SURFACE_DEFAULTS, createSurfaceUniforms, applySurfacePreset } from '../../core/surface.js';
+import { STATES_DEFAULTS, createStatesUniforms, applyStatesPreset } from '../../core/states.js';
 
 export const CERAMIC_DEFAULTS = {
 	schema_version: 1,
@@ -73,6 +74,7 @@ export const CERAMIC_DEFAULTS = {
 	roughness: 0.5,
 	sheen: 0,
 	...SURFACE_DEFAULTS,
+	...STATES_DEFAULTS,
 };
 
 export const CERAMIC_SLIDERS = [
@@ -114,7 +116,7 @@ export function createCeramicUniforms() {
 		ior: f( 1.5 ), tintColor: c(), tintM: f( 0.4 ), thicknessM: f( 0.06 ),
 		chips: f( 0 ), chipM: f( 5e-3 ), panelM: f( 0 ), groundColor: c(), steelColor: c(),
 		roughness: f( 0.5 ), sheen: f( 0 ),
-		surface: createSurfaceUniforms(),
+		surface: createSurfaceUniforms(), states: createStatesUniforms(),
 	};
 
 }
@@ -138,6 +140,7 @@ export function applyCeramicPreset( u, preset ) {
 		grogColor: p.grog_color, efflorColor: p.efflorescence_color, tintColor: p.tint_color, groundColor: p.ground_color, steelColor: p.steel_color };
 	for ( const k in col ) u[ k ].value.set( col[ k ] );
 	applySurfacePreset( u.surface, p );
+	applyStatesPreset( u.states, p );
 	return { preset: p, stats: {}, derived: { stitchW: u.crackleM.value } };
 
 }
