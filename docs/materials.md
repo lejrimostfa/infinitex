@@ -110,6 +110,9 @@ Cane and mail cut their holes (blended opacity, two sided); far away the opacity
 | Suede, nubuck | short fiber nap that shifts shade |
 | Exotic (crocodile, snake, ostrich, stingray) | scutes, scales, quill bumps, shagreen beads |
 | Faux leather, PU | too regular printed grain, fabric backing, flaking |
+| Tooled leather | basket weave stamps, creased line, bevelled cut, saddle stitch |
+
+Tooling and seam (2026-11-28, `tooling.js`, `seam.js`, `panel.js`). The idea comes from the leather study of gokayfem/glsl-studies; no code was taken. `tooling` (0 to 1, 0.35 mm deep at 1) decorates a square panel of `panel_mm` with round corners, repeated: a creased line 6.5 mm from the edge, a swivel knife cut at 8.6 mm bevelled on its inner side, then a basket weave of stamps `basket_mm` long, struck in rows half a stamp along, each a strand proud in its middle that dives at both ends, with five ribs. Pressed leather is compressed: `press` flattens the grain, darkens the coat and lowers the roughness. `seam: 1` adds a saddle stitch 3 mm from the edge: stitches of `stitch_mm` (adjusted so the row closes on itself), a round twisted thread of `thread_mm` in `thread_color` that thins where it dives, slanted awl holes, a pressed groove. Both are skipped by a gate when off. Checked with `node tests/state_check.mjs leather '{"tooling":1,"seam":1}'`: they do not move the gate numbers of the bare leather, which fails its own gate from 50 cm to 3 cm (10 to 15 % mean shift, older than this). Limits: the panel is a square on a grid, not a shape of the asset; the weave has no stamp overlap marks or tilt at the border; the thread is a relief on a flat face, with no silhouette; no stitches along an arbitrary seam line of a mesh.
 | Parchment | thin translucent skin, fibers |
 
 ## 7. Living skin, human (*in progress*: family written, waiting for a character that shows skin)
