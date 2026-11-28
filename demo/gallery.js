@@ -363,6 +363,17 @@ function view( name ) { const v = VIEWS[ name ] ?? VIEWS.steps; if ( fps ) { alo
 if ( ! params.has( 'orbit' ) ) { controls.enabled = false; fps = createFps( { camera, controls, dom: renderer.domElement, keep, floorAt: smoothFloor } ); }
 view( params.get( 'view' ) ?? 'steps' );
 
+// The warm-up only queues its work: the GPU compiles the shaders after it. The page is ready when the
+// GPU has done that work, not before. Otherwise the first seconds of a visit pay for it.
+function settle() {
+
+	const baked = status.textContent, done = () => { status.textContent = baked; window.__ix.ready = true; if ( params.has( 'bench' ) ) setTimeout( () => bench.run(), 1500 ); };
+	status.textContent = 'compiling the shaders';
+	const queue = renderer.backend.device?.queue;
+	if ( queue?.onSubmittedWorkDone ) queue.onSubmittedWorkDone().then( done, done ); else done();
+
+}
+
 // Shaders are compiled the first time a thing is drawn. A thing behind the visitor is not drawn, so the
 // first look at it used to stall the page for up to two seconds. Once the light is in, the hall is drawn
 // once in every direction from its middle: the stalls happen here, at load.
@@ -385,7 +396,7 @@ renderer.setAnimationLoop( () => {
 	last = now;
 	// Nothing here moves: the shadow maps are drawn for the first frames, then kept.
 	if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) if ( l.castShadow ) l.shadow.autoUpdate = false; }
-	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); warmUp( new THREE.Vector3( 2, 6, 3 ) ); warmUp( new THREE.Vector3( - 9, 22, 0 ) ); window.__ix.ready = true; if ( params.has( 'bench' ) ) setTimeout( () => bench.run(), 1500 ); }
+	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); warmUp( new THREE.Vector3( 2, 6, 3 ) ); warmUp( new THREE.Vector3( - 9, 22, 0 ) ); settle(); }
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 4.5 );
 	bake.layers.glow.gain.value = + ( params.get( 'glow' ) ?? 1 ); // the lantern and the north window

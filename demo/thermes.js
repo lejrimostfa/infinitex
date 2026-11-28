@@ -431,6 +431,17 @@ if ( ! params.has( 'nofly' ) ) {
 
 }
 
+// The warm-up only queues its work: the GPU compiles the shaders after it. The page is ready when the
+// GPU has done that work, not before. Otherwise the first seconds of a visit pay for it.
+function settle() {
+
+	const baked = status.textContent, done = () => { status.textContent = baked; window.__ix.ready = true; if ( params.has( 'bench' ) ) setTimeout( () => bench.run(), 1500 ); };
+	status.textContent = 'compiling the shaders';
+	const queue = renderer.backend.device?.queue;
+	if ( queue?.onSubmittedWorkDone ) queue.onSubmittedWorkDone().then( done, done ); else done();
+
+}
+
 // Shaders are compiled the first time a thing is drawn. A thing behind the visitor is not drawn, so the
 // first look at it used to stall the page for up to two seconds. Once the light is in, the hall is drawn
 // once in every direction from its middle: the stalls happen here, at load.
@@ -455,7 +466,7 @@ renderer.setAnimationLoop( () => {
 	// Nothing in the hall moves: the sun's shadow map is drawn for the first
 	// frames, then kept.
 	if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) l.shadow.autoUpdate = false; }
-	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); warmUp( new THREE.Vector3( 0, 5, 0 ) ); window.__ix.ready = true; if ( params.has( 'bench' ) ) setTimeout( () => bench.run(), 1500 ); }
+	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); warmUp( new THREE.Vector3( 0, 5, 0 ) ); settle(); }
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	// The glow breathes with the water, slowly.
 	beams?.update( clock );
