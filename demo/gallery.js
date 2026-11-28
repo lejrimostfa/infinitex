@@ -72,8 +72,9 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	// The matters. Everything here is two sided: the mouldings turn every way.
 	const USE = { floor: 'cream', steps: 'marble', basin: 'basalt', walls: 'marble', pyramid: 'marble', hanger: 'basalt', ramp: 'marble', handrail: 'basalt', finials: 'gold', skirting: 'basalt', cove: 'marble', pilasters: 'marble', capitals: 'gold', frames: 'marble', linings: 'basalt', beams: 'marble', columns: 'basalt', drums: 'basalt', corridor: 'basalt', frieze: 'marble' };
 	// ?matters=b   a trial: palace marbles. Cream walls over a dado of green serpentine, porphyry
-	//              pilasters, green columns, a mosaic frieze, a bronze handrail.
-	const LOOKS = { b: { walls: 'cream', skirting: 'serpentine', pilasters: 'porphyry', columns: 'serpentine', frieze: 'mosaic', handrail: 'bronze' } };
+	//              pilasters, green columns, a mosaic frieze, a bronze handrail,
+	//              a pyramid of matt blond sandstone.
+	const LOOKS = { b: { walls: 'cream', skirting: 'serpentine', pilasters: 'porphyry', columns: 'serpentine', frieze: 'mosaic', handrail: 'bronze', pyramid: 'sandstone' } };
 	Object.assign( USE, LOOKS[ params.get( 'matters' ) ] ?? {} );
 	const made = {};
 	// `slot`: the corridor's matters are its own instances, without the room's reflections.

@@ -20,6 +20,8 @@ export const PRESETS = {
 	// Verde antico above is for a pool floor seen through water: on a wall its many white
 	// veins average to grey. Here the ground is greener and the veins fewer and duller.
 	serpentine: { albedo: [ 0.06, 0.13, 0.09 ], preset: { family: 'stone', mode: 'marble', intent: 'serpentine, deep green marble with few pale veins, polished', color: '#1f4a36', color2: '#11301f', vein_color: '#86a892', angle_deg: 60, veins: 0.3, vein_mm: 2.2, grain_mm: 0.5, polish: 1, scatter: 0.2, pores: 0.2, color_variation: 0.2, roughness: 0.7, seed: 9 } },
+	// The gallery's trial roof: a blond sandstone, sawn and left matt. Its beds run level, as the pyramid's steps do.
+	sandstone: { albedo: [ 0.62, 0.52, 0.38 ], preset: { family: 'stone', mode: 'sandstone', intent: 'blond sandstone, sawn, matt, faint level bedding', color: '#e2cfa8', color2: '#b98a52', color3: '#d6c6a4', color4: '#6b5b49', angle_deg: 0, grain_mm: 0.3, layer_mm: 60, layers: 0.35, polish: 0, pores: 0.5, roughness: 0.92, color_variation: 0.14, seed: 5 } },
 	plaster: { albedo: [ 0.7, 0.63, 0.5 ], preset: { family: 'stone', mode: 'plaster', intent: 'trowelled lime plaster, warm ivory, old', color: '#e0d2b4', color2: '#bfae8a', trowel: 1, trowel_mm: 180, pores: 0.9, polish: 0, roughness: 0.92, color_variation: 0.14, seed: 7 } },
 	// The ring beam: gilded.
 	gold: { albedo: [ 0.3, 0.22, 0.08 ], preset: { family: 'metal', metal: 'gold', patina: 0, tarnish: 0.1, hammer_depth: 0.12, roughness: 0.2, scratches: 0.45, seed: 4 } },
