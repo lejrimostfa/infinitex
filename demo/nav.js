@@ -11,7 +11,7 @@ const PAGES = [
 	[ 'aquarium.html', 'Water' ],
 	[ 'livingroom.html', 'Room' ],
 	[ 'beach.html', 'Beach' ],
-	[ 'thermes.html', 'Baths' ],
+	[ 'thermes.html', 'Temple' ],
 	[ 'gallery.html', 'Gallery' ],
 ];
 const REPO = 'https://github.com/lejrimostfa/infinitex';
