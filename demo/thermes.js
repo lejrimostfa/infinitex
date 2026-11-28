@@ -47,7 +47,7 @@ import { createBeams } from './thermes/beams.js';
 import { createDust } from './thermes/dust.js';
 import { createStatues } from './thermes/statues.js';
 import { createPane } from './thermes/pane.js';
-import { createFps, POSTS } from './thermes/fps.js';
+import { createFps, POSTS, stand } from './thermes/fps.js';
 import { createMist, createSplash, rippled, streamMaterial } from './thermes/fountain.js';
 import { createBee } from './vehicles/bee.js';
 import { createFlyer } from './flyer.js';
@@ -59,8 +59,12 @@ import { createStarGlass, STARGLASS_ALBEDO } from './thermes/starglass.js';
 //   params   the flags, as a URLSearchParams (default: the page's own)
 //   input    the element that takes the mouse for the walk (default: this room's canvas)
 //   shell    false when another script owns the page: window.__ix is left alone
+//   extra    more of the building, lit and walked as the room is: { parts, use, lamps, lenses, doors, keep } (temple/corridor.js)
+//   hold     the returned `live`: { walk, draw, bake } false to stop the walk, the picture or the bake; onFrame( dt ) each frame
 // Returns what window.__ix holds.
-export async function createBaths( { params = new URLSearchParams( location.search ), input = null, shell = true } = {} ) {
+export async function createBaths( { params = new URLSearchParams( location.search ), input = null, shell = true, extra = null } = {} ) {
+
+	const live = { walk: true, draw: true, bake: true, onFrame: null };
 
 	const ctx = await createStage( { forceWebGL: false } );
 	ctx.renderer.toneMappingExposure = 2.6;
@@ -96,7 +100,8 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	const made = {};
 	const matterOf = ( part ) => {
 
-		const key = USE[ part ], p = PRESETS[ key ];
+		// The corridor's matters are its own: the hall's paving and the hall's reflections are not for it.
+		const kind = USE[ part ], p = PRESETS[ kind ], key = part.startsWith( 'corridor' ) ? 'corridor:' + kind : kind;
 		if ( params.has( 'plain' ) ) return made[ key ] ??= new THREE.MeshStandardNodeMaterial( { color: new THREE.Color().setRGB( ...p.albedo ), roughness: 0.6 } );
 		if ( made[ key ] ) return made[ key ];
 		const m = p.make ? p.make() : createMaterial( p.preset ).material;
@@ -153,9 +158,10 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 
 	}
 
-	const { parts, pane, water, fountain } = buildBaths();
+	const { parts, pane, water, fountain } = buildBaths( { openVestibule: !! extra } );
 	const spots = [], lamps = [], unbaked = []; // the projectors and what takes reflections but no baked light (thermes/paintings.js)
 	const baked = [];
+	if ( extra ) { Object.assign( parts, extra.parts ); Object.assign( USE, extra.use ); lamps.push( ...extra.lamps ); scene.add( extra.lenses, extra.doors.group ); }
 	for ( const [ name, geometry ] of Object.entries( parts ) ) {
 
 		geometry.computeTangents(); // the matters' relief needs them
@@ -305,6 +311,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	const status = document.createElement( 'div' );
 	status.style.cssText = 'position:fixed;left:12px;bottom:12px;font:12px ui-monospace,monospace;color:#e8e6e3;background:rgba(16,17,20,.82);padding:6px 9px;border-radius:6px';
 	document.body.appendChild( status );
+	if ( ! shell ) status.style.display = 'none'; // the temple says where the light stands
 
 	const bake = createVertexBake( renderer, {
 		meshes: baked, occluders: [ paneMesh ], maxEdge: 1.0, finalSamples: 160, bounces: 6, tint: stained?.tint ?? null, spots: lamps, frameMs: 30,
@@ -341,7 +348,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	const probe = params.has( 'noprobe' ) || params.has( 'light' ) ? null : createProbe( renderer, {
 		position: new THREE.Vector3( 0, 5, 0 ), min: new THREE.Vector3( - HALL.R, 0, - HALL.R ), max: new THREE.Vector3( HALL.R, HALL.crown, HALL.R ),
 	} );
-	if ( probe ) for ( const material of [ ...Object.values( made ), ...unbaked, waterMesh.material, ...fountainWater.map( ( m ) => m.material ) ] ) probe.applyTo( material );
+	if ( probe ) for ( const material of [ ...Object.entries( made ).filter( ( [ k ] ) => ! k.startsWith( 'corridor:' ) ).map( ( e ) => e[ 1 ] ), ...unbaked, waterMesh.material, ...fountainWater.map( ( m ) => m.material ) ] ) probe.applyTo( material );
 
 	// The school of glass fish hung under the dome (thermes/mobile.js). ?nomobile: none.
 	const mobile = params.has( 'nomobile' ) ? null : await createMobile( { probe, toSun } );
@@ -417,7 +424,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	if ( ! params.has( 'orbit' ) ) {
 
 		controls.enabled = false;
-		fps = createFps( { camera, controls, dom: input ?? renderer.domElement, feel: params.has( 'steady' ) || matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 0 : + ( params.get( 'gait' ) ?? 1 ) } );
+		fps = createFps( { camera, controls, dom: input ?? renderer.domElement, keep: extra ? ( p ) => { if ( ! extra.keep( p ) ) stand( p ); return p; } : undefined, feel: params.has( 'steady' ) || matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 0 : + ( params.get( 'gait' ) ?? 1 ) } );
 		view( params.get( 'view' ) ?? 'hall' );
 
 	}
@@ -453,12 +460,13 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	// Shaders are compiled the first time a thing is drawn. A thing behind the visitor is not drawn, so the
 	// first look at it used to stall the page for up to two seconds. Once the light is in, the hall is drawn
 	// once in every direction from its middle: the stalls happen here, at load.
-	function warmUp( from ) {
+	function warmUp( from, to = null ) {
 
 		if ( params.has( 'nowarm' ) ) return;
 		const p = camera.position.clone(), q = camera.quaternion.clone();
 		camera.position.copy( from );
-		for ( const [ x, y, z ] of [ [ 1, 0, 0 ], [ - 1, 0, 0 ], [ 0, 0, 1 ], [ 0, 0, - 1 ], [ 0.01, 1, 0 ], [ 0.01, - 1, 0 ] ] ) { camera.lookAt( from.x + x, from.y + y, from.z + z ); camera.updateMatrixWorld(); kit.render(); }
+		if ( to ) { camera.lookAt( to ); camera.updateMatrixWorld(); kit.render(); camera.lookAt( from.x * 2 - to.x, to.y, from.z * 2 - to.z ); camera.updateMatrixWorld(); kit.render(); } // one view and the one behind it
+		else for ( const [ x, y, z ] of [ [ 1, 0, 0 ], [ - 1, 0, 0 ], [ 0, 0, 1 ], [ 0, 0, - 1 ], [ 0.01, 1, 0 ], [ 0.01, - 1, 0 ] ] ) { camera.lookAt( from.x + x, from.y + y, from.z + z ); camera.updateMatrixWorld(); kit.render(); }
 		camera.position.copy( p ); camera.quaternion.copy( q ); camera.updateMatrixWorld();
 
 	}
@@ -477,8 +485,10 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		// Nothing in the hall moves: the sun's shadow map is drawn for the first
 		// frames, then kept.
 		if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) l.shadow.autoUpdate = false; }
-		if ( probeDue > 0 && -- probeDue === 0 ) { if ( stained ) stained.seen.value = 1; probe?.capture( scene, [ waterMesh ] ); if ( stained ) stained.seen.value = stained.SEEN; warmUp( new THREE.Vector3( 0, 5, 0 ) ); settle(); }
-		if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
+		if ( probeDue > 0 && -- probeDue === 0 ) { if ( stained ) stained.seen.value = 1; probe?.capture( scene, [ waterMesh ] ); if ( stained ) stained.seen.value = stained.SEEN; warmUp( new THREE.Vector3( 0, 5, 0 ) ); for ( const [ from, to ] of extra?.warm ?? [] ) warmUp( from, to ); settle(); }
+		live.onFrame?.( dt );
+		if ( bake.state === 'baking' && live.bake ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
+		if ( ! live.draw ) return; // the temple shows the other room: nothing here moves or is drawn
 		// The glow breathes with the water, slowly.
 		beams?.update( clock );
 		mobile?.update( clock );
@@ -490,7 +500,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		setTime( clock );
 		tank?.update( clock, params.has( 'still' ) ? 0 : dt, camera.position );
 		vehicle?.update( dt, clock ); // while flown it moves the camera
-		if ( fps ) { fps.enabled = ! vehicle?.active && ! touring; fps.update( dt ); }
+		if ( fps ) { fps.enabled = ! vehicle?.active && ! touring && live.walk; fps.update( dt ); }
 		kit.update( dt, { move: ! fps && ! vehicle?.active, dist: vehicle?.active ? () => camera.position.distanceTo( controls.target ) : null } );
 		stats.beginFrame();
 		renderer.setRenderTarget( null );
@@ -533,7 +543,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		end() { touring = false; view( 'hall' ); },
 		pose( t ) { closeUp( camera, controls, NEAR, t ); },
 	} );
-	const api = { THREE, fps, bench, tour, vehicle, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
+	const api = { live, THREE, fps, bench, tour, vehicle, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
 	if ( shell ) window.__ix = api;
 	// `ready` turns true once the light is baked and the reflections are taken:
 	// tests and the perf tool then measure the finished page, not the bake.

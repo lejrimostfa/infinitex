@@ -64,6 +64,8 @@ const zeros = ( n ) => new StorageBufferAttribute( new Float32Array( Math.max( n
 //            (subdivide.js); 0 leaves the meshes as they are.
 export function createVertexBake( renderer, { meshes, occluders = [], sun = null, sky = new Color( 0, 0, 0 ), layers = null, tint = null, spots = [], bounces = 3, samples = 16, finalSamples = 128, smooth = 2, bias = 0.002, frameMs = 12, maxEdge = 0.5, onDone = () => {} } ) {
 
+	let budget = frameMs;
+
 	const t0 = performance.now();
 	const { R, T, recs, fans, mass, geometry, sceneTriangles } = prepare( meshes, occluders, maxEdge );
 
@@ -449,7 +451,7 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 			busy = false;
 			const ms = performance.now() - t;
 			if ( first ) { first = false; stats.compileSeconds = ms / 1000; }
-			else batch = Math.max( 1, Math.min( 64, Math.round( batch * frameMs / Math.max( ms, 1 ) ) ) );
+			else batch = Math.max( 1, Math.min( 64, Math.round( batch * budget / Math.max( ms, 1 ) ) ) );
 			if ( done === jobs.length && state === 'baking' ) {
 
 				state = 'done';
@@ -495,6 +497,8 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 
 	return {
 		node, stats, start, step,
+		// The GPU time a step may take, ms. A page that bakes behind another picture lowers it.
+		get frameMs() { return budget; }, set frameMs( ms ) { budget = Math.max( 1, ms ); },
 		// name -> { gain, tint }: live uniforms of each layer.
 		layers: Object.fromEntries( L.map( ( l ) => [ l.name, { gain: l.gain, tint: l.tint } ] ) ),
 		// The baked light replaces the material's light map slot: diffuse

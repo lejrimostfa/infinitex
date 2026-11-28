@@ -134,7 +134,7 @@ function wall( y0, y1 ) {
 // A niche: floor, ceiling, two sides and a back behind an opening of the
 // wall. Its floor and ceiling start on the wall's arc, so no gap opens
 // between the arc and the niche's straight sides.
-function niche( { at, half, height, depth } ) {
+function niche( { at, half, height, depth }, open = false ) {
 
 	const out = onWall( at, 0, 1 ), deep = out.clone().multiplyScalar( depth );
 	const arc = ( u, y ) => onWall( at - half + u * 2 * half, y ), back = ( u, y ) => onWall( at - half, y ).lerp( onWall( at + half, y ), u ).add( deep );
@@ -144,7 +144,7 @@ function niche( { at, half, height, depth } ) {
 	return merge( [
 		surface( nw, nd, ( u, v ) => arc( u, 0 ).lerp( back( u, 0 ), v ), opts ),
 		surface( nw, nd, ( u, v ) => arc( u, height ).lerp( back( u, height ), v ), opts ),
-		surface( nw, nh, ( u, v ) => back( u, v * height ), opts ),
+		...( open ? [] : [ surface( nw, nh, ( u, v ) => back( u, v * height ), opts ) ] ), // open: a corridor goes on from there (temple/corridor.js)
 		surface( nd, nh, ( u, v ) => arc( 0, v * height ).lerp( back( 0, v * height ), u ), opts ),
 		surface( nd, nh, ( u, v ) => arc( 1, v * height ).lerp( back( 1, v * height ), u ), opts ),
 	] );
@@ -264,7 +264,7 @@ const scaled = ( profile, k, h = k, y = 0 ) => profile.map( ( [ r, z ] ) => [ r 
 const ring = ( r0, r1, y, faceY, n = 2, keep = null ) => surface( 180, n, ( u, v ) => onWall( u * 2 * Math.PI, y, r0 + v * ( r1 - r0 ) ), { face: new THREE.Vector3( 0, faceY, 0 ), keep: keep ? ( u ) => keep( u * 2 * Math.PI ) : null } );
 const tube = ( r, y0, y1, inward, n = 1, keep = null ) => surface( 180, n, ( u, v ) => onWall( u * 2 * Math.PI, y0 + v * ( y1 - y0 ), r ), { face: new THREE.Vector3( 0, ( y0 + y1 ) / 2, 0 ), away: ! inward, keep: keep ? ( u ) => keep( u * 2 * Math.PI ) : null } );
 
-export function buildBaths() {
+export function buildBaths( { openVestibule = false } = {} ) {
 
 	const { R, ground: G, wall: H, pool, poolDepth, columns, columnR, columnH } = HALL;
 	const up = { face: new THREE.Vector3( 0, 1000, 0 ) }, axis = ( y ) => new THREE.Vector3( 0, y, 0 );
@@ -279,7 +279,7 @@ export function buildBaths() {
 		floor: surface( 360, 40, ( u, v ) => onWall( u * 2 * Math.PI, 0, pool + v * ( R - pool ) ), up ),
 		dado: wall( 0, DADO ),
 		// The ground storey above the mosaic, with the niches behind it; then the gallery's wall.
-		wall: merge( [ wall( DADO, G ), ...NICHES.map( niche ) ] ),
+		wall: merge( [ wall( DADO, G ), ...NICHES.map( ( n ) => niche( n, openVestibule && n.name === 'vestibule' ) ) ] ),
 		upper: wall( G, H ),
 		dome: dome(),
 		pool: merge( [

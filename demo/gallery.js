@@ -36,8 +36,13 @@ import { APSE, basinK, BAYS, buildGallery, floorAt, halfAt, RAMP, RAMP_POSTS, RA
 //   params   the flags, as a URLSearchParams (default: the page's own)
 //   input    the element that takes the mouse for the walk (default: this room's canvas)
 //   shell    false when another script owns the page: window.__ix is left alone
+//   extra    more of the building, lit and walked as the room is: { parts, use, lamps, lenses, doors, keep } (temple/corridor.js)
+//   hold     the returned `live`: { walk, draw, bake } false to stop the walk, the picture or the bake; onFrame( dt ) each frame
 // Returns what window.__ix holds.
-export async function createGallery( { params = new URLSearchParams( location.search ), input = null, shell = true } = {} ) {
+export async function createGallery( { params = new URLSearchParams( location.search ), input = null, shell = true, extra = null } = {} ) {
+
+	const live = { walk: true, draw: true, bake: true, onFrame: null };
+	let touring = false; // a benchmark or a tour poses the camera: the walker stands by
 
 	const ctx = await createStage( { forceWebGL: false } );
 	ctx.renderer.toneMappingExposure = 2.2; // lower than the baths': white marble under projectors
@@ -67,14 +72,17 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	// The matters. Everything here is two sided: the mouldings turn every way.
 	const USE = { floor: 'cream', steps: 'marble', basin: 'basalt', walls: 'marble', pyramid: 'marble', hanger: 'basalt', ramp: 'marble', handrail: 'basalt', finials: 'gold', skirting: 'basalt', cove: 'marble', pilasters: 'marble', capitals: 'gold', frames: 'marble', linings: 'basalt', beams: 'marble', columns: 'basalt', drums: 'basalt', corridor: 'basalt' };
 	const made = {};
-	const matterOf = ( key ) => made[ key ] ??= ( () => { const m = createMaterial( PRESETS[ key ].preset ).material; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; return m; } )();
+	// `slot`: the corridor's matters are its own instances, without the room's reflections.
+	const matterOf = ( key, slot = key ) => made[ slot ] ??= ( () => { const m = createMaterial( PRESETS[ key ].preset ).material; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; return m; } )();
 
-	const { parts, water, glass } = buildGallery();
+	const { parts, water, glass } = buildGallery( { openCorridor: !! extra } );
+	// With the temple's corridor the room's own passage is walked through: marble, not a dark throat.
+	if ( extra ) { Object.assign( parts, extra.parts ); Object.assign( USE, extra.use, { corridor: 'marble' } ); scene.add( extra.lenses, extra.doors.group ); }
 	const baked = [];
 	for ( const [ name, geometry ] of Object.entries( parts ) ) {
 
 		geometry.computeTangents();
-		const mesh = new THREE.Mesh( geometry, matterOf( USE[ name ] ) );
+		const mesh = new THREE.Mesh( geometry, matterOf( USE[ name ], name.startsWith( 'corridor' ) ? 'corridor:' + USE[ name ] : USE[ name ] ) );
 		mesh.name = name;
 		mesh.userData.bakeAlbedo = new THREE.Color().setRGB( ...PRESETS[ USE[ name ] ].albedo );
 		mesh.castShadow = mesh.receiveShadow = true;
@@ -294,10 +302,11 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	const status = document.createElement( 'div' );
 	status.style.cssText = 'position:fixed;left:12px;bottom:12px;font:12px ui-monospace,monospace;color:#e8e6e3;background:rgba(16,17,20,.82);padding:6px 9px;border-radius:6px';
 	document.body.appendChild( status );
+	if ( ! shell ) status.style.display = 'none'; // the temple says where the light stands
 
 	let probeDue = 0;
 	const bake = createVertexBake( renderer, {
-		meshes: baked, occluders: [ glassMeshes[ glassMeshes.length - 1 ], lanternGlass ], maxEdge: 1.0, finalSamples: 128, bounces: 5, tint, spots, frameMs: 30,
+		meshes: baked, occluders: [ glassMeshes[ glassMeshes.length - 1 ], lanternGlass ], maxEdge: 1.0, finalSamples: 128, bounces: 5, tint, spots: extra ? [ ...spots, ...extra.lamps ] : spots, frameMs: 30,
 		layers: [ { name: 'day', sun: { direction: toSun, color: key.color.clone().multiplyScalar( key.intensity ) }, sky: SKY }, { name: 'glow', emission: 1 },
 			// The projectors on the hall itself are baked: live, ten of them cost 40 ms a frame at 1080p.
 			...( params.has( 'livespots' ) ? [] : [ { name: 'lamps', spots: 1, bounces: 2, finalSamples: 96 } ] ) ],
@@ -305,7 +314,7 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	} );
 	if ( ! params.has( 'nobake' ) ) { for ( const m of Object.values( made ) ) bake.applyTo( m ); bake.start(); }
 	const probe = params.has( 'noprobe' ) ? null : createProbe( renderer, { position: new THREE.Vector3( 0, 2.2, 6 ), min: new THREE.Vector3( - X, - basin.depth, - Z ), max: new THREE.Vector3( X, H + 6, Z ) } );
-	if ( probe ) for ( const m of [ ...Object.values( made ), waterMaterial, housing, ...( sculptureStone ? [ sculptureStone ] : [] ) ] ) probe.applyTo( m );
+	if ( probe ) for ( const m of [ ...Object.entries( made ).filter( ( [ k ] ) => ! k.startsWith( 'corridor:' ) ).map( ( e ) => e[ 1 ] ), waterMaterial, housing, ...( sculptureStone ? [ sculptureStone ] : [] ) ] ) probe.applyTo( m );
 	// Live, the projectors light the sculpture only (it is not baked). Everything else takes the sun alone.
 	if ( ! params.has( 'livespots' ) ) for ( const m of [ ...Object.values( made ), waterMaterial ] ) m.lightsNode = lights( [ key ] );
 
@@ -354,6 +363,7 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	const keep = ( p ) => {
 
 		if ( along >= 0 ) { rampY = onRamp( p ); return p; }
+		if ( extra?.keep( p ) ) return p; // in the temple's corridor
 		// Its foot: a strip 1 m long before its first step.
 		if ( Math.abs( p.x - RP[ 0 ].x ) < RAMP_WIDTH / 2 && p.z < RP[ 0 ].z && p.z > RP[ 0 ].z - 1 ) { along = 0.05; flightOn = 0; held = false; rampY = onRamp( p ); return p; }
 		const inDoor = Math.abs( p.x ) < 1.25;
@@ -388,12 +398,13 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	// Shaders are compiled the first time a thing is drawn. A thing behind the visitor is not drawn, so the
 	// first look at it used to stall the page for up to two seconds. Once the light is in, the hall is drawn
 	// once in every direction from its middle: the stalls happen here, at load.
-	function warmUp( from ) {
+	function warmUp( from, to = null ) {
 
 		if ( params.has( 'nowarm' ) ) return;
 		const p = camera.position.clone(), q = camera.quaternion.clone();
 		camera.position.copy( from );
-		for ( const [ x, y, z ] of [ [ 1, 0, 0 ], [ - 1, 0, 0 ], [ 0, 0, 1 ], [ 0, 0, - 1 ], [ 0.01, 1, 0 ], [ 0.01, - 1, 0 ] ] ) { camera.lookAt( from.x + x, from.y + y, from.z + z ); camera.updateMatrixWorld(); kit.render(); }
+		if ( to ) { camera.lookAt( to ); camera.updateMatrixWorld(); kit.render(); camera.lookAt( from.x * 2 - to.x, to.y, from.z * 2 - to.z ); camera.updateMatrixWorld(); kit.render(); } // one view and the one behind it
+		else for ( const [ x, y, z ] of [ [ 1, 0, 0 ], [ - 1, 0, 0 ], [ 0, 0, 1 ], [ 0, 0, - 1 ], [ 0.01, 1, 0 ], [ 0.01, - 1, 0 ] ] ) { camera.lookAt( from.x + x, from.y + y, from.z + z ); camera.updateMatrixWorld(); kit.render(); }
 		camera.position.copy( p ); camera.quaternion.copy( q ); camera.updateMatrixWorld();
 
 	}
@@ -410,13 +421,15 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		last = now;
 		// Nothing here moves: the shadow maps are drawn for the first frames, then kept.
 		if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) if ( l.castShadow ) l.shadow.autoUpdate = false; }
-		if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); warmUp( new THREE.Vector3( 2, 6, 3 ) ); warmUp( new THREE.Vector3( - 9, 22, 0 ) ); settle(); }
-		if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
+		if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); warmUp( new THREE.Vector3( 2, 6, 3 ) ); warmUp( new THREE.Vector3( - 9, 22, 0 ) ); for ( const [ from, to ] of extra?.warm ?? [] ) warmUp( from, to ); settle(); }
+		live.onFrame?.( dt );
+		if ( bake.state === 'baking' && live.bake ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
+		if ( ! live.draw ) return; // the temple shows the other room: nothing here moves or is drawn
 		bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 4.5 );
 		bake.layers.glow.gain.value = + ( params.get( 'glow' ) ?? 1 ); // the lantern and the north window
 		clockU.value = clock;
 		setTime( clock );
-		if ( fps ) fps.update( dt );
+		if ( fps ) { fps.enabled = live.walk && ! touring; fps.update( dt ); }
 		kit.update( dt, { move: ! fps } );
 		stats.beginFrame();
 		renderer.setRenderTarget( null );
@@ -435,8 +448,8 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		[ [ 34, 7.96, 29.9, - 0.29, 70, 6 ], [ 40, 7.5, 31.7, - 7.5, 135, - 20 ] ],
 	];
 	const bench = addBench( { name: 'gallery', seconds: 40, renderer, adaptive,
-		begin() { if ( fps ) fps.enabled = false; },
-		end() { if ( fps ) fps.enabled = true; view( 'steps' ); },
+		begin() { touring = true; },
+		end() { touring = false; view( 'steps' ); },
 		pose( t ) { const run = WALK.find( ( k ) => t < k[ k.length - 1 ][ 0 ] ) ?? WALK[ WALK.length - 1 ]; aim( camera, controls, ...pathAt( run, t ) ); },
 	} );
 	// The close-up tour: the camera comes within 7 cm of eight matters. A step's nosing at the water's
@@ -453,12 +466,12 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		{ at: [ 12.24, 0.7, 12.24 ], from: [ - 0.707, 0, - 0.707 ] },
 	];
 	const tour = addBench( { name: 'gallery close-up', seconds: NEAR.length * 5, renderer, adaptive, label: 'Play the close-up tour', slot: 1,
-		begin() { if ( fps ) fps.enabled = false; },
-		end() { if ( fps ) fps.enabled = true; view( 'steps' ); },
+		begin() { touring = true; },
+		end() { touring = false; view( 'steps' ); },
 		pose( t ) { closeUp( camera, controls, NEAR, t ); },
 	} );
 	void basinK; void APSE; void normalWorld; void float; void kitLens; void halfAt; void H;
-	const api = { THREE, fps, bench, tour, probe, renderer, scene, camera, controls, kit, post, bake, view, matters: made, ROOM, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) };
+	const api = { live, THREE, fps, bench, tour, probe, renderer, scene, camera, controls, kit, post, bake, view, matters: made, ROOM, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) };
 	if ( shell ) window.__ix = api;
 	return api;
 

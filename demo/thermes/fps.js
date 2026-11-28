@@ -38,7 +38,7 @@ export const POSTS = [
 ].map( ( [ a, r, radius ] ) => [ r * Math.sin( a ), r * Math.cos( a ), radius + BODY ] );
 
 // Keeps a point of the floor where a body can stand. Changes `p` in place.
-function stand( p ) {
+export function stand( p ) {
 
 	const r = Math.hypot( p.x, p.z );
 	// Out of the pool: its curb is 0.5 m wide.
@@ -109,6 +109,16 @@ export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 
 			yaw = yawWas = Math.atan2( - dx, - dz ); pitch = pitchWas = Math.atan2( dy, Math.hypot( dx, dz ) );
 			still(); steady = true;
 			api.update( 0, false );
+
+		},
+		// What another walker needs to go on from here (the temple swaps worlds half way down its corridor):
+		// the eyes' own place, the head, the speed. adopt() takes it, moved by `shift`.
+		state() { return { x: camera.position.x - off.x, y: camera.position.y - off.y, z: camera.position.z - off.z, yaw, pitch, vx: vel.x, vz: vel.y }; },
+		adopt( s, shift = null ) {
+
+			camera.position.set( s.x - ( shift?.x ?? 0 ), s.y - ( shift?.y ?? 0 ), s.z - ( shift?.z ?? 0 ) );
+			yaw = yawWas = s.yaw; pitch = pitchWas = s.pitch; vel.set( s.vx, s.vz ); off.set( 0, 0, 0 ); steady = false;
+			camera.rotation.set( pitch, yaw, 0, 'YXZ' );
 
 		},
 		// From wherever the camera was left (after a flight): same heading, feet on the floor.

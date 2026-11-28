@@ -191,7 +191,7 @@ function bracket( p, t, n, s0, s1 ) {
 
 }
 
-export function buildGallery() {
+export function buildGallery( { openCorridor = false } = {} ) {
 
 	const { X, Z, H, basin } = ROOM, up = { face: new THREE.Vector3( 0, 60, 0 ) };
 	// The basin: steps with bevelled nosings down to its floor, as one profile [ k, y ] turned round its outline.
@@ -278,7 +278,7 @@ export function buildGallery() {
 		surface( 6, 18, ( u, v ) => new THREE.Vector3( ( u * 2 - 1 ) * C.half, 0, C.from + ( C.to - C.from ) * v ), cf ),
 		surface( 6, 18, ( u, v ) => new THREE.Vector3( ( u * 2 - 1 ) * C.half, C.h, C.from + ( C.to - C.from ) * v ), cf ),
 		...[ - 1, 1 ].map( ( s ) => surface( 18, 8, ( u, v ) => new THREE.Vector3( s * C.half, C.h * v, C.from + ( C.to - C.from ) * u ), cf ) ),
-		surface( 6, 8, ( u, v ) => new THREE.Vector3( ( u * 2 - 1 ) * C.half, C.h * v, C.to ), cf ),
+		...( openCorridor ? [] : [ surface( 6, 8, ( u, v ) => new THREE.Vector3( ( u * 2 - 1 ) * C.half, C.h * v, C.to ), cf ) ] ), // open: the temple's corridor goes on from there
 	] );
 
 	const parts = {

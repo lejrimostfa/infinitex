@@ -13,6 +13,7 @@ const PAGES = [
 	[ 'beach.html', 'Beach' ],
 	[ 'thermes.html', 'Temple' ],
 	[ 'gallery.html', 'Gallery' ],
+	[ 'temple.html', 'Temple walk' ], // both rooms and the corridor between them
 ];
 const REPO = 'https://github.com/lejrimostfa/infinitex';
 
@@ -48,6 +49,8 @@ note.innerHTML = '<span class="progress">Compiling the materials on your GPU…<
 	+ ( phone ? 'Phones are not fast enough yet: expect a slow frame rate. A desktop browser with WebGPU works best.'
 		: here === 'cubes.html' && ! location.search.includes( 'family' )
 			? 'The cubes light up as they compile. Scroll to zoom, drag to orbit.'
+			: here === 'temple.html'
+				? 'The baths are lit first, about a minute; the gallery follows while you visit. Click to look around, WASD or ZQSD to walk. A corridor leads from the vestibule to the gallery: its doors open when the gallery is ready.'
 			: here === 'thermes.html'
 				? 'The light is baked first, about half a minute. Click to look around, WASD or ZQSD to walk, V to fly the bee.'
 				: 'The first visit takes a few seconds. Scroll to zoom, drag to orbit.' ) + '</small>';
