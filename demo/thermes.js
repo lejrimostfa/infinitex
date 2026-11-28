@@ -45,9 +45,10 @@ import { createStainedGlass } from './thermes/glass.js';
 import { PRESETS } from './thermes/matters.js';
 import { createBeams } from './thermes/beams.js';
 import { createDust } from './thermes/dust.js';
+import { createSceneDepth } from './thermes/occlusion.js';
 import { createStatues } from './thermes/statues.js';
 import { createPane } from './thermes/pane.js';
-import { createFps, POSTS, stand } from './thermes/fps.js';
+import { createFps, FPS_LENS, POSTS, stand } from './thermes/fps.js';
 import { createMist, createSplash, rippled, streamMaterial } from './thermes/fountain.js';
 import { createBee } from './vehicles/bee.js';
 import { createFlyer } from './flyer.js';
@@ -294,18 +295,20 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 
 	}
 
+	// The beams and the dust hide behind the scene by its depth (thermes/occlusion.js), given once the kit exists.
+	const sceneDepth = createSceneDepth();
 	// The beams in the steam (thermes/beams.js). ?nobeams: none.
 	let beams = null;
 	if ( stained && ! params.has( 'nobeams' ) && ! params.has( 'light' ) ) {
 
 		const o = oculi();
-		beams = createBeams( { holes: o.holes, open: [ { c: new THREE.Vector3( 0, HALL.crown, 0 ), r: HALL.oculus } ], toSun, through: ( o, d ) => stained.through( o, d, float( 0.015 ) ) } );
+		beams = createBeams( { holes: o.holes, open: [ { c: new THREE.Vector3( 0, HALL.crown, 0 ), r: HALL.oculus } ], toSun, sceneDepth, through: ( o, d ) => stained.through( o, d, float( 0.015 ) ) } );
 		scene.add( beams.mesh );
 
 	}
 
 	// Dust that glitters in the beams (thermes/dust.js). ?nodust: none.
-	const dust = stained && ! params.has( 'nodust' ) && ! params.has( 'light' ) ? createDust( { count: 16000, radius: HALL.R - 0.6, height: 38, toSun, through: ( o, d ) => stained.through( o, d, float( 0.012 ) ) } ) : null;
+	const dust = stained && ! params.has( 'nodust' ) && ! params.has( 'light' ) ? createDust( { count: 16000, radius: HALL.R - 0.6, height: 38, toSun, sceneDepth, through: ( o, d ) => stained.through( o, d, float( 0.012 ) ) } ) : null;
 	if ( dust ) scene.add( dust.mesh );
 
 	const status = document.createElement( 'div' );
@@ -415,8 +418,10 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	//   contrast    a firmer curve round a dark pivot: the hall is a dim place with pools of light
 	//   split tone  the shadows lean to the tank's deep blue, the highlights to the lamps' gold
 	const GRADE = params.has( 'nograde' ) ? null : { water: 0, bloom: 0.5, bloomRadius: 0.85, airThreshold: 0.85, knee: 0.8, contrast: 1.34, pivot: 0.125, airShadows: 0.16, shadowTint: [ 0.14, 0.4, 0.95 ], highlights: 0.42, highlightTint: [ 1, 0.8, 0.5 ], vibrance: 0.3, vignette: 0.46, vignetteFrom: 0.36, vignetteTo: 1.0, vignetteTint: [ 0.4, 0.52, 0.75 ] };
-	const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { walk: params.has( 'orbit' ), maxSpeed: 3, sun: key, shadows: false, gi: false, grade: GRADE, adaptiveOptions: { min: 0.5, downMs: 22, upMs: 14, step: 0.125 }, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
+	const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { ...( params.has( 'orbit' ) ? { maxFocus: FPS_LENS.maxFocus } : FPS_LENS ), walk: params.has( 'orbit' ), maxSpeed: 3, sun: key, shadows: false, gi: false, grade: GRADE, adaptiveOptions: { min: 0.5, downMs: 22, upMs: 14, step: 0.125 }, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
 	const { adaptive, lens, post } = kit;
+	// The overlays (beams, dust) now know what stands in front of them.
+	if ( post?.scenePass ) sceneDepth.set( post.scenePass.renderTarget.depthTexture );
 
 	// Walk it like a first-person game (thermes/fps.js): the mouse looks, WASD
 	// or ZQSD walks, the arrows walk and turn, Shift runs. ?orbit: the kit's

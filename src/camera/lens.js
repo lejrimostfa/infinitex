@@ -13,6 +13,15 @@
 //             jumps nor kicks. Nothing aimed at: the orbit target, with a
 //             deep, weak blur that still shows the scene. The kit also uses
 //             this distance for the AO radius and the shadow cascades.
+//             A page walked in the first person tunes three things (found
+//             in the temple, 2026-11-28). Its controls' target is a fixed
+//             3 m ahead, so `idleFocus` gives the distance to hold when
+//             nothing is aimed at: the far end of the place, not 3 m.
+//             `maxFocus` must exceed the place: in a 44 m hall the default
+//             30 m aimed at nothing and blurred the whole far side.
+//             `focusArea` as a number is the area's half size (NDC): at
+//             0.16 a wall at the side of the frame took the focus from the
+//             hall the eye looked at.
 //   depth     the sharp zone is a share of the focus distance: 1 at 1 cm,
 //             3 at 3 m. At 3 m almost everything is sharp; at 1 cm only
 //             about a centimetre is.
@@ -60,16 +69,19 @@ function damp( s, to, time, dt ) {
 
 // surfaceAhead: the collider of collide.js. dof, macro: which parts exist.
 // enabled: whether the lens starts on.
-// The autofocus area, in NDC: the centre first (it also drives the macro).
-const AREA = [ [ 0, 0 ], [ 0.16, 0 ], [ - 0.16, 0 ], [ 0, 0.16 ], [ 0, - 0.16 ] ];
+// focusArea: true, five rays 0.16 (NDC) around the centre; a number, that half size instead; false, the centre only.
+// idleFocus: m, the focus when nothing is aimed at; null, the controls' target.
+// The autofocus area, in units of its half size: the centre first (it also drives the macro).
+const AREA = [ [ 0, 0 ], [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ];
 
-export function createLens( { camera, controls, renderer, surfaceAhead, dof = true, macro = true, enabled = true, macroFov = 22, macroFrom = 0.12, macroFull = 0.03, maxFocus = 30, focusArea = true, key = 'KeyF', focusTime = 0.4, macroTime = 0.45 } ) {
+export function createLens( { camera, controls, renderer, surfaceAhead, dof = true, macro = true, enabled = true, macroFov = 22, macroFrom = 0.12, macroFull = 0.03, maxFocus = 30, focusArea = true, idleFocus = null, key = 'KeyF', focusTime = 0.4, macroTime = 0.45 } ) {
 
 	const bus = new EventTarget();
 	const emit = ( type, detail ) => bus.dispatchEvent( new CustomEvent( type, { detail } ) );
 	const distance = uniform( 1 ), range = uniform( 1 ), bokeh = uniform( 0 );
 	const fwd = new THREE.Vector3(), toTarget = new THREE.Vector3();
 	const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+	const spread = focusArea === true ? 0.16 : Math.max( 0, + focusArea || 0 ); // the area's half size, NDC
 	let on = enabled, aimed = null, aimedObject = null, centre = null, macroOn = false;
 	const logD = { x: null, v: 0 }, logM = { x: null, v: 0 }, weight = { x: 1, v: 0 }, inMacro = { x: 0, v: 0 }; // springs (damp)
 	let sentD = 0, sentObject = null, written = camera.fov; // the last fov this lens set
@@ -106,10 +118,10 @@ export function createLens( { camera, controls, renderer, surfaceAhead, dof = tr
 
 			// The autofocus area: the nearest hit within maxFocus. Ray 0 is the
 			// screen centre, which alone drives the macro lens.
-			const n = focusArea ? AREA.length : 1;
+			const n = spread > 0 ? AREA.length : 1;
 			for ( let i = 0; i < n; i ++ ) {
 
-				ray.setFromCamera( ndc.set( AREA[ i ][ 0 ], AREA[ i ][ 1 ] ), camera );
+				ray.setFromCamera( ndc.set( AREA[ i ][ 0 ] * spread, AREA[ i ][ 1 ] * spread ), camera );
 				const h = surfaceAhead( ray.ray.origin, ray.ray.direction, maxFocus );
 				if ( h >= maxFocus ) continue;
 				if ( i === 0 ) centre = h;
@@ -119,7 +131,7 @@ export function createLens( { camera, controls, renderer, surfaceAhead, dof = tr
 
 		}
 
-		const fallback = Math.max( 1e-4, controls ? toTarget.copy( controls.target ).sub( camera.position ).dot( fwd ) : 1 );
+		const fallback = Math.max( 1e-4, idleFocus ?? ( controls ? toTarget.copy( controls.target ).sub( camera.position ).dot( fwd ) : 1 ) );
 		const d = Math.exp( damp( logD, Math.log( Math.max( 1e-4, aimed ?? fallback ) ), focusTime, dt ) );
 		damp( logM, Math.log( Math.max( 1e-4, centre ?? fallback ) ), macroTime, dt );
 		const w = damp( weight, aimed === null ? 0 : 1, focusTime, dt );

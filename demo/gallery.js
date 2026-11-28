@@ -28,7 +28,7 @@ import { createDemoKit } from './camerakit.js';
 import { createVertexBake } from '../src/bake/vertexbake.js';
 import { PRESETS } from './thermes/matters.js';
 import { createProbe } from './thermes/probe.js';
-import { createFps } from './thermes/fps.js';
+import { createFps, FPS_LENS } from './thermes/fps.js';
 import { lighter } from './thermes/lighter.js';
 import { addBench, aim, along as pathAt, closeUp } from './bench.js';
 import { APSE, basinK, BAYS, buildGallery, floorAt, halfAt, RAMP, RAMP_POSTS, RAMP_WIDTH, ROOM } from './gallery/room.js';
@@ -340,7 +340,7 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	//   contrast    a firm curve: white marble under raking light must keep its shadows
 	//   split tone  cool violet in the shadows (the glass's blue fills them), warm in the lit stone
 	const GRADE = params.has( 'nograde' ) ? null : { water: 0, bloom: 0.28, bloomRadius: 0.8, airThreshold: 1.6, knee: 0.6, cap: 5, contrast: 1.36, pivot: 0.17, airShadows: 0.18, shadowTint: [ 0.32, 0.4, 0.95 ], highlights: 0.34, highlightTint: [ 1, 0.86, 0.62 ], vibrance: 0.1, vignette: 0.42, vignetteFrom: 0.36, vignetteTo: 1.0, vignetteTint: [ 0.5, 0.55, 0.78 ] };
-	const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { walk: params.has( 'orbit' ), maxSpeed: 3, sun: key, shadows: false, gi: false, grade: GRADE, adaptiveOptions: { min: 0.5, downMs: 22, upMs: 14, step: 0.125 }, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
+	const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { ...( params.has( 'orbit' ) ? { maxFocus: FPS_LENS.maxFocus } : FPS_LENS ), walk: params.has( 'orbit' ), maxSpeed: 3, sun: key, shadows: false, gi: false, grade: GRADE, adaptiveOptions: { min: 0.5, downMs: 22, upMs: 14, step: 0.125 }, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
 	const { adaptive, lens: kitLens, post } = kit;
 	// Where a body can stand: in the room, off the columns and the lamps, in the corridor, or on the ramp.
 	// The ramp climbs over itself, so it is walked as a line: how far along it the walker is (`along`, m),

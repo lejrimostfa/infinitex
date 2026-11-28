@@ -86,6 +86,7 @@ export const CUBES_EN = {
 	'Cuir craquelé, vieilli': { name: 'Cracked, aged leather', zoom: 'Crazed plates, the dermis in the cracks' },
 	'Cuir verni': { name: 'Patent leather', zoom: 'A thick varnish over the grain' },
 	'Cuir mouillé': { name: 'Wet leather', zoom: 'Water darkens the leather and fills the grain' },
+	'Cuir repoussé': { name: 'Tooled leather', zoom: 'Stamped basket weave, creased line, bevelled cut, saddle stitch in waxed thread' },
 	'Daim, nubuck': { name: 'Suede, nubuck', zoom: 'Sanded nap of collagen fibres' },
 	'Crocodile': { name: 'Crocodile', zoom: 'Square scales, deep furrows, sensory pores' },
 	'Serpent': { name: 'Snakeskin', zoom: 'Domed overlapping scales, patterns made of whole scales' },

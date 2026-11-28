@@ -20,6 +20,8 @@ import { hash1, hash3, valueNoise } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { applySurface } from '../../core/surface.js';
 import { applyStates } from '../../core/states.js';
+import { tooling } from './tooling.js';
+import { seam } from './seam.js';
 
 const sstep = ( t ) => t.mul( t ).mul( t.mul( - 2 ).add( 3 ) );
 const dsstep = ( t ) => t.mul( float( 1 ).sub( t ) ).mul( 6 );
@@ -175,7 +177,13 @@ export function buildLeatherNodes( u, opts = {} ) {
 	}, [ p, fp ] );
 	const peel = FL.peel.toVar(), lip = FL.lip, sB = FL.sB, backing = FL.backing;
 
-	const slope = mix( sG.add( sP ).add( sF ).add( sN ).mul( float( 1 ).sub( crack ) ).add( sC ), sB, peel );
+	// Tooling and seam (tooling.js, seam.js), skipped when they are off.
+	const TL = gate( u.tooling.greaterThan( 0.001 ), { slope: [ 0, 0 ], press: 0, dark: 0, s2: 0 }, () => tooling( p, fp, u ), [ p, fp ] );
+	const SM = gate( u.seam.greaterThan( 0.001 ), { cov: 0, hole: 0, tone: 1, slope: [ 0, 0 ], groove: 0 }, () => seam( p, fp, u ), [ p, fp ] );
+	const press = TL.press.max( SM.groove.mul( 0.7 ) ).toVar(), thread = SM.cov.toVar();
+	// Pressed leather has its grain ironed flat; the thread lies on top.
+	const grain = sG.add( sP ).add( sF ).add( sN ).mul( float( 1 ).sub( crack ) ).mul( float( 1 ).sub( press.mul( 0.85 ) ) );
+	const slope = mix( grain.add( sC ).add( TL.slope ).mul( thread.oneMinus() ).add( SM.slope ), sB, peel );
 	const base = ( opts.baseNormal ?? normalView ).toVar( 'ix_base_normal' );
 	const normalNode = perturbNormal( base, slope, tangentView, bitangentView ).toVar( 'ix_normal' );
 
@@ -189,14 +197,16 @@ export function buildLeatherNodes( u, opts = {} ) {
 	// Crack: a dark gap (shadowed corium), a lighter lifted rim around it.
 	const crackColor = u.under.mul( 0.22 );
 	const coat = baseColor.mul( ao ).mul( fiberTone ).mul( mix( vec3( 1 ), u.under.mul( 1.35 ), rim.mul( 0.35 ) ) ).mul( mix( vec3( 1 ), crackColor, crack ) ).mul( lip.mul( 0.5 ).add( 1 ) );
-	const colorNode = mix( coat, backing, peel );
-	const cavity = grooveC.mul( u.grainDepth ).max( poreC ).max( crack );
+	// Burnished where it is pressed, shadowed in the cut and the holes.
+	const tooled = coat.mul( mix( vec3( 1 ), vec3( 0.6, 0.55, 0.52 ), press ) ).mul( float( 1 ).sub( TL.dark.max( SM.hole ).mul( 0.7 ) ) );
+	const colorNode = mix( mix( tooled, u.threadColor.mul( SM.tone ).mul( 0.45 ), thread ), backing, peel );
+	const cavity = grooveC.mul( u.grainDepth ).max( poreC ).max( crack ).max( TL.dark ).max( SM.hole );
 
 	const s2 = float( 1 ).sub( wG ).mul( S2_GRAIN ).mul( u.grainDepth.mul( u.grainDepth ) )
 		.add( float( 1 ).sub( wP ).mul( S2_PORE ).mul( u.poreDepth ) )
-		.add( float( 1 ).sub( wF ).mul( S2_FIBER ) );
+		.add( float( 1 ).sub( wF ).mul( S2_FIBER ) ).add( TL.s2 );
 	// Tops are polished by use and shine, creases and pores stay matt.
-	const rough = mix( mix( u.roughness.mul( mix( float( 0.75 ), float( 1.45 ), cavity ) ), float( 0.9 ), crack ), float( 0.9 ), peel );
+	const rough = mix( mix( mix( u.roughness.mul( mix( float( 0.75 ), float( 1.45 ), cavity ) ).mul( float( 1 ).sub( press.mul( 0.35 ) ) ), float( 0.9 ), crack ), float( 0.7 ), thread ), float( 0.9 ), peel );
 	const roughnessNode = specularAA( composeRoughness( rough, s2 ), normalNode );
 
 	const nodes = {
