@@ -5,10 +5,11 @@
 // the door on +z (south), the great window on -z (north).
 //
 //   hall      26 m square, walls 14 m high
-//   pyramid   four faces of marble steps, each 1 m high, from the walls'
-//             top to a lantern 44 m up: they lead the eye to the sculpture
-//             and give its scale. Under the lantern, at 38 m, a basalt
-//             frame on two crossed beams: the sculpture hangs from it.
+//   pyramid   cut off at 36 m: four faces of marble steps, each 1 m high,
+//             from the walls' top to a flat top 15 m wide. They lead the
+//             eye to the sculpture and give its scale. The top is a slab
+//             of basalt, the sculpture's base, with a slot of glass all
+//             round it: daylight runs down the faces and the sculpture's flanks.
 //   basin     the middle of the floor is sunk 0.6 m in four steps and holds
 //             18 cm of water: a mirror. Its outline is a rounded square.
 //   west      three arched windows of stained glass, 5 m by 10 m
@@ -34,7 +35,7 @@
 import * as THREE from 'three/webgpu';
 import { merge, surface } from '../thermes/building.js';
 
-export const ROOM = { X: 13, Z: 13, H: 14, basin: { a: 9, b: 9, depth: 0.6, water: - 0.42 }, apex: 51.14, frame: 38, lantern: 44, cap: 46.2 };
+export const ROOM = { X: 13, Z: 13, H: 14, basin: { a: 9, b: 9, depth: 0.6, water: - 0.42 }, apex: 66, top: 36, slab: 6.6 };
 // Half the pyramid's width at height y.
 export const halfAt = ( y ) => ROOM.X * ( ROOM.apex - y ) / ( ROOM.apex - ROOM.H );
 // The ramp's middle line: [ x, y, z ] from its foot to the belvedere.
@@ -213,13 +214,11 @@ export function buildGallery() {
 	frames.push( frame( 'north', APSE, ARCHIVOLT, 1.3 ), frame( 'south', DOOR, ARCHIVOLT, 0.8 ) );
 	// The pyramid: steps 1 m high with a bevelled edge, up to the lantern's foot; the lantern's shaft.
 	const steps = [], up45 = new THREE.Vector3( 0, - 40, 0 );
-	for ( let y = H; y < ROOM.lantern - 0.01; y += 1 ) { const h0 = halfAt( y ), h1 = halfAt( y + 1 ); steps.push( band( [ h0, y ], [ h1 + 0.07, y ], up45 ), band( [ h1 + 0.07, y ], [ h1, y + 0.07 ], up45 ), band( [ h1, y + 0.07 ], [ h1, y + 1 ], up45 ) ); }
-	const top = halfAt( ROOM.lantern );
-	steps.push( band( [ top, ROOM.lantern ], [ top, ROOM.cap ], up45 ) );
-	// The frame the sculpture hangs from: a basalt ring against the faces, and two crossed beams.
-	const fh = halfAt( ROOM.frame ), fy = ROOM.frame, ring = [ band( [ fh, fy ], [ fh - 1.3, fy ], up45 ), band( [ fh - 1.3, fy ], [ fh - 1.4, fy + 0.1 ], up45 ), band( [ fh - 1.4, fy + 0.1 ], [ fh - 1.4, fy + 0.7 ], up45 ), band( [ fh - 1.4, fy + 0.7 ], [ fh, fy + 0.7 ], new THREE.Vector3( 0, 90, 0 ) ) ];
-	const under = ( a, b ) => merge( BEAM.slice( 0, - 1 ).map( ( _, k ) => surface( Math.round( a.distanceTo( b ) / 0.6 ), 1, ( u, v ) => { const p = a.clone().lerp( b, u ), side = new THREE.Vector3( b.z - a.z, 0, a.x - b.x ).normalize(); return p.addScaledVector( side, BEAM[ k ][ 0 ] + ( BEAM[ k + 1 ][ 0 ] - BEAM[ k ][ 0 ] ) * v ).setY( fy + 0.62 + BEAM[ k ][ 1 ] + ( BEAM[ k + 1 ][ 1 ] - BEAM[ k ][ 1 ] ) * v ); }, { face: CENTRE } ) ) );
-	beams.push( under( new THREE.Vector3( - fh, 0, 0 ), new THREE.Vector3( fh, 0, 0 ) ), under( new THREE.Vector3( 0, 0, - fh ), new THREE.Vector3( 0, 0, fh ) ) );
+	for ( let y = H; y < ROOM.top - 0.01; y += 1 ) { const h0 = halfAt( y ), h1 = halfAt( y + 1 ); steps.push( band( [ h0, y ], [ h1 + 0.07, y ], up45 ), band( [ h1 + 0.07, y ], [ h1, y + 0.07 ], up45 ), band( [ h1, y + 0.07 ], [ h1, y + 1 ], up45 ) ); }
+	// The flat top: a basalt slab with a bevelled rim, a hand lower than the glass slot round it.
+	const th = halfAt( ROOM.top ), ty = ROOM.top, sl = ROOM.slab;
+	const ring = [ band( [ sl, ty - 0.35 ], [ 0.01, ty - 0.35 ], up45 ), band( [ sl, ty - 0.35 ], [ sl + 0.12, ty - 0.2 ], up45 ), band( [ sl + 0.12, ty - 0.2 ], [ sl + 0.12, ty + 0.05 ], up45 ) ];
+
 	// The ramp (see RAMP for its line).
 	const V = ( x, y, z ) => new THREE.Vector3( x, y, z ), h = RW / 2, stone = [], rail = [], finials = [], WEST = V( - 1, 0, 0 ), WALL = - h - 0.25;
 	const guard = ( a, b ) => { const g = balustrade( a, b ); stone.push( ...g.stone ); rail.push( ...g.rail ); };
@@ -297,7 +296,7 @@ export function buildGallery() {
 	};
 	// Not baked: the water, a disc over the basin up to the third step.
 	const water = surface( 128, 6, ( u, v ) => { const [ x, z ] = rim( u * 2 * Math.PI, 0.93 * v ); return new THREE.Vector3( x, basin.water, z ); }, up );
-	const cap = surface( 4, 4, ( u, v ) => new THREE.Vector3( ( u * 2 - 1 ) * top, ROOM.cap, ( v * 2 - 1 ) * top ), { face: CENTRE } );
+	const cap = band( [ th, ty + 0.02 ], [ sl + 0.1, ty + 0.02 ], up45 ); // the glass slot round the top
 	return { parts, water, glass: { bays: BAYS.map( ( b ) => sheet( 'west', b, 0.4 ) ), apse: sheet( 'north', APSE, 0.4 ), cap } };
 
 }

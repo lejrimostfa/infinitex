@@ -9,7 +9,7 @@
 // below, and the vertex bake for everything that bounces.
 //
 //   ?view=door | steps | under | glass | apse    start from a preset camera
-//   ?nobake ?noprobe ?nosculpture ?still ?orbit ?dpr= ?fill= (default 2.6)
+//   ?nobake ?noprobe ?nosculpture ?fullsculpture ?still ?orbit ?dpr= ?fill= (default 4.5)
 //
 // window.__ix: renderer, scene, camera, controls, kit, bake, fps, view( name ), setTime( t ), ready.
 // Event bus: none of its own, a viewing page. The nav (nav.js) waits for __ix.ready.
@@ -71,15 +71,16 @@ for ( const [ name, geometry ] of Object.entries( parts ) ) {
 
 }
 
-// The sculpture: three groups carved apart (assets: thermes_cascade_01, 300 000 triangles each),
-// turned over and hung one under the other, each run a little into the next.
-// Their figures stay life size: the height comes from their number, not from scaling one up.
+// The sculpture: an inverted pyramid 34 m tall, 13 m wide where it hangs from the top's slab,
+// down to one dolphin over the water. Three groups carved apart (assets: thermes_cascade_01,
+// 300 000 triangles each) are used twenty-one times, in rings hung one inside the other
+// and leaning to the axis. Their figures stay life size: the mass comes from their number.
 const TIP = basin.water + 2.2;
 let sculptureStone = null;
 if ( ! params.has( 'nosculpture' ) ) {
 
-	// The three groups are a million triangles: too many for the light bake (it returns nothing past
-	// about half that). So they are not baked: the projectors and the sun light them, and a soft
+	// Six million triangles: far too many for the light bake (it returns nothing past about
+	// half a million). So the sculpture is not baked: the projectors and the sun light it, and a soft
 	// light from the room stands for what the bake would have gathered (dimmed in the hollows by
 	// the screen's ambient occlusion, as baked light is).
 	const stone = sculptureStone = new THREE.MeshPhysicalNodeMaterial( { roughness: 0.42, clearcoat: 0.15, clearcoatRoughness: 0.3 } );
@@ -89,40 +90,96 @@ if ( ! params.has( 'nosculpture' ) ) {
 	stone.colorNode = mix( vec3( 0.8, 0.78, 0.74 ), vec3( 0.7, 0.67, 0.62 ), cloud.mul( 0.6 ) ).mul( vein.mul( 0.3 ).oneMinus() );
 	stone.shadowSide = THREE.DoubleSide;
 	const gltfLoader = new GLTFLoader();
-	// [ file, top, bottom, turn about the axis ]
-	// [ file, top, bottom, turn about the axis, widening ]. Each lower group starts inside the one above and is wide enough to hide its cut end.
-	// `keep`: the share of its height that is kept, from its base: the plain slabs the models stand on are cut off.
-	const GROUPS = [ [ 'cascade_01.glb', ROOM.frame + 0.1, 23.5, 0, 1.05, [ 0, 1 ] ], [ 'cascade_column_01.glb', 29, 14, 2.1, 0.95, [ 0.05, 0.95 ] ], [ 'cascade_spire_01.glb', 19.5, TIP, 4.2, 1.45, [ 0.07, 1 ] ] ];
-	for ( const [ file, top, bottom, turn, widen, keepShare ] of GROUPS ) {
+	// A model brought to height 1, its base's middle at the origin, the plain slab it stands on cut off
+	// (`keep`: the share of its height that is kept, from its base). Returns its geometries.
+	const model = async ( file, keep ) => {
 
-		const gltf = await gltfLoader.loadAsync( asset( file ) );
+		const gltf = await gltfLoader.loadAsync( asset( file ) ), out = [];
 		gltf.scene.updateMatrixWorld( true );
 		const box = new THREE.Box3().setFromObject( gltf.scene ), size = box.getSize( new THREE.Vector3() ), mid = box.getCenter( new THREE.Vector3() );
-		const k = ( top - bottom ) / size.y;
-		// To the origin by its base's middle, to scale, turned, over (a half turn about x), then up to its place.
-		const place = new THREE.Matrix4().makeTranslation( 0, top, 0 ).multiply( new THREE.Matrix4().makeRotationX( Math.PI ) ).multiply( new THREE.Matrix4().makeRotationY( turn ) ).multiply( new THREE.Matrix4().makeScale( k * widen, k, k * widen ) ).multiply( new THREE.Matrix4().makeTranslation( - mid.x, - box.min.y, - mid.z ) );
+		const unit = new THREE.Matrix4().makeScale( 1 / size.y, 1 / size.y, 1 / size.y ).multiply( new THREE.Matrix4().makeTranslation( - mid.x, - box.min.y, - mid.z ) );
 		gltf.scene.traverse( ( o ) => {
 
 			if ( ! o.isMesh ) return;
-			const g = o.geometry.clone().applyMatrix4( new THREE.Matrix4().multiplyMatrices( place, o.matrixWorld ) );
-			// Hung by its base, a point's share of the height from the base is ( top - y ) / height.
-			if ( g.index && ( keepShare[ 0 ] > 0 || keepShare[ 1 ] < 1 ) ) {
+			const g = o.geometry.clone().applyMatrix4( new THREE.Matrix4().multiplyMatrices( unit, o.matrixWorld ) );
+			if ( g.index && ( keep[ 0 ] > 0 || keep[ 1 ] < 1 ) ) {
 
 				const P = g.attributes.position, I = g.index.array, kept = [];
-				for ( let t = 0; t < I.length; t += 3 ) { const h = ( top - ( P.getY( I[ t ] ) + P.getY( I[ t + 1 ] ) + P.getY( I[ t + 2 ] ) ) / 3 ) / ( top - bottom ); if ( h >= keepShare[ 0 ] && h <= keepShare[ 1 ] ) kept.push( I[ t ], I[ t + 1 ], I[ t + 2 ] ); }
+				for ( let t = 0; t < I.length; t += 3 ) { const h = ( P.getY( I[ t ] ) + P.getY( I[ t + 1 ] ) + P.getY( I[ t + 2 ] ) ) / 3; if ( h >= keep[ 0 ] && h <= keep[ 1 ] ) kept.push( I[ t ], I[ t + 1 ], I[ t + 2 ] ); }
 				g.setIndex( kept );
 
 			}
 
 			g.computeVertexNormals();
-			const m = new THREE.Mesh( g, stone );
-			m.name = 'cascade';
-			m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
-			scene.add( m );
+			out.push( g );
 
 		} );
+		return out;
 
-	}
+	};
+	// A lighter copy of a model: its vertices gathered by cells of a grid (1/170 of its height,
+	// about 7 cm on a piece 12 m tall), each cell one vertex at their mean. Twenty pieces at full
+	// weight are six million triangles: 42 ms a frame, against 10 ms for the empty hall.
+	// ?fullsculpture keeps every piece whole (the films use it).
+	const lighter = ( geometries, cells = 170 ) => geometries.map( ( g ) => {
+
+		const P = g.attributes.position, I = g.index.array, cellOf = new Int32Array( P.count ), slot = new Map(), sum = [];
+		for ( let i = 0; i < P.count; i ++ ) {
+
+			const key = ( Math.floor( P.getX( i ) * cells ) + 512 ) + ( Math.floor( P.getY( i ) * cells ) + 512 ) * 1024 + ( Math.floor( P.getZ( i ) * cells ) + 512 ) * 1048576;
+			let k = slot.get( key );
+			if ( k === undefined ) { k = sum.length / 4; slot.set( key, k ); sum.push( 0, 0, 0, 0 ); }
+			sum[ k * 4 ] += P.getX( i ); sum[ k * 4 + 1 ] += P.getY( i ); sum[ k * 4 + 2 ] += P.getZ( i ); sum[ k * 4 + 3 ] ++;
+			cellOf[ i ] = k;
+
+		}
+
+		const pos = new Float32Array( sum.length / 4 * 3 ), index = [];
+		for ( let k = 0; k < sum.length / 4; k ++ ) { pos[ k * 3 ] = sum[ k * 4 ] / sum[ k * 4 + 3 ]; pos[ k * 3 + 1 ] = sum[ k * 4 + 1 ] / sum[ k * 4 + 3 ]; pos[ k * 3 + 2 ] = sum[ k * 4 + 2 ] / sum[ k * 4 + 3 ]; }
+		for ( let t = 0; t < I.length; t += 3 ) { const a = cellOf[ I[ t ] ], b = cellOf[ I[ t + 1 ] ], c = cellOf[ I[ t + 2 ] ]; if ( a !== b && b !== c && a !== c ) index.push( a, b, c ); }
+		const out = new THREE.BufferGeometry();
+		out.setAttribute( 'position', new THREE.BufferAttribute( pos, 3 ) );
+		out.setIndex( index );
+		out.computeVertexNormals();
+		return out;
+
+	} );
+	const [ coneFull, columnFull, spireFull ] = await Promise.all( [ model( 'cascade_01.glb', [ 0, 1 ] ), model( 'cascade_column_01.glb', [ 0.05, 0.95 ] ), model( 'cascade_spire_01.glb', [ 0.07, 1 ] ) ] );
+	// Every piece but the point is a lighter copy: the point is the one the visitor walks under.
+	const full = params.has( 'fullsculpture' ), cone = full ? coneFull : lighter( coneFull ), column = full ? columnFull : lighter( columnFull ), spire = full ? spireFull : lighter( spireFull );
+	// One piece, hung by its base at ( r, angle ) round the axis and height `top`, `tall` long,
+	// turned on itself, widened, and leaning so that its point swings towards the axis.
+	const hang = ( geometries, { top, tall, r = 0, angle = 0, turn = 0, widen = 1, lean = 0 } ) => {
+
+		const radial = new THREE.Vector3( Math.sin( angle ), 0, Math.cos( angle ) ), tangent = new THREE.Vector3( radial.z, 0, - radial.x );
+		let tilt = new THREE.Quaternion().setFromAxisAngle( tangent, lean );
+		if ( new THREE.Vector3( 0, - 1, 0 ).applyQuaternion( tilt ).dot( radial ) > 0 ) tilt = new THREE.Quaternion().setFromAxisAngle( tangent, - lean );
+		const m = new THREE.Matrix4().makeTranslation( radial.x * r, top, radial.z * r ).multiply( new THREE.Matrix4().makeRotationFromQuaternion( tilt ) ).multiply( new THREE.Matrix4().makeRotationY( turn ) ).multiply( new THREE.Matrix4().makeRotationX( Math.PI ) ).multiply( new THREE.Matrix4().makeScale( tall * widen, tall, tall * widen ) );
+		for ( const g of geometries ) {
+
+			const mesh = new THREE.Mesh( g, stone );
+			mesh.name = 'cascade';
+			mesh.matrixAutoUpdate = false; mesh.matrix.copy( m );
+			mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
+			scene.add( mesh );
+
+		}
+
+	};
+	const TOP = ROOM.top - 0.3, D = Math.PI / 180;
+	// Its outline is a straight-sided pyramid: 6.5 m of half width under the slab, nothing at the point.
+	// Each ring of pieces is hung where that outline has the room for it, and leans to the axis;
+	// one ring starts between the pieces of the ring above, so the mass has no waist.
+	const ring = ( g, n, at, o ) => { for ( let k = 0; k < n; k ++ ) hang( g, { ...o, angle: ( at + 360 / n * k ) * D, turn: ( o.turn ?? 0 ) + 1.3 * k } ); };
+	hang( cone, { top: TOP, tall: 13.5, widen: 1.1 } );
+	ring( cone, 4, 45, { top: TOP, tall: 12.5, r: 3.0, lean: 13 * D, turn: 0.7 } );
+	ring( cone, 4, 0, { top: 31.5, tall: 11.5, r: 2.5, lean: 11 * D, turn: 2.9 } );
+	hang( column, { top: 28, tall: 14.5, turn: 2.1, widen: 1.25 } );
+	ring( spire, 4, 45, { top: 27.5, tall: 12, r: 2.7, lean: 12 * D, widen: 1.25, turn: 0.4 } );
+	ring( cone, 3, 20, { top: 22.5, tall: 10, r: 1.2, lean: 6 * D, turn: 1.1 } );
+	ring( spire, 3, 80, { top: 18, tall: 10.5, r: 1.2, lean: 6 * D, widen: 1.2, turn: 3.3 } );
+	// The point: one spire, down to the dolphin.
+	hang( spireFull, { top: TIP + 13.2, tall: 13.2, turn: 4.2, widen: 1.45 } );
 
 }
 
@@ -145,10 +202,10 @@ let lanternGlass = null;
 	apse.userData.bakeAlbedo = new THREE.Color( 0.05, 0.05, 0.05 );
 	apse.castShadow = true;
 	scene.add( apse ); glassMeshes.push( apse );
-	// The lantern's glass, over the sculpture: bright sky. An emitter in the bake.
+	// The glass slot round the pyramid's top: bright sky. An emitter in the bake.
 	const capMaterial = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide, color: new THREE.Color( 3.2, 3.6, 4.2 ), fog: false } );
 	const cap = new THREE.Mesh( glass.cap, capMaterial );
-	cap.name = 'lantern glass'; cap.castShadow = false;
+	cap.name = 'top glass'; cap.castShadow = false;
 	cap.userData.bakeEmission = new THREE.Color( 9, 10, 12 ); cap.userData.bakeAlbedo = new THREE.Color( 0.05, 0.05, 0.05 );
 	scene.add( cap ); lanternGlass = cap;
 	void lit;
@@ -218,7 +275,7 @@ const POSTS = [];
 for ( let i = 0; i < 6; i ++ ) {
 
 	// Three aim at the lowest group, three at the middle one: the light climbs the sculpture and dies.
-	const a = i * Math.PI / 3 + 0.5, from = new THREE.Vector3( 6.4 * Math.sin( a ), - 0.22, 6.4 * Math.cos( a ) ), to = new THREE.Vector3( 0, i % 2 ? 7 : 19, 0 ), d = from.distanceTo( to ), aim = to.clone().sub( from ).normalize();
+	const a = i * Math.PI / 3 + 0.5, from = new THREE.Vector3( 6.4 * Math.sin( a ), - 0.22, 6.4 * Math.cos( a ) ), to = new THREE.Vector3( 0, i % 2 ? 6 : 16, 0 ), d = from.distanceTo( to ), aim = to.clone().sub( from ).normalize();
 	const light = new THREE.SpotLight( i % 2 ? 0xffe2b8 : 0xfff0dc, ( i % 2 ? 0.6 : 0.4 ) * d * d, 0, i % 2 ? 0.5 : 0.3, 0.7, 2 );
 	light.position.copy( from ).addScaledVector( aim, 0.2 ); light.target.position.copy( to );
 	light.castShadow = true; light.shadow.mapSize.set( 1024, 1024 ); light.shadow.camera.near = 0.5; light.shadow.camera.far = 46; light.shadow.bias = - 0.0008; light.shadow.normalBias = 0.03;
@@ -229,12 +286,13 @@ for ( let i = 0; i < 6; i ++ ) {
 
 }
 
-// The lantern's light: a cool shaft straight down the sculpture, from above.
-{
+// Four cool projectors high in the pyramid's corners rake the sculpture's flanks from above.
+for ( let k = 0; k < 4; k ++ ) {
 
-	const light = new THREE.SpotLight( 0xdfeaff, 1.0 * 44 * 44, 0, 0.13, 0.5, 2 );
-	light.position.set( 0.6, ROOM.cap - 0.4, 0.4 ); light.target.position.set( 0, 0, 0 );
-	light.castShadow = true; light.shadow.mapSize.set( 2048, 2048 ); light.shadow.camera.near = 2; light.shadow.camera.far = 50; light.shadow.bias = - 0.0006; light.shadow.normalBias = 0.04;
+	const a = ( 45 + 90 * k ) * Math.PI / 180, r = halfAt( 32 ) * Math.SQRT2 * 0.86, from = new THREE.Vector3( r * Math.sin( a ), 32, r * Math.cos( a ) ), to = new THREE.Vector3( - 2.5 * Math.sin( a ), 15, - 2.5 * Math.cos( a ) ), d = from.distanceTo( to );
+	const light = new THREE.SpotLight( 0xdfeaff, 0.8 * d * d, 0, 0.36, 0.6, 2 );
+	light.position.copy( from ); light.target.position.copy( to );
+	light.castShadow = true; light.shadow.mapSize.set( 1024, 1024 ); light.shadow.camera.near = 1; light.shadow.camera.far = 40; light.shadow.bias = - 0.0008; light.shadow.normalBias = 0.04;
 	scene.add( light, light.target ); spots.push( light );
 
 }
@@ -260,7 +318,7 @@ const VIEWS = {
 	glass: { pos: [ 7, 1.7, 9 ], look: [ - 13, 6.5, 0 ] },
 	side: { pos: [ - 9.5, 1.7, 10.5 ], look: [ 2, 14, - 2 ] },
 	ramp: { pos: [ RAMP[ 11 ][ 0 ] + 0.3, 21.4, - 2 ], look: [ 0, 21, 0 ] },
-	top: { pos: [ RAMP[ 14 ][ 0 ], RAMP[ 14 ][ 1 ] + 1.7, RAMP[ 14 ][ 2 ] ], look: [ 0, 30, 0 ] },
+	top: { pos: [ RAMP[ 14 ][ 0 ], RAMP[ 14 ][ 1 ] + 1.7, RAMP[ 14 ][ 2 ] ], look: [ 0, 28, 0 ] },
 };
 const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { walk: params.has( 'orbit' ), maxSpeed: 3, sun: key, shadows: false, gi: false, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
 const { adaptive, lens: kitLens, post } = kit;
