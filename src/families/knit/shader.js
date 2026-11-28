@@ -102,6 +102,7 @@ function joinLevels( u, s0, fp, w1, st, c, s2Far ) {
 
 // opts.coords:      knit coordinates in meters (default uv * meters_per_uv)
 // opts.stitchColor: colour from an image, one colour per stitch (core/colormap.js)
+// opts.relief:      set by core/relief.js when the yarn height is marched (height.js)
 export function buildKnitNodes( u, opts = {} ) {
 
 	if ( u.stitch === 'fleece' ) return buildFleeceNodes( u, opts );
@@ -109,6 +110,7 @@ export function buildKnitNodes( u, opts = {} ) {
 	const fp = footprint( uvm ).toVar( 'ix_fp' );
 	const w1 = fadeIn( u.stitchW, fp, 4.0, 12.0 ).toVar();
 	const s2Fiber = float( S2_FIBER );
+	const marched = opts.relief?.field.wob ?? null; // coords are the relief march's hit point (height.js)
 
 	let J, s = null, st, meanColor, color = u.color, heather = u.heather;
 	if ( u.stitch === 'jersey' && ! opts.stitchColor ) {
@@ -122,12 +124,12 @@ export function buildKnitNodes( u, opts = {} ) {
 		J = gate( fadeOn( u.stitchW, fp, 4.0 ), {
 			albedo: { node: meanColor.mul( u.meanAO ).mul( AO_PLY_MEAN ).mul( AO_FIBER_MEAN ), size: 3 },
 			cavity: u.meanCavity, s2: s2Far, w2: 0, w3: 0, covered: 0, nMix: [ 0, 0, 1 ], // covered: debug only
-		}, () => joinLevels( u, stitchLevel( u, uvm, fp, w1 ), fp, w1, st, { color, heather, meanColor }, s2Far ),
-		[ uvm, fp, w1, meanColor, s2Far, st.dvda, st.dvds, st.gl, st.plyPeriod, st.s2Ply, tangentView, bitangentView, normalView ] );
+		}, () => joinLevels( u, stitchLevel( u, uvm, fp, w1, marched ), fp, w1, st, { color, heather, meanColor }, s2Far ),
+		[ uvm, fp, w1, meanColor, s2Far, st.dvda, st.dvds, st.gl, st.plyPeriod, st.s2Ply, tangentView, bitangentView, normalView, ...( marched ? [ marched ] : [] ) ] );
 
 	} else {
 
-		s = u.stitch === 'jersey' ? stitchLevel( u, uvm, fp, w1 ) : patternLevel( u, uvm, fp, w1 );
+		s = u.stitch === 'jersey' ? stitchLevel( u, uvm, fp, w1, marched ) : patternLevel( u, uvm, fp, w1, marched );
 		st = plyStats( u, s.Rm );
 		// Base colour: the preset colour, or the image colour of this stitch.
 		// Heather plies are a darker shade of the same colour.

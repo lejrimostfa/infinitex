@@ -19,8 +19,10 @@ import { AO_BACKGROUND, AO_MIN } from './stats.js';
 // yarn thickness and bow. Zero mean, so the CPU statistics (stats.js) hold.
 export function jitterLeg( u, sh, R, id, side ) {
 
-	const j = hash3( id.add( vec2( side * 0.37, u.seed ) ) ).sub( 0.5 ).mul( u.irregular );
-	const k = hash3( id.add( vec2( 13.1 + side, u.seed.add( 7 ) ) ) ).sub( 0.5 ).mul( u.irregular );
+	// side: -1 or 1, a number or a node (topHeightLean).
+	const sd = float( side );
+	const j = hash3( id.add( vec2( sd.mul( 0.37 ), u.seed ) ) ).sub( 0.5 ).mul( u.irregular );
+	const k = hash3( id.add( vec2( sd.add( 13.1 ), u.seed.add( 7 ) ) ) ).sub( 0.5 ).mul( u.irregular );
 	const shJ = {
 		p0: sh.p0.add( vec2( j.x.mul( 0.10 ), j.y.mul( 0.08 ) ) ),
 		dir: sh.dir, len: sh.len,
@@ -37,13 +39,14 @@ export function legEval( q, sh, R, arch ) {
 	const proj = w.dot( sh.dir );
 	const t = clamp( proj.div( sh.len ), 0, 1 );
 	const perp = vec2( sh.dir.y, sh.dir.x.negate() );
-	const off = w.dot( perp ).sub( sh.bow.mul( sin( PI.mul( t ) ) ) );
+	const st = sin( PI.mul( t ) ).toVar(); // read twice: the bow and the arch
+	const off = w.dot( perp ).sub( sh.bow.mul( st ) );
 	const along = proj.sub( t.mul( sh.len ) );
 	const rn = off.div( R );
 	const al = along.div( R );
 	const r2 = rn.mul( rn ).add( al.mul( al ) );
 	const core = sqrt( max( float( 0 ), float( 1 ).sub( r2 ) ) );
-	const zEdge = arch.mul( R ).mul( sin( PI.mul( t ) ) );
+	const zEdge = arch.mul( R ).mul( st );
 	const inside = step( r2, 1 ); // 1 when r2 <= 1
 	const z = pick( inside, R.mul( core ).add( zEdge ), float( - 10 ) ).toVar();
 	// Signed distance to the leg border, in stitch widths (< 0 inside).
@@ -61,8 +64,18 @@ export function stitchAO( z, R, arch ) {
 
 }
 
-// Height of the topmost leg at p (stitch widths), for the parallax probe.
-function topHeight( u, p ) {
+// Rows and columns wander a little, like hand knitting: the shift of the
+// point uvm (metres), in stitch widths. No screen derivatives.
+export function wobble( u, uvm ) {
+
+	const p0 = uvm.div( u.stitchW );
+	return vec2( valueNoise( p0.div( 7 ) ), valueNoise( p0.div( 7 ).add( 37.7 ) ) ).sub( 0.5 ).mul( u.irregular.mul( 0.35 ) );
+
+}
+
+// Height of the topmost leg at p (stitch widths): the parallax probe, and
+// the height field of the relief march (height.js).
+export function topHeight( u, p ) {
 
 	const col = floor( p.x ), row = floor( p.y.div( u.aspect ) );
 	const local = vec2( p.x.sub( col ), p.y.sub( row.mul( u.aspect ) ) ).toVar();
@@ -79,14 +92,46 @@ function topHeight( u, p ) {
 
 }
 
+// The same height from six legs, for the relief march (height.js), which
+// reads it some ten times per pixel. Of the twelve candidates only six can
+// reach a point: the two legs of its own cell, those of the row under it
+// (lower 59 percent of the cell) or over it, and the leg that spills from
+// the nearer neighbour column. Checked on the CPU against the twelve: the
+// tips of 0.1 to 0.7 percent of the points differ, all under other legs.
+export function topHeightLean( u, p ) {
+
+	const col = floor( p.x ), row = floor( p.y.div( u.aspect ) );
+	const local = vec2( p.x.sub( col ), p.y.sub( row.mul( u.aspect ) ) ).toVar();
+	const dr2 = step( u.aspect.mul( 0.59 ), local.y ).mul( 2 ).sub( 1 ).toVar(); // -1 under, +1 over
+	const dc2 = step( 0.5, local.x ).mul( 2 ).sub( 1 ).toVar(); // -1 left, +1 right
+	// The spilling leg leans back toward this cell: side = -dc2. The right
+	// leg's shape, mirrored when the side is -1.
+	const sideN = dc2.negate();
+	const spill = { p0: u.right.p0, dir: vec2( u.right.dir.x.mul( sideN ), u.right.dir.y ), len: u.right.len, bow: u.right.bow.mul( sideN ) };
+	let bz = float( - 10 );
+	for ( const [ dc, dr, side, sh ] of [
+		[ 0, 0, - 1, u.left ], [ 0, 0, 1, u.right ], [ 0, dr2, - 1, u.left ], [ 0, dr2, 1, u.right ],
+		[ dc2, 0, sideN, spill ], [ dc2, dr2, sideN, spill ],
+	] ) {
+
+		const q = local.sub( vec2( float( dc ), u.aspect.mul( dr ) ) );
+		const jl = jitterLeg( u, sh, u.R, vec2( col.add( dc ), row.add( dr ) ), side );
+		bz = bz.max( legEval( q, jl.sh, jl.R, u.arch.add( jl.arch ) ).z ).toVar();
+
+	}
+
+	return bz;
+
+}
+
 // w1: fadeIn( stitchW, fp, 4, 12 ) as a variable, from shader.js.
-export function stitchLevel( u, uvm, fp, w1 ) {
+// marched: uvm is already the point the view ray hits on the yarn (relief
+// march, height.js), so the one-probe parallax below is skipped. It is the
+// wobble the march used (taken once, at the pixel), or null.
+export function stitchLevel( u, uvm, fp, w1, marched = null ) {
 
 	const R = u.R, arch = u.arch;
-	// Rows and columns wander a little, like hand knitting.
-	const p0 = uvm.div( u.stitchW );
-	const wob = vec2( valueNoise( p0.div( 7 ) ), valueNoise( p0.div( 7 ).add( 37.7 ) ) ).sub( 0.5 ).mul( u.irregular.mul( 0.35 ) );
-	const pw = p0.add( wob ).toVar();
+	const pw = uvm.div( u.stitchW ).add( marched ?? wobble( u, uvm ) ).toVar();
 	// Parallax: the fabric surface is the top of the yarn, the grooves lie
 	// below it. Probe the height once, then shift along the view ray, so
 	// grooves slide behind the yarn as the camera moves. One probe is
@@ -109,7 +154,7 @@ export function stitchLevel( u, uvm, fp, w1 ) {
 	// stitch is wider than about 120 px.
 	const stitchPx = u.stitchW.div( fp );
 	const macro = float( 1 ).sub( smoothstep( 120.0, 400.0, stitchPx ) );
-	const p = pw.add( shiftCapped.mul( w1 ).mul( u.parallax ).mul( facing ).mul( macro ) ).toVar();
+	const p = marched ? pw : pw.add( shiftCapped.mul( w1 ).mul( u.parallax ).mul( facing ).mul( macro ) ).toVar();
 	const col = floor( p.x ).toVar();
 	const row = floor( p.y.div( u.aspect ) ).toVar();
 	const local = vec2( p.x.sub( col ), p.y.sub( row.mul( u.aspect ) ) ).toVar();

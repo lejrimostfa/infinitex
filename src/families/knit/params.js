@@ -30,7 +30,7 @@ export const KNIT_DEFAULTS = {
 	fiber_angle_deg: 12,
 	fiber_wiggle: 0.6,
 	irregularity: 1.0, // hand-knit unevenness: stitch tension, row wobble, twist drift, fiber crimp
-	parallax: 1.0, // yarn depth seen through the flat surface, 0 = off
+	parallax: 1.0, // yarn depth: gain of the relief march (height.js), or of the one cheap probe when relief_march is 0. 0 = flat
 	color: '#c8b49a',
 	heather_color: '#9c8a72',
 	heather_fraction: 0.15,

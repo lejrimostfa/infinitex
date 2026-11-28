@@ -7,6 +7,7 @@ Status: **done**, *in progress*, or nothing (to do).
 ## 1. Knit (done)
 
 Family `knit` (`src/families/knit/`). The preset key `stitch` picks the fabric, read when the graph is built:
+- Relief (height.js, 2026-11-28): the view ray is marched to the real yarn (core/relief.js) and a second march toward the key light shadows each piece on its neighbours, for jersey, rib, garter, seed, cable and crochet. Not for lace and fleece. `relief_march: 0` goes back to the flat yarn. Woven (threads.js) and the plait (braid.js) have the same.
 - `jersey` (default, stitch.js): V legs, plies, fibres, cuticle scales, parallax; the jacquard reads one colour per stitch from an image. This path is untouched by the patterns.
 - `rib`, `garter`, `seed` (patterns.js, pieces.js, cells.js): each cell is a knit V or a purl stitch. A purl stitch is the back of the V: the head of the loop (a frown over the column) and the sinker loop (a smile between columns), drawn as two bowed capsules (elements.js). Raised stitches get a lift, so rib columns stand out and garter ridges sit over sunk knit rows. A macro relief (height and AO by pattern period) keeps ribs and ridges readable once single stitches are below a pixel.
 - `cable` (cable.js): two 3 stitch strands per 6 stitch panel cross every 8 rows, always the left one in front (rope). Knit legs are evaluated in the frame of each strand, so they lean as it travels; the ground is reverse stockinette. Strands are lifted and domed; the back strand sinks at the cross and the rope pinches there.

@@ -14,11 +14,12 @@
 
 import { uv, vec2, float, floor, fract, clamp, smoothstep, step, sqrt, mix, normalView, tangentView, bitangentView } from 'three/tsl';
 import { footprint, fadeIn, fadeOn, gate, composeRoughness, specularAA, perturbNormal, pick } from '../../core/lod.js';
-import { hash1, valueNoise } from '../../core/hash.js';
+import { hash1 } from '../../core/hash.js';
 import { applySurface } from '../../core/surface.js';
 import { applyStates, anyState } from '../../core/states.js';
 import { buildBrocade } from './brocade.js';
 import { applySheer } from './sheer.js';
+import { cellShift, threads } from './threads.js';
 
 // Positive modulo (WGSL % keeps the sign of x).
 const pm = ( x, n ) => x.sub( n.mul( floor( x.div( n ) ) ) );
@@ -30,49 +31,7 @@ const pm = ( x, n ) => x.sub( n.mul( floor( x.div( n ) ) ) );
 function weave( p, fp, u, c ) {
 
 	const { cx, cy, i, j, warpCol, weftCol, farCol, w1 } = c;
-	const fx = fract( cx ), fy = fract( cy );
-	const herringOn = step( 0.5, u.herring );
-	const warpUp = ( ii, jj ) => {
-
-		const flip = float( 1 ).sub( pm( floor( ii.div( u.herring.max( 1 ) ) ), float( 2 ) ).mul( 2 ) );
-		const sh = u.shift.mul( pick( herringOn, flip, float( 1 ) ) );
-		return step( pm( ii.mul( sh ).add( jj ), u.repeat ), u.up.sub( 0.5 ) );
-
-	};
-
-	// Each thread has a height: round across its width, and a crimp along
-	// its length that goes up where it is on top and down where it passes
-	// under (a smooth curve between cell centres). The highest thread is
-	// the one seen: the crossings come out round, as in real cloth.
-	const amp = u.flatten.mul( 0.5 ).add( 0.3 ); // crimp, in thread radii
-	const crimp = ( a0, a1, f ) => {
-
-		const t = f.mul( f ).mul( float( 3 ).sub( f.mul( 2 ) ) );
-		return { z: mix( a0, a1, t ), dz: a1.sub( a0 ).mul( f.mul( float( 1 ).sub( f ) ).mul( 6 ) ) };
-
-	};
-	// Warp column i, along y: crimp from the cells below and above the centre.
-	const ky = floor( cy.sub( 0.5 ) ), tfy = fract( cy.sub( 0.5 ) );
-	const cw = crimp( warpUp( i, ky ).mul( 2 ).sub( 1 ), warpUp( i, ky.add( 1 ) ).mul( 2 ).sub( 1 ), tfy );
-	// Weft row j, along x: it is up where the warp is down.
-	const kx = floor( cx.sub( 0.5 ) ), tfx = fract( cx.sub( 0.5 ) );
-	const cf = crimp( float( 1 ).sub( warpUp( kx, j ).mul( 2 ) ), float( 1 ).sub( warpUp( kx.add( 1 ), j ).mul( 2 ) ), tfx );
-	// Slubs: each thread swells and thins along its length.
-	const slW = valueNoise( vec2( p.y.div( u.slubM ), i.mul( 1.37 ).add( u.seed ) ) ).sub( 0.5 ).mul( u.slub ).mul( 1.6 ).add( 1 );
-	const slF = valueNoise( vec2( p.x.div( u.slubM ), j.mul( 1.37 ).add( 7919 ).add( u.seed ) ) ).sub( 0.5 ).mul( u.slub ).mul( 1.6 ).add( 1 );
-	// Hairy edges: the width wavers over a few fiber widths.
-	// Two octaves: a slow waver and frayed fiber ends.
-	const fray = ( t, id ) => valueNoise( vec2( t.div( u.fiberM.mul( 12 ) ), id ) ).sub( 0.5 ).mul( 0.3 )
-		.add( valueNoise( vec2( t.div( u.fiberM.mul( 2.5 ) ), id.add( 0.5 ) ) ).sub( 0.5 ).mul( 0.22 ) ).mul( u.irregular ).mul( u.fray ).add( 1 );
-	const edgeW = fray( p.y, i.mul( 3.1 ) );
-	const edgeF = fray( p.x, j.mul( 3.1 ).add( 50 ) );
-	const fillW = u.warpFill.mul( slW ).mul( edgeW ).clamp( 0.03, 1.08 ), fillF = u.fill.mul( slF ).mul( edgeF ).clamp( 0.3, 1.08 );
-	const xw = fx.mul( 2 ).sub( 1 ).div( fillW ), xf = fy.mul( 2 ).sub( 1 ).div( fillF );
-	// Section profile: round for a yarn, flat on top for a slat or a ribbon.
-	const round = ( x ) => mix( float( 1 ), sqrt( float( 1 ).sub( x.clamp( - 0.98, 0.98 ).pow( 2 ) ) ), u.flatten.mul( 0.85 ).add( 0.15 ) );
-	// Heights in thread radii; a gap (outside the width) is far below.
-	const hW = cw.z.mul( amp ).add( round( xw ) ).sub( step( 1, xw.abs() ).mul( 9 ) );
-	const hF = cf.z.mul( amp ).add( round( xf ) ).sub( step( 1, xf.abs() ).mul( 9 ) );
+	const { fx, fy, cw, cf, slW, slF, fillW, fillF, xw, xf, hW, hF, amp } = threads( p, u, cx, cy, i, j );
 	const wu = step( hF, hW ).toVar(); // 1: the warp is seen
 	const acrossF = pick( wu, fx, fy );
 	const widthM = pick( wu, u.warpM, u.weftM ), lenM = pick( wu, u.weftM, u.warpM );
@@ -149,18 +108,13 @@ export function buildWovenNodes( u, opts = {} ) {
 	const p = ( opts.coords ?? uv() ).toVar( 'ix_coords' );
 	const fp = footprint( p ).toVar( 'ix_fp' );
 
-	// L1: the cell and who is on top.
-	// Hand irregularity: threads are not ruled lines. A smooth domain warp
-	// makes each thread wander a little across its neighbours.
-	const wanderX = valueNoise( vec2( p.x.div( u.warpM ).mul( 0.15 ), p.y.div( u.slubM ) ).add( u.seed ) ).sub( 0.5 );
-	const wanderY = valueNoise( vec2( p.y.div( u.weftM ).mul( 0.15 ), p.x.div( u.slubM ) ).add( u.seed.add( 4.4 ) ) ).sub( 0.5 );
-	// A finer wobble, over one or two threads, so no border runs straight.
-	const fineX = valueNoise( vec2( p.x.div( u.warpM ).mul( 0.7 ), p.y.div( u.weftM ).mul( 0.6 ) ).add( 7.7 ) ).sub( 0.5 );
-	const fineY = valueNoise( vec2( p.y.div( u.weftM ).mul( 0.7 ), p.x.div( u.warpM ).mul( 0.6 ) ).add( 1.9 ) ).sub( 0.5 );
-	// Cell coordinates, taken before the gate: the far colour of a tartan
-	// reads the band of the thread too.
-	const cx = p.x.div( u.warpM ).add( wanderX.mul( 0.6 ).add( fineX.mul( 0.22 ) ).mul( u.irregular ) ).toVar();
-	const cy = p.y.div( u.weftM ).add( wanderY.mul( 0.6 ).add( fineY.mul( 0.22 ) ).mul( u.irregular ) ).toVar();
+	// L1: the cell and who is on top. Cell coordinates, taken before the
+	// gate: the far colour of a tartan reads the band of the thread too.
+	// Under the relief march (threads.js) the shift is the one of the pixel,
+	// which the march used for every sample.
+	const shift = opts.relief?.field.shift ?? cellShift( p, u );
+	const cx = p.x.div( u.warpM ).add( shift.x ).toVar();
+	const cy = p.y.div( u.weftM ).add( shift.y ).toVar();
 	const i = floor( cx ).toVar(), j = floor( cy ).toVar();
 
 	// Colour. Tartan: each thread takes the colour of its band in the sett.

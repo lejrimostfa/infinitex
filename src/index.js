@@ -35,6 +35,8 @@ import { buildStrandsNodes } from './families/strands/shader.js';
 import { createWoodUniforms, applyWoodPreset, WOOD_DEFAULTS, WOOD_SLIDERS } from './families/wood/params.js';
 import { buildWoodNodes } from './families/wood/shader.js';
 import { woodHeight } from './families/wood/height.js';
+import { knitHeight } from './families/knit/height.js';
+import { wovenHeight } from './families/woven/threads.js';
 import { waterHeight } from './families/liquid/water.js';
 import { createCeramicUniforms, applyCeramicPreset, CERAMIC_DEFAULTS, CERAMIC_SLIDERS } from './families/ceramic/params.js';
 import { buildCeramicNodes } from './families/ceramic/shader.js';
@@ -55,7 +57,7 @@ import { buildDecorNodes } from './families/decor/shader.js';
 import { createPlantUniforms, applyPlantPreset, PLANT_DEFAULTS, PLANT_SLIDERS } from './families/plant/params.js';
 import { buildPlantNodes, plantMaterialKind } from './families/plant/shader.js';
 import { createInterlaceUniforms, applyInterlacePreset, INTERLACE_DEFAULTS, INTERLACE_SLIDERS } from './families/interlace/params.js';
-import { buildInterlaceNodes } from './families/interlace/shader.js';
+import { buildInterlaceNodes, interlaceHeight } from './families/interlace/shader.js';
 import { createJellyUniforms, applyJellyPreset, JELLY_DEFAULTS, JELLY_SLIDERS } from './families/jelly/params.js';
 import { buildJellyNodes } from './families/jelly/shader.js';
 import { createTransformUniforms, applyTransformPreset, TRANSFORM_DEFAULTS, TRANSFORM_SLIDERS } from './families/transform/params.js';
@@ -82,11 +84,11 @@ export { createLiquidVolume, LIQUIDS } from './core/liquidvolume.js';
 export { thinGlassMaterial } from './core/liquidshading.js';
 
 const FAMILIES = {
-	knit: { defaults: KNIT_DEFAULTS, uniforms: createKnitUniforms, apply: applyKnitPreset, build: buildKnitNodes, fuzz: buildFuzzNodes, sliders: KNIT_SLIDERS },
+	knit: { defaults: KNIT_DEFAULTS, uniforms: createKnitUniforms, apply: applyKnitPreset, build: buildKnitNodes, height: knitHeight, reliefDefault: true, fuzz: buildFuzzNodes, sliders: KNIT_SLIDERS },
 	skin: { defaults: SKIN_DEFAULTS, uniforms: createSkinUniforms, apply: applySkinPreset, build: buildSkinNodes, fuzz: buildFuzzNodes, hair: skinHairSpec, sliders: SKIN_SLIDERS, material: 'sss' },
 	metal: { defaults: METAL_DEFAULTS, uniforms: createMetalUniforms, apply: applyMetalPreset, build: buildMetalNodes, sliders: METAL_SLIDERS },
 	rope: { defaults: ROPE_DEFAULTS, uniforms: createRopeUniforms, apply: applyRopePreset, build: buildRopeNodes, fuzz: buildFuzzNodes, sliders: ROPE_SLIDERS },
-	woven: { defaults: WOVEN_DEFAULTS, uniforms: createWovenUniforms, apply: applyWovenPreset, build: buildWovenNodes, fuzz: buildFuzzNodes, sliders: WOVEN_SLIDERS },
+	woven: { defaults: WOVEN_DEFAULTS, uniforms: createWovenUniforms, apply: applyWovenPreset, build: buildWovenNodes, height: wovenHeight, reliefDefault: true, fuzz: buildFuzzNodes, sliders: WOVEN_SLIDERS },
 	fibermat: { defaults: FIBERMAT_DEFAULTS, uniforms: createFibermatUniforms, apply: applyFibermatPreset, build: buildFibermatNodes, fuzz: buildFuzzNodes, sliders: FIBERMAT_SLIDERS },
 	scales: { defaults: SCALES_DEFAULTS, uniforms: createScalesUniforms, apply: applyScalesPreset, build: buildScalesNodes, sliders: SCALES_SLIDERS },
 	strands: { defaults: STRANDS_DEFAULTS, uniforms: createStrandsUniforms, apply: applyStrandsPreset, build: buildStrandsNodes, hair: ( u ) => u, sliders: STRANDS_SLIDERS },
@@ -102,7 +104,7 @@ const FAMILIES = {
 	decor: { defaults: DECOR_DEFAULTS, uniforms: createDecorUniforms, apply: applyDecorPreset, build: buildDecorNodes, sliders: DECOR_SLIDERS },
 	scifi: { defaults: SCIFI_DEFAULTS, uniforms: createScifiUniforms, apply: applyScifiPreset, build: buildScifiNodes, sliders: SCIFI_SLIDERS },
 	plant: { defaults: PLANT_DEFAULTS, uniforms: createPlantUniforms, apply: applyPlantPreset, build: buildPlantNodes, sliders: PLANT_SLIDERS, material: plantMaterialKind },
-	interlace: { defaults: INTERLACE_DEFAULTS, uniforms: createInterlaceUniforms, apply: applyInterlacePreset, build: buildInterlaceNodes, sliders: INTERLACE_SLIDERS },
+	interlace: { defaults: INTERLACE_DEFAULTS, uniforms: createInterlaceUniforms, apply: applyInterlacePreset, build: buildInterlaceNodes, height: interlaceHeight, reliefDefault: true, sliders: INTERLACE_SLIDERS },
 	jelly: { defaults: JELLY_DEFAULTS, uniforms: createJellyUniforms, apply: applyJellyPreset, build: buildJellyNodes, sliders: JELLY_SLIDERS },
 	transform: { defaults: TRANSFORM_DEFAULTS, uniforms: createTransformUniforms, apply: applyTransformPreset, build: buildTransformNodes, sliders: TRANSFORM_SLIDERS },
 	molten: { defaults: MOLTEN_DEFAULTS, uniforms: createMoltenUniforms, apply: applyMoltenPreset, build: buildMoltenNodes, sliders: MOLTEN_SLIDERS },
@@ -160,8 +162,10 @@ export class InfinitexMaterial extends EventTarget {
 		const buildOpts = { coords, stitchColor, baseNormal: options.base?.under === false ? null : options.base?.normal ?? null };
 		// preset.pixel: the same matter drawn as pixel art (core/pixel.js).
 		// preset.relief: real relief up close, for families with a height (core/relief.js).
+		// Yarn families have it by default (reliefDefault); preset.relief_march: 0
+		// turns it off, 1 turns it on for any family with a height.
 		const nodes = preset.pixel ? buildPixel( impl, this.uniforms, buildOpts, preset )
-			: preset.relief ? buildRelief( impl, this.uniforms, buildOpts, preset ) : impl.build( this.uniforms, buildOpts );
+			: ( preset.relief_march ?? ( preset.relief || impl.reliefDefault ) ) ? buildRelief( impl, this.uniforms, buildOpts, preset ) : impl.build( this.uniforms, buildOpts );
 		// Micro detail under the family's finest level, down to 1 um
 		// (core/micro.js). preset.micro: a gain, 0 turns it off.
 		if ( ! preset.pixel && preset.micro !== 0 ) {

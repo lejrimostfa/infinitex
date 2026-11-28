@@ -17,6 +17,23 @@ import { vec2, vec3, float, smoothstep, step, sqrt, asin, cos, max, clamp, mix, 
 import { pick } from '../../core/lod.js';
 import { jitterLeg, legEval } from './stitch.js';
 
+// Height of the topmost piece only (stitch widths), for the relief march
+// (height.js). Same pieces, jitter and lifts as topPiece().
+export function topZ( u, items ) {
+
+	let bz = float( - 10 );
+	for ( const it of items ) {
+
+		const jl = jitterLeg( u, it.sh, it.R, it.cell, it.side );
+		const r = legEval( it.q, jl.sh, jl.R, it.arch.add( jl.arch ) );
+		bz = bz.max( pick( it.mask, r.z.add( it.lift ), float( - 10 ) ) ).toVar();
+
+	}
+
+	return bz;
+
+}
+
 export function topPiece( u, items, fp, w1 ) {
 
 	let bz = float( - 10 ), brn = float( 0 ), bt = float( 0 ), bcore = float( 1 ), bside = float( - 1 );
