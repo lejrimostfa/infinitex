@@ -27,11 +27,11 @@ import { createVertexBake } from '../src/bake/vertexbake.js';
 import { PRESETS } from './thermes/matters.js';
 import { createProbe } from './thermes/probe.js';
 import { createFps } from './thermes/fps.js';
-import { APSE, basinK, BAYS, buildGallery, floorAt, halfAt, RAMP, RAMP_WIDTH, ROOM } from './gallery/room.js';
+import { APSE, basinK, BAYS, buildGallery, floorAt, halfAt, RAMP, RAMP_POSTS, RAMP_WIDTH, ROOM } from './gallery/room.js';
 
 const params = new URLSearchParams( location.search );
 const ctx = await createStage( { forceWebGL: false } );
-ctx.renderer.toneMappingExposure = 3;
+ctx.renderer.toneMappingExposure = 2.6;
 const { renderer, scene, camera, controls } = ctx;
 ctx.floor.visible = false;
 document.getElementById( 'panel' ).style.display = 'none';
@@ -54,7 +54,7 @@ const BAY_UV = [ 137 / 1024, 7 / 1536, 749 / 1024, 1518 / 1536 ], APSE_UV = [ 8 
 const within = ( t, q, r ) => texture( t, vec2( q.x.mul( r[ 2 ] ).add( r[ 0 ] ), q.y.mul( r[ 3 ] ).add( r[ 1 ] ) ) );
 
 // The matters. Everything here is two sided: the mouldings turn every way.
-const USE = { floor: 'cream', steps: 'marble', basin: 'basalt', walls: 'marble', pyramid: 'marble', hanger: 'basalt', ramp: 'marble', skirting: 'basalt', cove: 'marble', pilasters: 'marble', capitals: 'gold', frames: 'marble', linings: 'basalt', beams: 'marble', columns: 'basalt', drums: 'basalt', corridor: 'basalt' };
+const USE = { floor: 'cream', steps: 'marble', basin: 'basalt', walls: 'marble', pyramid: 'marble', hanger: 'basalt', ramp: 'marble', handrail: 'basalt', finials: 'gold', skirting: 'basalt', cove: 'marble', pilasters: 'marble', capitals: 'gold', frames: 'marble', linings: 'basalt', beams: 'marble', columns: 'basalt', drums: 'basalt', corridor: 'basalt' };
 const made = {};
 const matterOf = ( key ) => made[ key ] ??= ( () => { const m = createMaterial( PRESETS[ key ].preset ).material; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; return m; } )();
 
@@ -75,9 +75,15 @@ for ( const [ name, geometry ] of Object.entries( parts ) ) {
 // turned over and hung one under the other, each run a little into the next.
 // Their figures stay life size: the height comes from their number, not from scaling one up.
 const TIP = basin.water + 2.2;
+let sculptureStone = null;
 if ( ! params.has( 'nosculpture' ) ) {
 
-	const stone = made.statue = new THREE.MeshPhysicalNodeMaterial( { roughness: 0.42, clearcoat: 0.15, clearcoatRoughness: 0.3 } );
+	// The three groups are a million triangles: too many for the light bake (it returns nothing past
+	// about half that). So they are not baked: the projectors and the sun light them, and a soft
+	// light from the room stands for what the bake would have gathered (dimmed in the hollows by
+	// the screen's ambient occlusion, as baked light is).
+	const stone = sculptureStone = new THREE.MeshPhysicalNodeMaterial( { roughness: 0.42, clearcoat: 0.15, clearcoatRoughness: 0.3 } );
+	stone.setupLightMap = () => new THREE.IrradianceNode( mix( vec3( 0.2, 0.19, 0.2 ), vec3( 0.5, 0.55, 0.66 ), normalWorld.y.mul( 0.5 ).add( 0.5 ) ).mul( 0.75 ) );
 	const p = positionWorld, cloud = mx_noise_float( p.mul( 0.7 ) ).mul( 0.5 ).add( 0.5 );
 	const vein = mx_noise_float( vec3( p.x.mul( 1.6 ).add( mx_noise_float( p.mul( 1.1 ) ).mul( 1.5 ) ), p.y.mul( 0.5 ), p.z.mul( 1.6 ) ) ).abs().oneMinus().pow( 16 );
 	stone.colorNode = mix( vec3( 0.8, 0.78, 0.74 ), vec3( 0.7, 0.67, 0.62 ), cloud.mul( 0.6 ) ).mul( vein.mul( 0.3 ).oneMinus() );
@@ -85,8 +91,9 @@ if ( ! params.has( 'nosculpture' ) ) {
 	const gltfLoader = new GLTFLoader();
 	// [ file, top, bottom, turn about the axis ]
 	// [ file, top, bottom, turn about the axis, widening ]. Each lower group starts inside the one above and is wide enough to hide its cut end.
-	const GROUPS = [ [ 'cascade_01.glb', ROOM.frame + 0.1, 23.5, 0, 1.05 ], [ 'cascade_column_01.glb', 28.5, 14.5, 2.1, 0.92 ], [ 'cascade_spire_01.glb', 18.5, TIP, 4.2, 1.5 ] ];
-	for ( const [ file, top, bottom, turn, widen ] of GROUPS ) {
+	// `keep`: the share of its height that is kept, from its base: the plain slabs the models stand on are cut off.
+	const GROUPS = [ [ 'cascade_01.glb', ROOM.frame + 0.1, 23.5, 0, 1.05, [ 0, 1 ] ], [ 'cascade_column_01.glb', 29, 14, 2.1, 0.95, [ 0.05, 0.95 ] ], [ 'cascade_spire_01.glb', 19.5, TIP, 4.2, 1.45, [ 0.07, 1 ] ] ];
+	for ( const [ file, top, bottom, turn, widen, keepShare ] of GROUPS ) {
 
 		const gltf = await gltfLoader.loadAsync( asset( file ) );
 		gltf.scene.updateMatrixWorld( true );
@@ -98,12 +105,20 @@ if ( ! params.has( 'nosculpture' ) ) {
 
 			if ( ! o.isMesh ) return;
 			const g = o.geometry.clone().applyMatrix4( new THREE.Matrix4().multiplyMatrices( place, o.matrixWorld ) );
+			// Hung by its base, a point's share of the height from the base is ( top - y ) / height.
+			if ( g.index && ( keepShare[ 0 ] > 0 || keepShare[ 1 ] < 1 ) ) {
+
+				const P = g.attributes.position, I = g.index.array, kept = [];
+				for ( let t = 0; t < I.length; t += 3 ) { const h = ( top - ( P.getY( I[ t ] ) + P.getY( I[ t + 1 ] ) + P.getY( I[ t + 2 ] ) ) / 3 ) / ( top - bottom ); if ( h >= keepShare[ 0 ] && h <= keepShare[ 1 ] ) kept.push( I[ t ], I[ t + 1 ], I[ t + 2 ] ); }
+				g.setIndex( kept );
+
+			}
+
 			g.computeVertexNormals();
 			const m = new THREE.Mesh( g, stone );
 			m.name = 'cascade';
 			m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
-			m.userData.bakeAlbedo = new THREE.Color().setRGB( ...PRESETS.marble.albedo );
-			scene.add( m ); baked.push( m );
+			scene.add( m );
 
 		} );
 
@@ -134,7 +149,7 @@ let lanternGlass = null;
 	const capMaterial = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide, color: new THREE.Color( 3.2, 3.6, 4.2 ), fog: false } );
 	const cap = new THREE.Mesh( glass.cap, capMaterial );
 	cap.name = 'lantern glass'; cap.castShadow = false;
-	cap.userData.bakeEmission = new THREE.Color( 16, 18, 21 ); cap.userData.bakeAlbedo = new THREE.Color( 0.05, 0.05, 0.05 );
+	cap.userData.bakeEmission = new THREE.Color( 9, 10, 12 ); cap.userData.bakeAlbedo = new THREE.Color( 0.05, 0.05, 0.05 );
 	scene.add( cap ); lanternGlass = cap;
 	void lit;
 
@@ -204,7 +219,7 @@ for ( let i = 0; i < 6; i ++ ) {
 
 	// Three aim at the lowest group, three at the middle one: the light climbs the sculpture and dies.
 	const a = i * Math.PI / 3 + 0.5, from = new THREE.Vector3( 6.4 * Math.sin( a ), - 0.22, 6.4 * Math.cos( a ) ), to = new THREE.Vector3( 0, i % 2 ? 7 : 19, 0 ), d = from.distanceTo( to ), aim = to.clone().sub( from ).normalize();
-	const light = new THREE.SpotLight( i % 2 ? 0xffe2b8 : 0xfff0dc, ( i % 2 ? 0.9 : 0.6 ) * d * d, 0, i % 2 ? 0.5 : 0.3, 0.7, 2 );
+	const light = new THREE.SpotLight( i % 2 ? 0xffe2b8 : 0xfff0dc, ( i % 2 ? 0.6 : 0.4 ) * d * d, 0, i % 2 ? 0.5 : 0.3, 0.7, 2 );
 	light.position.copy( from ).addScaledVector( aim, 0.2 ); light.target.position.copy( to );
 	light.castShadow = true; light.shadow.mapSize.set( 1024, 1024 ); light.shadow.camera.near = 0.5; light.shadow.camera.far = 46; light.shadow.bias = - 0.0008; light.shadow.normalBias = 0.03;
 	const can = new THREE.Mesh( new THREE.CylinderGeometry( 0.16, 0.13, 0.36, 20 ).rotateX( Math.PI / 2 ), housing ), glassDisc = new THREE.Mesh( new THREE.CircleGeometry( 0.14, 20 ), lens ), foot = new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0.26, 0.34, 20 ), housing );
@@ -217,7 +232,7 @@ for ( let i = 0; i < 6; i ++ ) {
 // The lantern's light: a cool shaft straight down the sculpture, from above.
 {
 
-	const light = new THREE.SpotLight( 0xdfeaff, 1.5 * 44 * 44, 0, 0.13, 0.5, 2 );
+	const light = new THREE.SpotLight( 0xdfeaff, 1.0 * 44 * 44, 0, 0.13, 0.5, 2 );
 	light.position.set( 0.6, ROOM.cap - 0.4, 0.4 ); light.target.position.set( 0, 0, 0 );
 	light.castShadow = true; light.shadow.mapSize.set( 2048, 2048 ); light.shadow.camera.near = 2; light.shadow.camera.far = 50; light.shadow.bias = - 0.0006; light.shadow.normalBias = 0.04;
 	scene.add( light, light.target ); spots.push( light );
@@ -236,7 +251,7 @@ const bake = createVertexBake( renderer, {
 } );
 if ( ! params.has( 'nobake' ) ) { for ( const m of Object.values( made ) ) bake.applyTo( m ); bake.start(); }
 const probe = params.has( 'noprobe' ) ? null : createProbe( renderer, { position: new THREE.Vector3( 0, 2.2, 6 ), min: new THREE.Vector3( - X, - basin.depth, - Z ), max: new THREE.Vector3( X, H + 6, Z ) } );
-if ( probe ) for ( const m of [ ...Object.values( made ), waterMaterial, housing ] ) probe.applyTo( m );
+if ( probe ) for ( const m of [ ...Object.values( made ), waterMaterial, housing, ...( sculptureStone ? [ sculptureStone ] : [] ) ] ) probe.applyTo( m );
 
 const VIEWS = {
 	door: { pos: [ 0, 1.7, 17 ], look: [ 0, 8, 0 ] },
@@ -244,8 +259,8 @@ const VIEWS = {
 	under: { pos: [ 0.8, 1.1, 1.4 ], look: [ 0, 30, 0 ] },
 	glass: { pos: [ 7, 1.7, 9 ], look: [ - 13, 6.5, 0 ] },
 	side: { pos: [ - 9.5, 1.7, 10.5 ], look: [ 2, 14, - 2 ] },
-	ramp: { pos: [ RAMP[ 5 ][ 0 ] + 4, RAMP[ 5 ][ 1 ] - 1.2 + 1.7, RAMP[ 5 ][ 2 ] ], look: [ 0, 16, 0 ] },
-	top: { pos: [ RAMP[ 8 ][ 0 ], RAMP[ 8 ][ 1 ] + 1.7, RAMP[ 8 ][ 2 ] ], look: [ 0, 22, 0 ] },
+	ramp: { pos: [ RAMP[ 11 ][ 0 ] + 0.3, 21.4, - 2 ], look: [ 0, 21, 0 ] },
+	top: { pos: [ RAMP[ 14 ][ 0 ], RAMP[ 14 ][ 1 ] + 1.7, RAMP[ 14 ][ 2 ] ], look: [ 0, 30, 0 ] },
 };
 const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { walk: params.has( 'orbit' ), maxSpeed: 3, sun: key, shadows: false, gi: false, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
 const { adaptive, lens: kitLens, post } = kit;
@@ -255,27 +270,23 @@ const { adaptive, lens: kitLens, post } = kit;
 const RP = RAMP.map( ( p ) => new THREE.Vector3( ...p ) ), RL = [ 0 ];
 for ( let k = 1; k < RP.length; k ++ ) RL.push( RL[ k - 1 ] + Math.hypot( RP[ k ].x - RP[ k - 1 ].x, RP[ k ].z - RP[ k - 1 ].z ) );
 let along = - 1, eyeFloor = 0; // along < 0: on the floor
+// The flights lie over one another, so a place on the plan does not say which flight it is.
+// The walker is on one flight at a time (`flightOn`). Past its end he is put on the next one,
+// at the landing, and held there (`held`) until he walks into a flight again: the one he was
+// put on. So turning round at a landing carries on up (or down), as on a real stair.
+let flightOn = 0, held = false;
 const onRamp = ( p ) => {
 
-	// The piece of the ramp nearest to where the walker was.
-	let k = 0;
-	while ( k < RP.length - 2 && along > RL[ k + 1 ] ) k ++;
-	let best = null;
-	for ( const j of [ k - 1, k, k + 1 ] ) {
-
-		if ( j < 0 || j > RP.length - 2 ) continue;
-		const a = RP[ j ], b = RP[ j + 1 ], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot( dx, dz ), t = ( ( p.x - a.x ) * dx + ( p.z - a.z ) * dz ) / ( l * l ), tc = Math.max( 0, Math.min( 1, t ) );
-		const off = ( ( p.x - a.x ) * dz - ( p.z - a.z ) * dx ) / l, s = RL[ j ] + tc * l, far = Math.abs( s - along ) + Math.abs( t - tc ) * l;
-		if ( ! best || far < best.far ) best = { a, b, dx, dz, l, tc, off, s, far };
-
-	}
-
-	const side = Math.max( - RAMP_WIDTH / 2 + 0.45, Math.min( RAMP_WIDTH / 2 - 0.45, best.off ) );
-	along = Math.min( RL[ RL.length - 1 ], best.s );
-	p.x = best.a.x + best.dx * best.tc + best.dz / best.l * side; p.z = best.a.z + best.dz * best.tc - best.dx / best.l * side;
-	const y = best.a.y + ( best.b.y - best.a.y ) * best.tc;
-	if ( along <= 0.02 && best.off * 0 === 0 && p.z > RP[ 0 ].z - 0.01 ) along = - 1; // stepped off its foot
-	return y;
+	const project = ( k ) => { const a = RP[ k ], b = RP[ k + 1 ], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot( dx, dz ); return { a, b, dx, dz, l, t: ( ( p.x - a.x ) * dx + ( p.z - a.z ) * dz ) / ( l * l ), off: ( ( p.x - a.x ) * dz - ( p.z - a.z ) * dx ) / l }; };
+	let q = project( flightOn );
+	if ( held ) { if ( q.t > 0.002 && q.t < 0.998 ) held = false; }
+	else if ( q.t > 1 && flightOn < RP.length - 2 ) { flightOn ++; held = true; q = project( flightOn ); }
+	else if ( q.t < 0 && flightOn > 0 ) { flightOn --; held = true; q = project( flightOn ); }
+	else if ( q.t < 0 && flightOn === 0 ) { along = - 1; return 0; } // stepped off its foot
+	const t = Math.max( 0, Math.min( 1, q.t ) ), side = Math.max( - RAMP_WIDTH / 2 + 0.45, Math.min( RAMP_WIDTH / 2 - 0.45, q.off ) );
+	p.x = q.a.x + q.dx * t + q.dz / q.l * side; p.z = q.a.z + q.dz * t - q.dx / q.l * side;
+	along = RL[ flightOn ] + t * q.l;
+	return q.a.y + ( q.b.y - q.a.y ) * t;
 
 };
 let rampY = 0;
@@ -283,21 +294,22 @@ const keep = ( p ) => {
 
 	if ( along >= 0 ) { rampY = onRamp( p ); return p; }
 	// Its foot: a strip 1 m long before its first step.
-	if ( Math.abs( p.x - RP[ 0 ].x ) < RAMP_WIDTH / 2 && p.z < RP[ 0 ].z && p.z > RP[ 0 ].z - 1 ) { along = 0.05; rampY = onRamp( p ); return p; }
+	if ( Math.abs( p.x - RP[ 0 ].x ) < RAMP_WIDTH / 2 && p.z < RP[ 0 ].z && p.z > RP[ 0 ].z - 1 ) { along = 0.05; flightOn = 0; held = false; rampY = onRamp( p ); return p; }
 	const inDoor = Math.abs( p.x ) < 1.25;
 	p.z = Math.max( - Z + 0.75, Math.min( inDoor ? Z + 9.4 : Z - 0.75, p.z ) );
 	p.x = Math.max( - X + 0.75, Math.min( X - 0.75, p.x ) );
 	if ( p.z > Z - 0.75 ) p.x = Math.max( - 1.25, Math.min( 1.25, p.x ) );
 	// The first flight's side: a low wall along it.
-	if ( p.x > RP[ 0 ].x - RAMP_WIDTH / 2 - 0.4 && p.z < RP[ 0 ].z - 1 ) p.x = RP[ 0 ].x - RAMP_WIDTH / 2 - 0.4;
-	for ( const [ x, z, r ] of [ ...POSTS, [ - X, - Z, 1.5 ], [ X, - Z, 1.5 ], [ X, Z, 1.5 ], [ - X, Z, 1.5 ] ] ) { const dx = p.x - x, dz = p.z - z, d = Math.hypot( dx, dz ); if ( d < r ) { const s = r / Math.max( d, 1e-4 ); p.x = x + dx * s; p.z = z + dz * s; } }
+	// The lowest flight's side: its balustrade. Under the others one walks freely, round their columns.
+	if ( p.x > RP[ 0 ].x - RAMP_WIDTH / 2 - 0.4 && p.z < RP[ 0 ].z - 1 && p.z > - 10.5 ) p.x = RP[ 0 ].x - RAMP_WIDTH / 2 - 0.4;
+	for ( const [ x, z, r ] of [ ...POSTS, ...RAMP_POSTS.map( ( q ) => [ q[ 0 ], q[ 1 ], 0.65 ] ), [ - X, - Z, 1.5 ], [ X, - Z, 1.5 ], [ X, Z, 1.5 ], [ - X, Z, 1.5 ] ] ) { const dx = p.x - x, dz = p.z - z, d = Math.hypot( dx, dz ); if ( d < r ) { const s = r / Math.max( d, 1e-4 ); p.x = x + dx * s; p.z = z + dz * s; } }
 	return p;
 
 };
 // The steps are taken smoothly: the eye does not jump 15 cm at each.
 const smoothFloor = ( x, z ) => { const y = along >= 0 ? rampY : Math.abs( z ) > Z ? 0 : floorAt( x, z ); eyeFloor += ( y - eyeFloor ) * ( along >= 0 ? 1 : 0.18 ); return eyeFloor; };
 let fps = null;
-function view( name ) { const v = VIEWS[ name ] ?? VIEWS.steps; if ( fps ) { along = - 1; if ( v.pos[ 1 ] > 3 ) { along = 1e3; let best = 1e9; RP.forEach( ( q, k ) => { const d = q.distanceTo( new THREE.Vector3( v.pos[ 0 ], v.pos[ 1 ] - 1.7, v.pos[ 2 ] ) ); if ( d < best ) { best = d; along = RL[ k ]; } } ); } eyeFloor = along >= 0 ? v.pos[ 1 ] - 1.7 : floorAt( v.pos[ 0 ], v.pos[ 2 ] ); rampY = eyeFloor; fps.look( v.pos, v.look ); } else { camera.position.set( ...v.pos ); controls.target.set( ...v.look ); } }
+function view( name ) { const v = VIEWS[ name ] ?? VIEWS.steps; if ( fps ) { along = - 1; if ( v.pos[ 1 ] > 3 ) { along = 1e3; let best = 1e9; RP.forEach( ( q, k ) => { const d = q.distanceTo( new THREE.Vector3( v.pos[ 0 ], v.pos[ 1 ] - 1.7, v.pos[ 2 ] ) ); if ( d < best ) { best = d; along = RL[ k ]; flightOn = Math.min( k, RP.length - 2 ); held = false; } } ); } eyeFloor = along >= 0 ? v.pos[ 1 ] - 1.7 : floorAt( v.pos[ 0 ], v.pos[ 2 ] ); rampY = eyeFloor; fps.look( v.pos, v.look ); } else { camera.position.set( ...v.pos ); controls.target.set( ...v.look ); } }
 if ( ! params.has( 'orbit' ) ) { controls.enabled = false; fps = createFps( { camera, controls, dom: renderer.domElement, keep, floorAt: smoothFloor } ); }
 view( params.get( 'view' ) ?? 'steps' );
 
@@ -312,7 +324,8 @@ renderer.setAnimationLoop( () => {
 	if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) l.shadow.autoUpdate = false; }
 	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); window.__ix.ready = true; }
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
-	bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 9 );
+	bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 4.5 );
+	bake.layers.glow.gain.value = + ( params.get( 'glow' ) ?? 1 ); // the lantern and the north window
 	clockU.value = clock;
 	setTime( clock );
 	if ( fps ) fps.update( dt );

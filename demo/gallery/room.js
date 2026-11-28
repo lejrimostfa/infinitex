@@ -15,9 +15,14 @@
 //   east      three blind arches, and the ramp's three first flights
 //   north     one great arched window, 7 m by 10.5 m
 //   south     the door, and a low dark corridor to the baths
-//   ramp      a walkway 1.7 m wide: three flights back and forth up the
-//             east wall, then a square spiral up the pyramid's faces to a
-//             belvedere 30 m up, level with the sculpture's shoulder.
+//   ramp      a walkway 1.7 m wide. Three flights up the east wall, the
+//             middle one in a lane of its own beside the two others (so
+//             there is headroom at the landings), then a square spiral up
+//             the pyramid's faces to a belvedere 30 m up, level with the
+//             sculpture's shoulder. A moulded deck on scrolled brackets
+//             and slender columns, a balustrade of turned balusters under
+//             a basalt handrail, an octagonal post with a gilded finial at
+//             every turn.
 //
 // No bare right angle: a basalt skirting with a splayed foot where wall
 // meets floor, a cove where wall meets pyramid, a round column in each
@@ -35,7 +40,11 @@ export const halfAt = ( y ) => ROOM.X * ( ROOM.apex - y ) / ( ROOM.apex - ROOM.H
 // The ramp's middle line: [ x, y, z ] from its foot to the belvedere.
 // On the pyramid the steps overhang: the walkway stands clear of the face at head height, and its deck runs back to the face.
 const RW = 1.7, HEAD = 2.3, hug = ( y ) => halfAt( y + HEAD ) - RW / 2 - 0.05, E = ROOM.X - RW / 2 - 0.25;
-export const RAMP = [ [ E, 0, 10.5 ], [ E, 4.67, - 10.5 ], [ E, 9.33, 10.5 ], [ E, 14, - 10.5 ], [ E, 14, - hug( 14 ) ], [ - hug( 18 ), 18, - hug( 18 ) ], [ - hug( 22 ), 22, hug( 22 ) ], [ hug( 26 ), 26, hug( 26 ) ], [ hug( 30 ), 30, - hug( 30 ) ] ];
+const LANE = E - RW - 0.1, Y1 = 4.67, Y2 = 9.33, TURN = 10.5 + RW / 2, H14 = hug( 14 ), H18 = hug( 18 ), H22 = hug( 22 ), H26 = hug( 26 ), H30 = hug( 30 );
+// The walker's line up it: [ x, y, z ] from its foot to the belvedere.
+export const RAMP = [ [ E, 0, 10.5 ], [ E, Y1, - 10.5 ], [ E, Y1, - TURN ], [ LANE, Y1, - TURN ], [ LANE, Y1, - 10.5 ], [ LANE, Y2, 10.5 ], [ LANE, Y2, TURN ], [ E, Y2, TURN ], [ E, Y2, 10.5 ], [ E, ROOM.H, - 10.5 ], [ E, ROOM.H, - H14 ], [ - H18, 18, - H18 ], [ - H22, 22, H22 ], [ H26, 26, H26 ], [ H30, 30, - H30 ] ];
+// What stands on the floor under it: the columns' feet, [ x, z ].
+export const RAMP_POSTS = [];
 export const RAMP_WIDTH = RW;
 // Windows: centre along the wall, half width, sill, height of the springing, rise of the arch.
 const BAY = { half: 2.5, sill: 1.5, spring: 9.73, rise: 1.9 };
@@ -144,18 +153,40 @@ const square = ( u, h ) => {
 // A band between two [ half width, height ] round that square (8 sides, 6 cuts a side).
 const band = ( a, b, face ) => surface( 48, 1, ( u, v ) => { const [ x, z ] = square( u, a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * v ); return new THREE.Vector3( x, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * v, z ); }, { face } );
 
-// One flight of the ramp from a to b (Vector3 on its middle line): a deck,
-// its under side, and a parapet on the side of the void (`inner`, a level unit vector).
-function flight( a, b, inner, both = false, back = 0 ) {
+// A turned piece on a vertical axis through c: profile [ radius, height ], `sides` round.
+const lathe = ( c, profile, sides = 12 ) => merge( profile.slice( 0, - 1 ).map( ( a, k ) => surface( sides, 1, ( u, v ) => { const r = a[ 0 ] + ( profile[ k + 1 ][ 0 ] - a[ 0 ] ) * v, t = u * 2 * Math.PI; return new THREE.Vector3( c.x + r * Math.cos( t ), c.y + a[ 1 ] + ( profile[ k + 1 ][ 1 ] - a[ 1 ] ) * v, c.z + r * Math.sin( t ) ); }, { face: new THREE.Vector3( c.x, c.y + 0.5, c.z ), away: true } ) ) );
+const moved = ( g, p ) => g.clone().translate( p.x, p.y, p.z );
+const BALUSTER = lathe( new THREE.Vector3(), [ [ 0.07, 0 ], [ 0.07, 0.04 ], [ 0.045, 0.08 ], [ 0.082, 0.2 ], [ 0.088, 0.28 ], [ 0.05, 0.45 ], [ 0.038, 0.57 ], [ 0.055, 0.65 ], [ 0.04, 0.69 ], [ 0.065, 0.73 ], [ 0.065, 0.77 ] ], 10 );
+const POST = lathe( new THREE.Vector3(), [ [ 0.2, 0 ], [ 0.2, 0.12 ], [ 0.16, 0.18 ], [ 0.16, 1.02 ], [ 0.2, 1.08 ], [ 0.2, 1.18 ], [ 0.13, 1.24 ], [ 0.07, 1.27 ] ], 8 );
+const FINIAL = lathe( new THREE.Vector3(), [ [ 0.05, 1.27 ], [ 0.11, 1.33 ], [ 0.135, 1.42 ], [ 0.11, 1.5 ], [ 0.04, 1.56 ], [ 0.02, 1.62 ], [ 0, 1.64 ] ], 12 );
 
-	const n = Math.max( 2, Math.round( a.distanceTo( b ) / 0.8 ) ), T = 0.22, PH = 1.05, PT = 0.14;
-	const at = ( u, side, up ) => a.clone().lerp( b, u ).addScaledVector( inner, side ).setY( a.y + ( b.y - a.y ) * u + up );
-	const strip = ( s0, y0, s1, y1 ) => surface( n, 1, ( u, v ) => at( u, s0 + ( s1 - s0 ) * v, y0 + ( y1 - y0 ) * v ), { face: CENTRE } );
-	const h = RW / 2, parts = [ strip( - h - back, 0, h, 0 ), strip( - h - back, - T, h, - T ), strip( h, - T, h, 0 ), strip( - h - back, - T, - h - back, 0 ) ];
-	const parapet = ( s ) => [ strip( s, 0, s, PH ), strip( s - Math.sign( s ) * PT, 0, s - Math.sign( s ) * PT, PH ), strip( s, PH, s - Math.sign( s ) * PT * 0.5, PH + 0.05 ), strip( s - Math.sign( s ) * PT * 0.5, PH + 0.05, s - Math.sign( s ) * PT, PH ) ];
-	parts.push( ...parapet( h ) );
-	if ( both ) parts.push( ...parapet( - h ) );
-	return merge( parts );
+// The ramp's pieces. A run goes from a to b (Vector3 at deck level on its middle line);
+// `n` is the level unit vector towards the void; widths are measured along it.
+function strips( a, b, n, profile, cells = 0.8 ) {
+
+	const m = Math.max( 1, Math.round( a.distanceTo( b ) / cells ) );
+	return profile.slice( 0, - 1 ).map( ( q, k ) => surface( m, 1, ( u, v ) => a.clone().lerp( b, u ).addScaledVector( n, q[ 0 ] + ( profile[ k + 1 ][ 0 ] - q[ 0 ] ) * v ).setY( a.y + ( b.y - a.y ) * u + q[ 1 ] + ( profile[ k + 1 ][ 1 ] - q[ 1 ] ) * v ), { face: CENTRE } ) );
+
+}
+
+// A deck from side s0 (the wall's) to s1 (the void's): a moulded edge on the void.
+const deck = ( a, b, n, s0, s1 ) => strips( a, b, n, [ [ s0, - 0.22 ], [ s0, 0 ], [ s1 + 0.05, 0 ], [ s1 + 0.07, - 0.04 ], [ s1 + 0.05, - 0.1 ], [ s1, - 0.16 ], [ s1 - 0.03, - 0.22 ], [ s0, - 0.22 ] ] );
+// A balustrade along a line at deck level: a base rail, turned balusters, a handrail. Returns { stone, rail }.
+function balustrade( a, b ) {
+
+	const t = new THREE.Vector3( b.x - a.x, 0, b.z - a.z ).normalize(), n = new THREE.Vector3( t.z, 0, - t.x ), count = Math.max( 1, Math.round( a.distanceTo( b ) / 0.3 ) );
+	const stone = strips( a, b, n, [ [ - 0.1, 0 ], [ - 0.1, 0.1 ], [ - 0.07, 0.13 ], [ 0.07, 0.13 ], [ 0.1, 0.1 ], [ 0.1, 0 ] ] );
+	for ( let i = 0; i < count; i ++ ) stone.push( moved( BALUSTER, a.clone().lerp( b, ( i + 0.5 ) / count ).setY( a.y + ( b.y - a.y ) * ( i + 0.5 ) / count + 0.13 ) ) );
+	return { stone, rail: strips( a, b, n, [ [ - 0.1, 0.9 ], [ - 0.13, 0.95 ], [ - 0.1, 1.02 ], [ 0, 1.06 ], [ 0.1, 1.02 ], [ 0.13, 0.95 ], [ 0.1, 0.9 ], [ - 0.1, 0.9 ] ] ) };
+
+}
+
+// A scrolled bracket under the deck at p (deck level), from the wall's side s0 to the void's s1.
+function bracket( p, t, n, s0, s1 ) {
+
+	const curve = ( u ) => { const s = s0 + ( s1 - 0.12 - s0 ) * u; return [ s, - 0.22 - ( 0.95 * Math.pow( 1 - u, 1.7 ) + 0.1 ) * ( 0.85 + 0.15 * Math.cos( u * Math.PI * 2 ) ) ]; };
+	const at = ( s, y, w ) => p.clone().addScaledVector( n, s ).addScaledVector( t, w ).setY( p.y + y ), W = 0.14;
+	return [ - W, W ].map( ( w ) => surface( 10, 1, ( u, v ) => { const c = curve( u ); return at( c[ 0 ], - 0.22 + ( c[ 1 ] + 0.22 ) * v, w ); }, { face: CENTRE } ) ).concat( surface( 10, 1, ( u, v ) => { const c = curve( u ); return at( c[ 0 ], c[ 1 ], ( v * 2 - 1 ) * W ); }, { face: CENTRE } ) );
 
 }
 
@@ -189,17 +220,52 @@ export function buildGallery() {
 	const fh = halfAt( ROOM.frame ), fy = ROOM.frame, ring = [ band( [ fh, fy ], [ fh - 1.3, fy ], up45 ), band( [ fh - 1.3, fy ], [ fh - 1.4, fy + 0.1 ], up45 ), band( [ fh - 1.4, fy + 0.1 ], [ fh - 1.4, fy + 0.7 ], up45 ), band( [ fh - 1.4, fy + 0.7 ], [ fh, fy + 0.7 ], new THREE.Vector3( 0, 90, 0 ) ) ];
 	const under = ( a, b ) => merge( BEAM.slice( 0, - 1 ).map( ( _, k ) => surface( Math.round( a.distanceTo( b ) / 0.6 ), 1, ( u, v ) => { const p = a.clone().lerp( b, u ), side = new THREE.Vector3( b.z - a.z, 0, a.x - b.x ).normalize(); return p.addScaledVector( side, BEAM[ k ][ 0 ] + ( BEAM[ k + 1 ][ 0 ] - BEAM[ k ][ 0 ] ) * v ).setY( fy + 0.62 + BEAM[ k ][ 1 ] + ( BEAM[ k + 1 ][ 1 ] - BEAM[ k ][ 1 ] ) * v ); }, { face: CENTRE } ) ) );
 	beams.push( under( new THREE.Vector3( - fh, 0, 0 ), new THREE.Vector3( fh, 0, 0 ) ), under( new THREE.Vector3( 0, 0, - fh ), new THREE.Vector3( 0, 0, fh ) ) );
-	// The ramp: each flight's parapet is on the side of the void; a landing at each turn.
-	const R = RAMP.map( ( p ) => new THREE.Vector3( ...p ) ), flights = [];
-	for ( let k = 0; k < R.length - 1; k ++ ) {
+	// The ramp (see RAMP for its line).
+	const V = ( x, y, z ) => new THREE.Vector3( x, y, z ), h = RW / 2, stone = [], rail = [], finials = [], WEST = V( - 1, 0, 0 ), WALL = - h - 0.25;
+	const guard = ( a, b ) => { const g = balustrade( a, b ); stone.push( ...g.stone ); rail.push( ...g.rail ); };
+	const post = ( p ) => { stone.push( moved( POST, p ) ); finials.push( moved( FINIAL, p ) ); };
+	const column = ( x, z, top ) => { stone.push( lathe( V( x, 0, z ), [ [ 0.3, 0 ], [ 0.3, 0.12 ], [ 0.2, 0.3 ], [ 0.17, 0.42 ], [ 0.15, top - 0.62 ], [ 0.2, top - 0.5 ], [ 0.3, top - 0.3 ], [ 0.3, top - 0.22 ] ], 14 ) ); RAMP_POSTS.push( [ x, z ] ); };
+	const brackets = ( a, b, n, s0, s1, every = 2.6, from = 1.5 ) => { const t = b.clone().sub( a ), l = Math.hypot( t.x, t.z ), m = Math.max( 1, Math.round( l / every ) ); t.setY( 0 ).normalize(); for ( let i = 0; i < m; i ++ ) { const p = a.clone().lerp( b, ( i + 0.5 ) / m ); if ( p.y > from ) stone.push( ...bracket( p, t, n, s0, s1 ) ); } };
+	// The east wall: two flights against the wall, one over the other, and between them a flight in the next lane.
+	const f1a = V( E, 0, 10.5 ), f1b = V( E, Y1, - 10.5 ), f2a = V( LANE, Y1, - 10.5 ), f2b = V( LANE, Y2, 10.5 ), f3a = V( E, Y2, 10.5 ), f3b = V( E, H, - 10.5 );
+	stone.push( ...deck( f1a, f1b, WEST, WALL, h ), ...deck( f2a, f2b, WEST, - h, h ), ...deck( f3a, f3b, WEST, WALL, h ) );
+	guard( f1a.clone().addScaledVector( WEST, h - 0.11 ), f1b.clone().addScaledVector( WEST, h - 0.11 ) );
+	guard( f2a.clone().addScaledVector( WEST, h - 0.11 ), f2b.clone().addScaledVector( WEST, h - 0.11 ) );
+	guard( f2a.clone().addScaledVector( WEST, - h + 0.11 ), f2b.clone().addScaledVector( WEST, - h + 0.11 ) );
+	guard( f3a.clone().addScaledVector( WEST, h - 0.11 ), f3b.clone().addScaledVector( WEST, h - 0.11 ) );
+	brackets( f1a, f1b, WEST, WALL, h ); brackets( f3a, f3b, WEST, WALL, h );
+	for ( const u of [ 0.12, 0.34, 0.56, 0.78, 0.97 ] ) { const p = f2a.clone().lerp( f2b, u ); column( p.x, p.z, p.y ); }
+	// The two landings across both lanes, a balustrade on their open sides.
+	const lanes = ( E + LANE ) / 2, half = ( E - LANE ) / 2 + h;
+	for ( const [ y, z, d ] of [ [ Y1, - 10.5, - 1 ], [ Y2, 10.5, 1 ] ] ) {
 
-		const a = R[ k ], b = R[ k + 1 ], mid = a.clone().lerp( b, 0.5 ), inner = new THREE.Vector3( - mid.x, 0, - mid.z );
-		// Along a wall or a face the void is towards the hall's axis, across the flight.
-		const along = new THREE.Vector3( b.x - a.x, 0, b.z - a.z ).normalize(); inner.addScaledVector( along, - inner.dot( along ) ).normalize();
-		const back = a.y >= H - 0.01 && b.y > a.y ? ROOM.X * HEAD / ( ROOM.apex - H ) + 0.1 : 0; // the deck's reach back to the face
-		flights.push( flight( a, b, inner, false, back ) );
-		// A square landing under each turn.
-		flights.push( flight( b.clone().addScaledVector( along, - RW / 2 ), b.clone().addScaledVector( along, RW / 2 + ( back ? 0.9 : 0 ) ), inner, false, back ) );
+		stone.push( ...deck( V( lanes, y, z ), V( lanes, y, z + d * RW ), WEST, - half - 0.25, half ) );
+		guard( V( lanes - half + 0.11, y, z ), V( lanes - half + 0.11, y, z + d * ( RW - 0.11 ) ) );
+		guard( V( lanes - half + 0.11, y, z + d * ( RW - 0.11 ) ), V( E + h, y, z + d * ( RW - 0.11 ) ) );
+		post( V( lanes - half + 0.11, y, z + d * ( RW - 0.11 ) ) ); post( V( lanes - half + 0.11, y, z ) ); post( V( E - h + 0.11, y, z ) );
+		column( lanes - half + 0.3, z + d * ( RW - 0.3 ), y ); column( lanes - half + 0.3, z + d * 0.2, y );
+
+	}
+
+	post( f1a.clone().addScaledVector( WEST, h - 0.11 ) );
+	// The landing at the walls' top, then the square spiral: each flight hugs a face of the pyramid, its deck run back to the face.
+	const back = ROOM.X * HEAD / ( ROOM.apex - H ) + 0.12, l3 = V( E, H, - H14 - h );
+	stone.push( ...deck( f3b, l3, WEST, WALL, h ) );
+	guard( f3b.clone().addScaledVector( WEST, h - 0.11 ), V( E - h + 0.11, H, - H14 + h - 0.11 ) );
+	post( V( E - h + 0.11, H, - H14 + h - 0.11 ) );
+	const turns = [ V( E, H, - H14 ), V( - H18, 18, - H18 ), V( - H22, 22, H22 ), V( H26, 26, H26 ), V( H30, 30, - H30 ) ];
+	for ( let k = 0; k < turns.length - 1; k ++ ) {
+
+		const a = turns[ k ], b = turns[ k + 1 ], t = V( b.x - a.x, 0, b.z - a.z ).normalize(), mid = a.clone().lerp( b, 0.5 ), n = V( - mid.x, 0, - mid.z );
+		n.addScaledVector( t, - n.dot( t ) ).normalize();
+		const last = k === turns.length - 2, end = b.clone().addScaledVector( t, last ? h + 1.4 : h );
+		stone.push( ...deck( a.clone().addScaledVector( t, k ? - h : h ), end, n, - h - back, h ) );
+		const g0 = a.clone().addScaledVector( t, h - 0.11 ).addScaledVector( n, h - 0.11 ), g1 = ( last ? end.clone().addScaledVector( t, - 0.11 ) : b.clone().addScaledVector( t, - h + 0.11 ) ).addScaledVector( n, h - 0.11 );
+		g0.y = a.y + ( b.y - a.y ) * ( h - 0.11 ) / a.distanceTo( b ); g1.y = last ? b.y : b.y - ( b.y - a.y ) * ( h - 0.11 ) / a.distanceTo( b );
+		guard( g0, g1 ); post( g1 );
+		brackets( a, b, n, - h - back, h, 3 );
+		// The belvedere: a balustrade across its end too.
+		if ( last ) { const e0 = g1.clone().addScaledVector( n, - 2 * h + 0.22 - back ); guard( g1, e0 ); post( e0 ); }
 
 	}
 
@@ -221,7 +287,7 @@ export function buildGallery() {
 		steps: merge( profile.slice( 0, - 1 ).map( ( a, k ) => turnedRound( a, profile[ k + 1 ] ) ) ),
 		basin: turnedRound( [ STEPS[ STEPS.length - 1 ][ 0 ] - 0.004, - basin.depth ], [ 0, - basin.depth ], 14 ),
 		walls: merge( [ wall( 'west', BAYS ), wall( 'east', BAYS ), wall( 'north', [ APSE ], 0.3 ), wall( 'south', [ DOOR ], 0.3 ) ] ),
-		pyramid: merge( steps ), hanger: merge( ring ), ramp: merge( flights ),
+		pyramid: merge( steps ), hanger: merge( ring ), ramp: merge( stone ), handrail: merge( rail ), finials: merge( finials ),
 		skirting: merge( [ skirt( 'west', - Z, Z ), skirt( 'east', - Z, Z ), skirt( 'north', - X, X ), skirt( 'south', - X, - DOOR.half - 0.34 ), skirt( 'south', DOOR.half + 0.34, X ) ] ),
 		cove: merge( [ 'west', 'east', 'north', 'south' ].map( ( n ) => run( n, - WALLS[ n ].half, WALLS[ n ].half, COVE ) ) ),
 		pilasters: merge( pilasters ), capitals: merge( capitals ), frames: merge( frames ), linings: merge( linings ), beams: merge( beams ),

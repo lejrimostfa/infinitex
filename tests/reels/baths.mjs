@@ -1,7 +1,7 @@
 // The baths showcase (tests/reel.mjs): a walk from the dark vestibule into
 // the hall, the dome and its glass fish, the paintings, then up to the
 // aquarium's glass, where the whale comes out of the blue and passes.
-// No captions: the title card, the walk, the link.
+// No captions: the title card, then the walk.
 //
 // The camera is driven as a walker is: where the feet are, and where the
 // head turns (a heading and a tilt, each eased on its own). Aiming at a
@@ -13,9 +13,9 @@
 // The path keeps to the floor a walker can stand on: round the pool, clear
 // of the columns, then along the glass at arm's length. Under 1.6 m/s.
 export const url = '/thermes.html?fullres&nofly';
-export const seconds = Number( process.env.REEL_SECONDS ?? 86 );
+export const seconds = Number( process.env.REEL_SECONDS ?? 84 );
 export const title = { text: 'Infinitex', sub: 'The baths', seconds: 4 };
-export const end = { text: 'github.com/lejrimostfa/infinitex', sub: 'Open source, MIT. Runs in the browser.', seconds: 4 };
+// No end card: the film goes on into the gallery (tests/reels/gallery.mjs), which carries the link.
 export const captions = [];
 
 export function setup( ix ) {
