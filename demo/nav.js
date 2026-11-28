@@ -11,9 +11,7 @@ const PAGES = [
 	[ 'aquarium.html', 'Water' ],
 	[ 'livingroom.html', 'Room' ],
 	[ 'beach.html', 'Beach' ],
-	[ 'thermes.html', 'Temple' ],
-	[ 'gallery.html', 'Gallery' ],
-	[ 'temple.html', 'Temple walk' ], // both rooms and the corridor between them
+	[ 'temple.html', 'Temple' ], // the baths, the gallery and the corridor between them. Each room alone: thermes.html, gallery.html (not in the menu)
 ];
 const REPO = 'https://github.com/lejrimostfa/infinitex';
 
@@ -36,9 +34,10 @@ style.textContent = css;
 document.head.appendChild( style );
 
 const here = ( ( p ) => p === 'index.html' ? 'character.html' : p )( location.pathname.split( '/' ).pop() || 'index.html' ); // both knit pages light Knit
+const lit = here === 'thermes.html' || here === 'gallery.html' ? 'temple.html' : here; // a room alone lights Temple
 const nav = document.createElement( 'nav' );
 nav.id = 'ix-nav';
-nav.innerHTML = PAGES.map( ( [ href, label ] ) => `<a href="${ href }"${ href === here ? ' class="on"' : '' }>${ label }</a>` ).join( '' )
+nav.innerHTML = PAGES.map( ( [ href, label ] ) => `<a href="${ href }"${ href === lit ? ' class="on"' : '' }>${ label }</a>` ).join( '' )
 	+ `<a href="${ REPO }" target="_blank" rel="noopener">GitHub</a>`;
 document.body.appendChild( nav );
 

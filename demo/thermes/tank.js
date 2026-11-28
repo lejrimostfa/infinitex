@@ -59,12 +59,17 @@ const waterPath = () => {
 
 // `haze`: the share of the water's veil this thing takes (under 1: it stays
 // readable further off, as a pale animal does against dark water). `gain`: its own brightness.
-// `shadowed`: it lies under the whale's path and takes its shadow.
-export function tankMaterial( base, { caustics = 1, side = THREE.FrontSide, haze = 1, gain = 1, shadowed = false } = {} ) {
+// `shadowed`: it lies under the whale's path and takes its shadow. `colour`: the share of the
+// lamps' white light it takes near the glass (0: the sea's light only).
+export function tankMaterial( base, { caustics = 1, side = THREE.FrontSide, haze = 1, gain = 1, shadowed = false, colour = 0 } = {} ) {
 
 	const m = new THREE.MeshBasicNodeMaterial( { side } );
 	const depth = max( float( TANK.level ).sub( positionWorld.y ), 0 );
-	const sun = exp( depth.mul( vec3( 0.13, 0.05, 0.03 ) ).negate() ).mul( 1.5 ).mul( exp( inward().mul( - 1.2 ) ) );
+	let sun = exp( depth.mul( vec3( 0.13, 0.05, 0.03 ) ).negate() ).mul( 1.5 ).mul( exp( inward().mul( - 1.2 ) ) );
+	// The display's lamps over the glass: white light on what lives near it. The sea took the
+	// red out of the daylight on its way down. So a thing lit by the lamps has its colours
+	// back, at the same brightness; further into the tank only the sea's blue is left.
+	if ( colour > 0 ) sun = mix( sun, vec3( 1.08, 0.96, 0.8 ).mul( sun.dot( vec3( 0.2126, 0.7152, 0.0722 ) ) ), exp( positionWorld.xz.length().sub( HALL.R ).max( 0 ).div( - 18 ) ).mul( colour ) );
 	const facing = normalWorld.y.mul( 0.5 ).add( 0.5 );
 	// The net of light wraps round a body: full on its back, fading down its flanks.
 	let lit = sun.mul( facing.mul( 0.85 ).add( 0.22 ) ).mul( caustic( positionWorld ).mul( facing.pow( 1.5 ) ).mul( caustics ).add( 1 ) );

@@ -70,7 +70,9 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 	const m4 = new THREE.Matrix4(), here = new THREE.Vector3(), ahead = new THREE.Vector3(), q = new THREE.Quaternion(), look = new THREE.Matrix4(), up = new THREE.Vector3( 0, 1, 0 ), one = new THREE.Vector3( 1, 1, 1 ), side = new THREE.Vector3();
 
 	// loop: [ centre x offset, y, z offset, radius x, radius z ]; arc: share of the loop the school fills.
-	function school( { count, length, colour, colour2, loop, period, arc, spread, seed, beat, ray = false } ) {
+	// fin: the colour of the tail and the fins. stripe: a line of that colour along the upper flank.
+	// bars: so many pale bars across the body. Without them the fish is of one colour.
+	function school( { count, length, colour, colour2, loop, period, arc, spread, seed, beat, ray = false, fin = null, stripe = null, bars = 0 } ) {
 
 		const tint = hash( float( instanceIndex ).add( seed ) );
 		// Darker on the back, pale on the belly (countershading), a sheen that varies from fish to fish.
@@ -86,8 +88,16 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 		const onBody = smoothstep( float( 0.2 ), float( 0.29 ), sz ).oneMinus();
 		const flank = smoothstep( float( 0.012 ), float( 0.03 ), sy.sub( 0.03 ).abs() ).mul( 0.3 ).add( 0.7 );
 		const eye = vec2( sz.sub( 0.31 ), sy.sub( 0.045 ) ).length();
-		const skin = mix( vec3( 0.02 ), mix( vec3( 0.85, 0.8, 0.6 ), base.mul( mix( float( 1 ), scale.mul( flank ), onBody ) ), smoothstep( float( 0.036 ), float( 0.044 ), eye ) ), smoothstep( float( 0.02 ), float( 0.027 ), eye ) );
-		const material = tankMaterial( ray ? base : skin, { caustics: 1.2, side: THREE.DoubleSide } );
+		// Its markings. The body is a spindle 0.39 long each way and 0.15 high at its middle: what is
+		// beyond that outline is a fin, what is behind it the tail.
+		const sx = positionGeometry.x.div( length ), outline = sz.div( 0.39 ).pow( 2 ).oneMinus().max( 0 ).sqrt().mul( 0.15 );
+		const onFin = smoothstep( float( - 0.31 ), float( - 0.36 ), sz ).max( smoothstep( float( 0.0 ), float( 0.012 ), sy.abs().sub( outline ) ) ).max( smoothstep( float( 0.082 ), float( 0.092 ), sx.abs() ) );
+		let coat = base.mul( mix( float( 1 ), scale.mul( flank ), onBody ) );
+		if ( bars ) coat = mix( coat, vec3( 0.9, 0.88, 0.8 ).mul( scale ), smoothstep( float( 0.07 ), float( 0.1 ), sz.mul( bars * 1.8 ).add( 0.5 ).fract().sub( 0.5 ).abs() ).oneMinus().mul( smoothstep( float( 0.3 ), float( 0.24 ), sz.abs() ) ) );
+		if ( stripe ) coat = mix( coat, vec3( ...stripe ).mul( scale ), smoothstep( float( 0.05 ), float( 0.065 ), sy ).mul( smoothstep( float( 0.115 ), float( 0.1 ), sy ) ) );
+		if ( fin ) coat = mix( coat, vec3( ...fin ).mul( tint.mul( 0.3 ).add( 0.85 ) ), onFin );
+		const skin = mix( vec3( 0.02 ), mix( vec3( 0.85, 0.8, 0.6 ), coat, smoothstep( float( 0.036 ), float( 0.044 ), eye ) ), smoothstep( float( 0.02 ), float( 0.027 ), eye ) );
+		const material = tankMaterial( ray ? base : skin, { caustics: 1.2, side: THREE.DoubleSide, colour: ray ? 0 : 1 } );
 		// The beat: the body swings sideways, more towards the tail.
 		const back = positionGeometry.z.div( length ).negate().add( 0.3 ).clamp( 0, 1 );
 		const swing = sin( time.mul( beat ).add( tint.mul( 40 ) ).add( positionGeometry.z.mul( 5 / length ) ) ).mul( back.mul( back ) ).mul( length * 0.16 );
@@ -143,16 +153,16 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 	}
 
 	// Loops are ellipses round a point 9 m behind the middle of the glass: the whale's path cuts through them.
-	// Silver fish, a big loose school in the open water.
-	school( { count: 420, length: 0.7, colour: [ 0.6, 0.68, 0.72 ], colour2: [ 0.3, 0.35, 0.4 ], loop: [ - 2, 3.2, 0, 13, 4.5 ], period: 58, arc: 0.3, spread: [ 1.6, 1.4 ], seed: 3, beat: 8 } );
-	// Golden fish, low over the corals, slower, the other way round.
-	school( { count: 180, length: 0.5, colour: [ 0.95, 0.6, 0.12 ], colour2: [ 0.3, 0.1, 0 ], loop: [ 6, 0.6, - 1, 8, 4 ], period: - 70, arc: 0.35, spread: [ 1.6, 1.0 ], seed: 7, beat: 10 } );
-	// Blue fish, a tight ball that turns in a small circle high up.
-	school( { count: 160, length: 0.4, colour: [ 0.15, 0.4, 0.95 ], colour2: [ 0.1, 0.2, 0.3 ], loop: [ - 9, 19.5, - 1, 3.4, 2.6 ], period: 34, arc: 0.9, spread: [ 1.1, 1.2 ], seed: 11, beat: 12 } );
-	// Striped red fish in the sea grass, by the glass.
-	school( { count: 140, length: 0.34, colour: [ 0.85, 0.2, 0.14 ], colour2: [ 0.4, 0.3, 0.2 ], loop: [ - 4, 0.3, - 3.5, 10, 2 ], period: 52, arc: 0.5, spread: [ 0.9, 0.5 ], seed: 13, beat: 13 } );
+	// Fusiliers, a big loose school in the open water: silver blue, a yellow line along the back, a yellow tail.
+	school( { count: 420, length: 0.7, colour: [ 0.5, 0.64, 0.8 ], colour2: [ 0.2, 0.32, 0.45 ], stripe: [ 0.88, 0.72, 0.2 ], fin: [ 0.86, 0.68, 0.2 ], loop: [ - 2, 3.2, 0, 13, 4.5 ], period: 58, arc: 0.3, spread: [ 1.6, 1.4 ], seed: 3, beat: 8 } );
+	// Orange fish with violet fins, low over the corals, slower, the other way round.
+	school( { count: 180, length: 0.5, colour: [ 0.98, 0.5, 0.1 ], colour2: [ 0.4, 0.1, 0.1 ], fin: [ 0.7, 0.3, 0.62 ], loop: [ 6, 0.6, - 1, 8, 4 ], period: - 70, arc: 0.35, spread: [ 1.6, 1.0 ], seed: 7, beat: 10 } );
+	// Blue fish with a yellow tail, a tight ball that turns in a small circle high up.
+	school( { count: 160, length: 0.4, colour: [ 0.12, 0.34, 0.95 ], colour2: [ 0.1, 0.2, 0.3 ], fin: [ 0.98, 0.82, 0.12 ], loop: [ - 9, 19.5, - 1, 3.4, 2.6 ], period: 34, arc: 0.9, spread: [ 1.1, 1.2 ], seed: 11, beat: 12 } );
+	// Red fish with pale bars in the sea grass, by the glass.
+	school( { count: 140, length: 0.34, colour: [ 0.9, 0.2, 0.1 ], colour2: [ 0.4, 0.25, 0.1 ], bars: 3, fin: [ 0.95, 0.45, 0.12 ], loop: [ - 4, 0.3, - 3.5, 10, 2 ], period: 52, arc: 0.5, spread: [ 0.9, 0.5 ], seed: 13, beat: 13 } );
 	// A few large hunters patrolling.
-	school( { count: 9, length: 2.4, colour: [ 0.3, 0.36, 0.42 ], colour2: [ 0.2, 0.2, 0.2 ], loop: [ 0, 2.6, - 1, 17, 6 ], period: - 96, arc: 0.5, spread: [ 1.5, 2 ], seed: 17, beat: 4 } );
+	school( { count: 9, length: 2.4, colour: [ 0.3, 0.36, 0.42 ], colour2: [ 0.2, 0.2, 0.2 ], fin: [ 0.6, 0.52, 0.2 ], loop: [ 0, 2.6, - 1, 17, 6 ], period: - 96, arc: 0.5, spread: [ 1.5, 2 ], seed: 17, beat: 4 } );
 	// Manta rays, gliding along the glass.
 	school( { count: 5, length: 4.2, colour: [ 0.16, 0.18, 0.22 ], colour2: [ 0.3, 0.3, 0.3 ], loop: [ 3, 19.5, - 2.5, 15, 3 ], period: 120, arc: 0.6, spread: [ 1.2, 1.2 ], seed: 23, beat: 1.5, ray: true } );
 
@@ -212,7 +222,7 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 		for ( let i = 0; i < P.count; i ++ ) { v.fromBufferAttribute( P, i ); v.multiplyScalar( 1 + 0.16 * Math.sin( v.x * 5 ) * Math.sin( v.y * 4 + 1 ) + 0.1 * Math.sin( v.z * 9 ) ); P.setXYZ( i, v.x, Math.max( - 0.2, v.y ) * 0.7, v.z ); }
 		head.computeVertexNormals();
 		const pick = hash( id.add( 31 ) ), warm = vec3( 0.85, 0.3, 0.32 ).mix( vec3( 0.95, 0.6, 0.2 ), smoothstep( float( 0.25 ), float( 0.3 ), pick ) ).mix( vec3( 0.55, 0.3, 0.75 ), smoothstep( float( 0.55 ), float( 0.6 ), pick ) ).mix( vec3( 0.85, 0.8, 0.35 ), smoothstep( float( 0.8 ), float( 0.85 ), pick ) );
-		const coral = tankMaterial( warm.mul( mx_worley_noise_float( positionWorld.mul( 7 ) ).mul( 0.7 ).add( 0.45 ) ), { caustics: 1.2, shadowed: true } );
+		const coral = tankMaterial( warm.mul( mx_worley_noise_float( positionWorld.mul( 7 ) ).mul( 0.7 ).add( 0.45 ) ), { caustics: 1.2, shadowed: true, colour: 1 } );
 		const CORAL = 320, reef = new THREE.InstancedMesh( head, coral, CORAL );
 		reef.frustumCulled = false;
 		for ( let i = 0; i < CORAL; i ++ ) { spot( 1.2, 16 ); const sz = 0.35 + rnd() * rnd() * 1.5; m4.compose( here, q.setFromEuler( e.set( 0, rnd() * 6.28, 0 ) ), one.set( sz * ( 0.8 + rnd() * 0.5 ), sz * ( 0.6 + rnd() * 0.8 ), sz ) ); reef.setMatrixAt( i, m4 ); }
