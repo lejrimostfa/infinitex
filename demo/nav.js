@@ -49,7 +49,7 @@ note.innerHTML = '<span class="progress">Compiling the materials on your GPU…<
 		: here === 'cubes.html' && ! location.search.includes( 'family' )
 			? 'The cubes light up as they compile. Scroll to zoom, drag to orbit.'
 			: here === 'thermes.html'
-				? 'The light is baked first, about half a minute. Click to look around, WASD or ZQSD to walk, V to fly the mosquito.'
+				? 'The light is baked first, about half a minute. Click to look around, WASD or ZQSD to walk, V to fly the bee.'
 				: 'The first visit takes a few seconds. Scroll to zoom, drag to orbit.' ) + '</small>';
 document.body.appendChild( note );
 

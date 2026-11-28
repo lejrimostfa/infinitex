@@ -18,7 +18,7 @@ State on 2026-11-28. This file replaces the plan of 2026-11-27, which described 
 
 - The whale waits out of sight and sets off when the visitor walks up to the glass.
 - What lives in the tank answers it: a shadow on the sand, marine snow dragged along, a bubble trail, fish that dive or rise, kelp laid over.
-- Walk it like a first-person game. V boards a mosquito.
+- Walk it like a first-person game. V boards a bee.
 
 ## The gallery (`gallery.html`, `demo/gallery.js`, `demo/gallery/room.js`)
 

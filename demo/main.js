@@ -1,7 +1,7 @@
 // Knit demo: a mannequin in a knitted sweater, with fuzz shells.
 // Panel, stats, SSAO, film and the loop live in app.js.
 // URL flags: ?webgl (WebGL2 backend), ?nofuzz, ?film (recorder mode),
-// ?nofly (no mosquito). The mosquito (vehicles/mosquito.js) hovers in
+// ?nofly (no bee). The bee (vehicles/bee.js) hovers in
 // front of the chest, off the film's path; V or the panel button flies it (flyer.js, flyhud.js).
 
 import './nav.js';
@@ -10,8 +10,8 @@ import { createScene } from './scene.js';
 import { createFilm } from './film.js';
 import { startApp } from './app.js';
 import { addCharacterPicker } from './charpick.js';
-import { createMosquito } from './vehicles/mosquito.js';
-import { createFlyer } from './flyer.js';
+import { createBee } from './vehicles/bee.js';
+import { createFlyer, BEE_FLIGHT } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
 
 const params = new URLSearchParams( location.search );
@@ -38,13 +38,13 @@ ctx.gate.ix = ix;
 let vehicle = null;
 if ( ! params.has( 'film' ) && ! params.has( 'nofly' ) ) {
 
-	const mosquito = createMosquito();
-	scene.add( mosquito.group );
-	ctx.gate.hide.push( mosquito.group );
-	vehicle = createFlyer( { vehicle: mosquito, camera, controls: ctx.controls, dom: ctx.renderer.domElement,
-		home: new ctx.THREE.Vector3( - 0.1, 1.36, 0.3 ), options: { name: 'mosquito', maxSpeed: 0.15, near: 1.2, turnRate: 1.8 } } ); // slow: it is 6 mm long
+	const bee = createBee();
+	scene.add( bee.group );
+	ctx.gate.hide.push( bee.group );
+	vehicle = createFlyer( { vehicle: bee, camera, controls: ctx.controls, dom: ctx.renderer.domElement,
+		home: new ctx.THREE.Vector3( - 0.1, 1.36, 0.3 ), options: { ...BEE_FLIGHT } } ); // slow: it is 6.5 mm long
 	vehicle.yaw = Math.PI; // facing the chest: boarding shows the sweater ahead
-	addFlyHud( vehicle, { label: 'the mosquito' } );
+	addFlyHud( vehicle, { label: 'the bee' } );
 
 }
 

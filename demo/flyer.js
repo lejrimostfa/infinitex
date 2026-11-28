@@ -19,6 +19,14 @@
 //             camera walk does (walk.js): across the room at maxSpeed,
 //             along a stitch at a crawl. Never closer than the body radius
 //   chase     the camera follows behind (chase.js)
+//   sway      a living thing never hangs still (the bee: sway 1): while
+//             it hovers the body drifts sideways, bobs and rocks a little,
+//             in shares of its radius; the drift fades as it gains speed.
+//             Only the shown body moves: the path, the collisions and the
+//             camera keep the steady position
+//   reach     a vehicle with wantsReach (the bee) is told how close the
+//             surface under its nose is, 0 to 1: pose( t, flight, beat,
+//             { reach } ). It spreads its legs to land
 //   bounds    { min, max } (Vector3): a box the vehicle stays in (the toy
 //             submarine keeps under the water of its tank)
 // While flying, the orbit controls and the camera walk hold still (app.js
@@ -41,8 +49,13 @@ export const FLYER_DEFAULTS = Object.freeze( {
 	gears: [ 0.3, 1, 2.5 ], // shares of maxSpeed: slow, medium, fast (Shift cycles)
 	chase: 0.03, chaseMin: 0.008, chaseMax: 0.6, chaseLift: 0.3,
 	plane: true, bank: 0.7, nose: 0.3, tilt: 0.15, // nose: share of the aim a helicopter body shows
+	sway: 0, // hover drift, in shares of the radius (0: a machine)
 	bounds: null,
 } );
+
+// The bee of the demos (vehicles/bee.js): slow, it is 6.5 mm long; it
+// drifts while it hovers.
+export const BEE_FLIGHT = Object.freeze( { name: 'bee', maxSpeed: 0.15, minSpeed: 0.003, near: 1.5, turnRate: 2, chase: 0.04, chaseMin: 0.01, chaseMax: 0.8, sway: 1 } );
 
 export function createFlyer( { vehicle, camera, controls, dom, collider = null, home, options = {} } ) {
 
@@ -51,7 +64,7 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 	const emit = ( type, extra = {} ) => bus.dispatchEvent( new CustomEvent( type, { detail: { name: o.name, ...extra } } ) );
 	const { group } = vehicle;
 	const pos = home.clone(), vel = new THREE.Vector3();
-	let yaw = 0, aim = 0, pitch = 0, roll = 0, active = false, gear = 1; // aim: the nose angle the keys set, radians up; gear: the top speed, medium to start
+	let yaw = 0, aim = 0, pitch = 0, roll = 0, active = false, gear = 1, calm = 1, reach = 0; // aim: the nose angle the keys set, radians up; gear: the top speed, medium to start
 
 	// The kit's BVH collider (collide.js), set here or later by app.js.
 	bus.collider = collider ?? null;
@@ -163,6 +176,8 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 		const forward = vel.dot( fwd ) / o.maxSpeed * o.tilt * ( o.plane ? 1 - share : 1 );
 		roll += ( ( strafe * 0.6 - turn ) * o.bank * Math.max( share, 0.3 ) - roll ) * k; // into the turn, and toward a sideways move
 		pitch += ( - aim * ( o.plane ? 1 : o.nose ) + forward - pitch ) * k;
+		// How close the surface under the nose is: 1 at two radii, 0 at ten.
+		if ( vehicle.wantsReach ) reach = 1 - THREE.MathUtils.smoothstep( ahead( pos, fwd, vehicle.radius * 12 ), vehicle.radius * 2, vehicle.radius * 10 );
 		return share;
 
 	}
@@ -176,13 +191,27 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 			flight = fly( dt );
 			chase.follow( dt, pos, yaw, aim, vel.lengthSq() > 1e-6 );
 
-		} else pos.copy( home );
+		} else { pos.copy( home ); reach = 0; }
 
 		group.position.copy( pos );
 		const hovering = active || o.idle === 'hover';
-		if ( ! active && hovering ) group.position.y += Math.sin( t * 2.3 ) * vehicle.radius * 0.4; // a hover bob
-		group.rotation.set( pitch, yaw, roll, 'YXZ' );
-		vehicle.pose( t, flight, hovering ? 1 : 0 );
+		let rock = 0, nod = 0, veer = 0;
+		if ( o.sway > 0 && hovering ) {
+
+			// Two slow sines each way: it never repeats to the eye.
+			calm += ( ( 1 - flight ) * ( 1 - 0.6 * reach ) - calm ) * ( 1 - Math.exp( - dt * 2 ) );
+			const r = vehicle.radius * o.sway, c = Math.cos( yaw ), s = Math.sin( yaw );
+			const sideways = Math.sin( t * 0.95 ) * 0.5 * calm, along = Math.sin( t * 0.61 + 0.7 ) * 0.22 * calm;
+			group.position.x += ( - c * sideways + s * along ) * r;
+			group.position.z += ( s * sideways + c * along ) * r;
+			group.position.y += ( Math.sin( t * 1.9 ) * 0.3 + Math.sin( t * 3.1 + 1.3 ) * 0.1 ) * ( 0.35 + 0.65 * calm ) * r;
+			rock = Math.sin( t * 0.95 ) * 0.07 * calm + Math.sin( t * 2.3 ) * 0.012;
+			nod = Math.sin( t * 1.9 + 0.9 ) * 0.035 * calm;
+			veer = Math.sin( t * 0.95 + 0.5 ) * 0.06 * calm;
+
+		} else if ( ! active && hovering ) group.position.y += Math.sin( t * 2.3 ) * vehicle.radius * 0.4; // a hover bob
+		group.rotation.set( pitch + nod, yaw + veer, roll + rock, 'YXZ' );
+		vehicle.pose( t, flight, hovering ? 1 : 0, { reach } );
 
 	};
 

@@ -4,14 +4,14 @@
 // ?c=<name> picks demo/characters/<name>.js (default: riveraine, the one
 // published; the others stay on the author's disk).
 // URL flags: ?webgl, ?nofuzz, ?noao, ?film, ?fly (flyover film), ?nofly
-// (no mosquito), ?stop=<stop>, ?noknit (original look).
-// The tiger mosquito hovers in front of the knit sleeve; V or
+// (no bee), ?stop=<stop>, ?noknit (original look).
+// The bee hovers in front of the knit sleeve; V or
 // the panel button flies it (flyer.js, flyhud.js).
 
 import * as THREE from 'three/webgpu';
 import { buildCharacter } from './charbuild.js';
-import { createMosquito } from './vehicles/mosquito.js';
-import { createFlyer } from './flyer.js';
+import { createBee } from './vehicles/bee.js';
+import { createFlyer, BEE_FLIGHT } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
 import './nav.js';
 import { createStage } from './scene.js';
@@ -97,23 +97,23 @@ const film = params.has( 'fly' ) && cfg.flyover ? createFlyover( {
 controls.target.set( ...cfg.view.target );
 camera.position.set( ...cfg.view.camera );
 
-// The mosquito, in front of the left knit sleeve, facing it (the leather
+// The bee, in front of the left knit sleeve, facing it (the leather
 // apron covers the chest). Not in the
 // films (?film, ?fly): their shots stay as they were.
 let vehicle = null;
 if ( ! params.has( 'film' ) && ! params.has( 'fly' ) && ! params.has( 'nofly' ) ) {
 
-	const mosquito = createMosquito();
-	scene.add( mosquito.group );
+	const bee = createBee();
+	scene.add( bee.group );
 	// The upper arm as posed by the idle loop (the bind pose has the arms out).
 	mixer.setTime( 0 );
 	gltf.scene.updateMatrixWorld( true );
 	const at = ( n ) => gltf.scene.getObjectByName( n ).getWorldPosition( new THREE.Vector3() );
 	const sleeve = at( 'LeftArm' ).lerp( at( 'LeftForeArm' ), 0.5 );
-	vehicle = createFlyer( { vehicle: mosquito, camera, controls, dom: ctx.renderer.domElement,
-		home: sleeve.clone().add( V( 0, 0, 0.2 ) ), options: { name: 'mosquito', maxSpeed: 0.15, near: 1.2, turnRate: 1.8 } } );
+	vehicle = createFlyer( { vehicle: bee, camera, controls, dom: ctx.renderer.domElement,
+		home: sleeve.clone().add( V( 0, 0, 0.2 ) ), options: { ...BEE_FLIGHT } } );
 	vehicle.yaw = Math.PI; // facing the chest
-	addFlyHud( vehicle, { label: 'the mosquito' } );
+	addFlyHud( vehicle, { label: 'the bee' } );
 
 }
 const app = startApp( {
