@@ -11,8 +11,11 @@
 //   ?nogi   no SSGI bounce light; ?notaa  no TRAA (src/camera/post.js)
 //   ?nofly  no bee. Without it, a honeybee hovers over the fruit bowl; V or
 //           the button at the bottom right flies it (flyer.js, flyhud.js)
-// window.__ix: renderer, scene, camera, controls, kit, view( name ), setTime( s ), ready.
-// Event bus: none of its own, a viewing page. The nav (nav.js) waits for __ix.ready.
+//   ?tour   plays the tour at load. Its button (Play the tour) sits above the
+//           bee's: a flight round the room, then close shots (tours/room.js)
+// window.__ix: renderer, scene, camera, controls, kit, view( name ), setTime( s ), tour, ready.
+// Event bus: none of its own, a viewing page. The nav (nav.js) waits for __ix.ready;
+// the tour sends 'benchDone' on window at its end (bench.js).
 
 import * as THREE from 'three/webgpu';
 import { positionWorldDirection, vec2, vec3, mix, smoothstep, float, pow, max, uv } from 'three/tsl';
@@ -32,6 +35,8 @@ import { createBee } from './vehicles/bee.js';
 import { streamMaterials } from './warmup.js';
 import { createFlyer, BEE_FLIGHT } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
+import { addTour } from './tour.js';
+import { TOUR } from './tours/room.js';
 
 const params = new URLSearchParams( location.search );
 const ctx = await createStage( { forceWebGL: params.has( 'webgl' ) } );
@@ -225,6 +230,7 @@ if ( ! params.has( 'nofly' ) ) {
 
 const stats = createStats( { renderer, camera, adaptive, post, backend: params.has( 'webgl' ) ? 'WebGL2' : 'WebGPU' } );
 let clock = 0, last = performance.now();
+let touring = false; // the tour holds the camera: the walk, the controls and the bee let go
 renderer.setAnimationLoop( () => {
 
 	const now = performance.now();
@@ -233,11 +239,12 @@ renderer.setAnimationLoop( () => {
 	last = now;
 	setTime( clock );
 	lavaFx?.update( dt, clock, camera );
-	figure.mixer.setTime( clock % figure.clip.duration );
+	figure.mixer.setTime( touring ? TOUR.still : clock % figure.clip.duration ); // she holds still for the close shots
+	if ( touring && vehicle?.active ) vehicle.leave();
 	vehicle?.update( dt, clock ); // while flown, it moves the camera and the walk holds still
 	// Flying, the AO and the shadow cascades follow the vehicle (the chase
 	// distance), not the autofocus, which hesitates between it and the room.
-	kit.update( dt, { move: ! vehicle?.active, dist: vehicle?.active ? () => camera.position.distanceTo( controls.target ) : null } );
+	kit.update( dt, { move: ! vehicle?.active && ! touring, dist: vehicle?.active ? () => camera.position.distanceTo( controls.target ) : null } );
 	sunDisc.lookAt( camera.position );
 	stats.beginFrame();
 	// The frame draws to the screen. The bee's background compile
@@ -272,4 +279,17 @@ if ( vehicle ) {
 
 }
 
-window.__ix = { lavaFx, renderer, scene, camera, controls, kit, walk, vehicle, adaptive, lens, focus: lens, post, view, setTime, matters, ready: true };
+// The tour (tour.js): a flight round the room, then close shots. The view
+// the page had comes back at the end; the coach's card (coach.js) hides
+// while it runs, it would cover the close shots. Above the bee's button.
+let before = null;
+const coach = ( on ) => { const card = document.getElementById( 'ix-coach' ); if ( card ) card.style.visibility = on ? '' : 'hidden'; };
+const tour = addTour( { renderer, adaptive, camera, controls, ...TOUR,
+	begin() { touring = true; vehicle?.leave(); controls.enabled = false; coach( false ); before = [ camera.position.clone(), controls.target.clone() ]; },
+	end() { touring = false; controls.enabled = true; coach( true ); camera.position.copy( before[ 0 ] ); controls.target.copy( before[ 1 ] ); camera.lookAt( controls.target ); },
+} );
+tour.button.style.bottom = '58px'; // the bee's button is taller than slot 0
+tour.panel.style.bottom = '180px'; // the result, above the coach's card
+if ( params.has( 'tour' ) ) setTimeout( () => tour.run(), 1500 );
+
+window.__ix = { lavaFx, renderer, scene, camera, controls, kit, walk, vehicle, adaptive, lens, focus: lens, post, view, setTime, matters, tour, ready: true };

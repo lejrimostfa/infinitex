@@ -9,6 +9,9 @@
 //           of the first row; V or the panel button flies it (flyer.js)
 // window.__ix.bench() measures each lit matter full screen at three
 // distances (tests/bench.mjs).
+// Play the tour (bottom left, ?tour starts it once the matters are in): a
+// flight over the wall, then eight close shots (tours/cubes.js, run by
+// app.js). Not with ?family (the other rows are grey).
 
 import * as THREE from 'three/webgpu';
 import { uv } from 'three/tsl';
@@ -26,6 +29,7 @@ import { createFlyer } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
 import { CUBES } from './cubelist.js';
 import { cubeEn, rowEn } from './cubelist_en.js';
+import { cubeTour } from './tours/cubes.js';
 
 const SIZE = 0.3, DX = 0.6, DZ = 1.0, PER_ROW = 12;
 const params = new URLSearchParams( location.search );
@@ -300,6 +304,7 @@ const app = startApp( {
 	animate: () => {},
 	statsLevels: false, // the knit levels belong to the first cube only
 	vehicle,
+	tour: famSel ? null : cubeTour( lit, SIZE ),
 } );
 
 // Warm-up (demo/warmup.js). The lit cubes start grey and their matters
