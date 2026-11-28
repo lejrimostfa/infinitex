@@ -332,7 +332,7 @@ const probe = params.has( 'noprobe' ) || params.has( 'light' ) ? null : createPr
 if ( probe ) for ( const material of [ ...Object.values( made ), ...unbaked, waterMesh.material, ...fountainWater.map( ( m ) => m.material ) ] ) probe.applyTo( material );
 
 // The school of glass fish hung under the dome (thermes/mobile.js). ?nomobile: none.
-const mobile = params.has( 'nomobile' ) ? null : createMobile( { probe } );
+const mobile = params.has( 'nomobile' ) ? null : await createMobile( { probe, toSun } );
 if ( mobile ) scene.add( mobile.group );
 
 // The aquarium's pane: thick acrylic (thermes/pane.js). It needs the probe

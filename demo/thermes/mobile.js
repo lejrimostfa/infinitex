@@ -1,87 +1,113 @@
-// The baths' mobile: a school of blown glass fish hung from the dome on fine
-// threads, in a spiral from the oculus down to 6 m over the fountain.
-// About 600 fish, one mesh drawn by instances. The spiral swells in the
-// middle like a vase and turns very slowly as a whole.
-// The glass is art glass, coloured in the mass: it shines by what it
-// mirrors (the hall's probe) and by the sun where the oculus's shaft crosses
-// the school, and its thin edges glow a little.
-// Not baked, no shadow cast (the sun's shadow map is drawn once, and these turn).
+// The baths' mobile: thirty great carved fish hung from the dome on fine
+// threads, in a spiral from the oculus down to 7 m over the fountain. Each
+// is 1.6 to 3.4 m long, a sculpture in one of four matters:
+//   crystal   cut lead crystal: clear, strong bending, colours split at the edges
+//   ice       carved ice: milky, bluish, veined with white cracks
+//   emerald   a faceted gem: deep green where it is thick
+//   amber     warm resin: honey to rust, dark inclusions, a glow inside
+// Glass is drawn by what is behind it: the frame already drawn is read
+// through the body, bent by its surface (twice: front face and back face),
+// three taps for the split colours. Over that, the hall mirrored (the
+// probe) by Fresnel, and the glint of the sun.
+// The mesh is one carved fish (assets: thermes_cascade_01/fish), drawn by instances.
+// Not baked, no shadow cast. The whole turns very slowly.
 //
 // Event bus: none. update( t ) once per frame.
 
 import * as THREE from 'three/webgpu';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, normalView, positionViewDirection } from 'three/tsl';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { cameraWorldMatrix, exp, float, mix, mx_noise_float, mx_worley_noise_float, normalView, positionLocal, positionViewDirection, screenUV, smoothstep, vec3, viewportSharedTexture } from 'three/tsl';
 import { HALL, oculi } from './building.js';
 
-// One fish, 1 m long, nose on +z: a tapered body, a tail fin, a dorsal fin.
-function fish() {
+const MATTERS = {
+	crystal: { tint: [ 0.97, 0.99, 1.0 ], absorb: 0.15, bend: 0.16, split: 0.22, f0: 0.11, flat: true, milk: 0 },
+	ice: { tint: [ 0.72, 0.9, 1.0 ], absorb: 0.6, bend: 0.1, split: 0.05, f0: 0.03, flat: false, milk: 0.38 },
+	emerald: { tint: [ 0.04, 0.62, 0.3 ], absorb: 2.4, bend: 0.13, split: 0.1, f0: 0.07, flat: true, milk: 0 },
+	amber: { tint: [ 1.0, 0.55, 0.1 ], absorb: 1.15, bend: 0.09, split: 0.04, f0: 0.045, flat: false, milk: 0.12 },
+};
 
-	const body = new THREE.SphereGeometry( 0.5, 20, 12 ), P = body.attributes.position;
-	for ( let i = 0; i < P.count; i ++ ) {
+function glass( m, { probe, toSun } ) {
 
-		const z = P.getZ( i ), u = z + 0.5; // 0 at the tail, 1 at the nose
-		const girth = Math.pow( Math.sin( Math.min( 1, u * 1.08 ) * Math.PI ), 0.7 ) * 0.9 + 0.1;
-		P.setXYZ( i, P.getX( i ) * 0.28 * girth, P.getY( i ) * 0.62 * girth, z * 0.8 + 0.1 );
+	const material = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: true } );
+	material.flatShading = m.flat; // a cut stone shows its facets
+	const n = normalView, facing = n.dot( positionViewDirection ).abs().clamp( 0.02, 1 ).toVar();
+	const fresnel = facing.oneMinus().pow( 5 ).mul( 1 - m.f0 ).add( m.f0 );
+	// Bent twice: in by the front face, out by a back face that leans the other way.
+	const tap = ( k ) => { const front = n.xy.mul( - m.bend * k ), back = n.xy.mul( m.bend * 0.6 * k ).add( mx_noise_float( positionLocal.mul( 9 ) ).mul( 0.012 ) ); return viewportSharedTexture( screenUV.add( front ) ).rgb.mul( 0.6 ).add( viewportSharedTexture( screenUV.add( back ) ).rgb.mul( 0.4 ) ); };
+	const behind = vec3( tap( 1 - m.split ).r, tap( 1 ).g, tap( 1 + m.split ).b );
+	// Thick in the middle, thin at the edges: the colour deepens with the path.
+	const kept = exp( vec3( ...m.tint ).oneMinus().mul( - m.absorb ).mul( facing.mul( 1.6 ).add( 0.3 ) ) );
+	let colour = behind.mul( kept ).mul( 1.15 );
+	if ( m === MATTERS.ice ) {
+
+		// Frost and cracks: white veins, a milky body.
+		const crack = smoothstep( float( 0.06 ), float( 0.0 ), mx_worley_noise_float( positionLocal.mul( 3.2 ) ).sub( 0.12 ).abs() );
+		colour = mix( colour, vec3( 0.2, 0.3, 0.36 ).add( facing.oneMinus().mul( 0.25 ) ), m.milk ).add( vec3( 0.16, 0.2, 0.22 ).mul( crack ) );
+
+	} else if ( m === MATTERS.amber ) {
+
+		// Inclusions, and the light held inside.
+		const speck = smoothstep( float( 0.62 ), float( 0.75 ), mx_noise_float( positionLocal.mul( 11 ) ) );
+		colour = colour.mul( speck.mul( 0.7 ).oneMinus() ).add( vec3( 0.5, 0.2, 0.02 ).mul( facing.pow( 2 ) ).mul( 0.5 ) );
 
 	}
 
-	body.computeVertexNormals();
-	const fin = ( points ) => { const s = new THREE.Shape( points.map( ( [ z, y ] ) => new THREE.Vector2( z, y ) ) ), g = new THREE.ExtrudeGeometry( s, { depth: 0.012, bevelEnabled: false } ); g.translate( 0, 0, - 0.006 ); g.rotateY( - Math.PI / 2 ); return g.toNonIndexed(); };
-	const tail = fin( [ [ - 0.28, 0 ], [ - 0.5, 0.24 ], [ - 0.44, 0 ], [ - 0.5, - 0.24 ] ] ), dorsal = fin( [ [ 0.18, 0.26 ], [ - 0.1, 0.42 ], [ - 0.16, 0.24 ] ] );
-	const parts = [ body.toNonIndexed(), tail, dorsal ];
-	for ( const g of parts ) { g.deleteAttribute( 'uv' ); g.computeVertexNormals(); }
-	return mergeGeometries( parts );
+	const mirror = positionViewDirection.negate().reflect( n );
+	if ( probe ) colour = colour.mul( fresnel.oneMinus() ).add( probe.sample( mirror.transformDirection( cameraWorldMatrix ), float( m.milk * 0.5 + 0.02 ) ).mul( fresnel ).mul( 1.6 ) );
+	// The sun's glint, and a second one from the sky.
+	const world = mirror.transformDirection( cameraWorldMatrix );
+	colour = colour.add( vec3( 1, 0.95, 0.85 ).mul( world.dot( vec3( toSun.x, toSun.y, toSun.z ) ).max( 0 ).pow( m.flat ? 60 : 180 ).mul( m.flat ? 2.5 : 4 ) ) ).add( vec3( 0.5, 0.65, 0.9 ).mul( world.y.max( 0 ).pow( 24 ) ).mul( 0.5 ) );
+	material.colorNode = colour;
+	return material;
 
 }
 
-const PALETTE = [ [ 0.1, 0.42, 0.75 ], [ 0.08, 0.6, 0.5 ], [ 0.85, 0.55, 0.12 ], [ 0.7, 0.12, 0.16 ], [ 0.45, 0.2, 0.62 ], [ 0.78, 0.82, 0.85 ] ];
-
-export function createMobile( { count = 620, probe = null } = {} ) {
+export async function createMobile( { count = 30, probe = null, toSun = new THREE.Vector3( 0.5, 1, 0.66 ).normalize() } = {} ) {
 
 	const group = new THREE.Group();
 	group.name = 'mobile';
-	const { rho, centre } = oculi(), TOP = HALL.crown - 3, FOOT = 7.5, TURNS = 3.2, ARMS = 3;
-	const material = new THREE.MeshPhysicalNodeMaterial( { roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03 } );
-	// Thin edges glow: light gathered in the glass leaves by them.
-	const rim = normalView.dot( positionViewDirection ).abs().oneMinus().pow( 2.5 );
-	// Each fish's own glass colour (an instanced attribute): its body, and the light it lets out.
-	const tint = attribute( 'tint', 'vec3' );
-	material.colorNode = tint;
-	material.emissiveNode = tint.mul( rim.mul( 0.8 ).add( 0.2 ) );
-	if ( probe ) probe.applyTo( material );
-	const mesh = new THREE.InstancedMesh( fish(), material, count );
-	mesh.castShadow = false; mesh.receiveShadow = true; mesh.frustumCulled = false;
+	// The carved fish, 1 m long, nose on +z, centred.
+	const gltf = await new GLTFLoader().loadAsync( new URL( '../assets/thermes/fish_carved_01.glb', import.meta.url ).href );
+	let geometry = null;
+	gltf.scene.updateMatrixWorld( true );
+	gltf.scene.traverse( ( o ) => { if ( o.isMesh && ! geometry ) geometry = o.geometry.clone().applyMatrix4( o.matrixWorld ); } );
+	geometry.computeBoundingBox();
+	const size = geometry.boundingBox.getSize( new THREE.Vector3() ), mid = geometry.boundingBox.getCenter( new THREE.Vector3() );
+	geometry.translate( - mid.x, - mid.y, - mid.z );
+	// Its length is its longest level axis; if that is x, turn it onto z.
+	if ( size.x > size.z ) geometry.rotateY( - Math.PI / 2 );
+	geometry.scale( 1 / Math.max( size.x, size.z ), 1 / Math.max( size.x, size.z ), 1 / Math.max( size.x, size.z ) );
+	geometry.computeVertexNormals();
+
+	const { rho, centre } = oculi(), TOP = HALL.crown - 6, FOOT = 8, TURNS = 2.4;
+	const names = Object.keys( MATTERS ), per = Math.ceil( count / names.length );
+	const meshes = names.map( ( name ) => { const mesh = new THREE.InstancedMesh( geometry, glass( MATTERS[ name ], { probe, toSun } ), per ); mesh.name = 'fish of ' + name; mesh.castShadow = false; mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.userData.noFocus = true; group.add( mesh ); return mesh; } );
 	let seed = 11;
 	const rnd = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
-	const m4 = new THREE.Matrix4(), here = new THREE.Vector3(), ahead = new THREE.Vector3(), q = new THREE.Quaternion(), look = new THREE.Matrix4(), up = new THREE.Vector3( 0, 1, 0 ), scale = new THREE.Vector3(), tints = new Float32Array( count * 3 ), threads = [];
+	const m4 = new THREE.Matrix4(), here = new THREE.Vector3(), ahead = new THREE.Vector3(), q = new THREE.Quaternion(), look = new THREE.Matrix4(), up = new THREE.Vector3( 0, 1, 0 ), scale = new THREE.Vector3(), threads = [];
 	// The spiral's radius at height share v (0 at the foot, 1 at the top): a vase.
-	const radius = ( v ) => 1.6 + 5.4 * Math.pow( Math.sin( Math.min( 1, v * 1.15 ) * Math.PI ), 1.3 ) * ( 1 - 0.45 * v );
-	const at = ( v, arm, out, jitter ) => { const a = v * TURNS * 2 * Math.PI + arm * 2 * Math.PI / ARMS, r = radius( v ) + jitter[ 0 ]; return out.set( r * Math.sin( a ), FOOT + v * ( TOP - FOOT ) + jitter[ 1 ], r * Math.cos( a ) ); };
-	for ( let i = 0; i < count; i ++ ) {
+	const radius = ( v ) => 2.2 + 6 * Math.pow( Math.sin( Math.min( 1, v * 1.1 ) * Math.PI ), 1.2 ) * ( 1 - 0.4 * v );
+	const at = ( v, out, j ) => { const a = v * TURNS * 2 * Math.PI, r = radius( v ) + j[ 0 ]; return out.set( r * Math.sin( a ), FOOT + v * ( TOP - FOOT ) + j[ 1 ], r * Math.cos( a ) ); };
+	const total = per * names.length;
+	for ( let i = 0; i < total; i ++ ) {
 
-		const v = Math.pow( rnd(), 0.85 ), arm = i % ARMS, jitter = [ ( rnd() - 0.5 ) * 0.8, ( rnd() - 0.5 ) * 0.7 ];
-		at( v, arm, here, jitter ); at( v - 0.004, arm, ahead, jitter ); // they swim down the spiral
+		const v = ( i + 0.5 ) / total, j = [ ( rnd() - 0.5 ) * 1.6, ( rnd() - 0.5 ) * 1.2 ];
+		at( v, here, j ); at( v - 0.01, ahead, j ); // they swim down the spiral
 		look.lookAt( ahead, here, up ); q.setFromRotationMatrix( look );
-		const size = 0.5 + rnd() * rnd() * 0.75;
-		m4.compose( here, q, scale.setScalar( size ) );
-		mesh.setMatrixAt( i, m4 );
-		const c = PALETTE[ Math.floor( rnd() * PALETTE.length ) ];
-		tints.set( c, i * 3 );
-		// Its thread, up to the dome.
+		const length = 1.6 + rnd() * 1.8 * ( 1 - 0.35 * v ); // the largest hang low, near the eye
+		m4.compose( here, q, scale.setScalar( length ) );
+		meshes[ i % names.length ].setMatrixAt( Math.floor( i / names.length ), m4 );
 		const rr = Math.hypot( here.x, here.z ), domeY = centre.y + Math.sqrt( Math.max( 0, rho * rho - rr * rr ) );
-		if ( rr > HALL.oculus + 0.2 && i % 2 === 0 ) threads.push( here.x, here.y + size * 0.3, here.z, here.x, domeY, here.z );
+		if ( rr > HALL.oculus + 0.3 ) threads.push( here.x, here.y + length * 0.3, here.z, here.x, domeY, here.z );
 
 	}
 
-	mesh.geometry.setAttribute( 'tint', new THREE.InstancedBufferAttribute( tints, 3 ) );
-	group.add( mesh );
 	const lines = new THREE.BufferGeometry();
 	lines.setAttribute( 'position', new THREE.Float32BufferAttribute( threads, 3 ) );
 	const wire = new THREE.LineSegments( lines, new THREE.LineBasicNodeMaterial( { color: 0x141a2c } ) ); // nearly the dome's own blue: seen only against the light
 	wire.frustumCulled = false;
 	group.add( wire );
 
-	return { group, mesh, update( t ) { group.rotation.y = t * 0.02; } };
+	return { group, meshes, update( t ) { group.rotation.y = t * 0.015; } };
 
 }
