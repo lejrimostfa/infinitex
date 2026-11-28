@@ -10,21 +10,24 @@
 // cracks). Thin cracks are widened to a pixel and dimmed by the same ratio.
 // Each level sits in a gate() (core/lod.js): it runs only where its fade is
 // on, the cracks only in their patches, the flaking only when it is set.
+// Files: cracks.js, flaking.js, tooling.js and seam.js (with panel.js),
+// ease.js (the crease profile).
 
 import {
-	uv, vec2, vec3, float, floor, fract, clamp, smoothstep, step, mix, sqrt,
+	uv, vec2, vec3, float, floor, clamp, smoothstep, step, mix, sqrt,
 	normalView, tangentView, bitangentView,
 } from 'three/tsl';
-import { footprint, fadeIn, fadeOn, gate, composeRoughness, specularAA, perturbNormal, pick } from '../../core/lod.js';
+import { footprint, fadeIn, fadeOn, gate, composeRoughness, specularAA, perturbNormal } from '../../core/lod.js';
 import { hash1, hash3, valueNoise } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { applySurface } from '../../core/surface.js';
 import { applyStates } from '../../core/states.js';
 import { tooling } from './tooling.js';
 import { seam } from './seam.js';
+import { cracks } from './cracks.js';
+import { flaking } from './flaking.js';
+import { sstep, dsstep } from './ease.js';
 
-const sstep = ( t ) => t.mul( t ).mul( t.mul( - 2 ).add( 3 ) );
-const dsstep = ( t ) => t.mul( float( 1 ).sub( t ) ).mul( 6 );
 // Rough slope variances of each level once faded (dimensionless, per unit
 // depth squared). The leather gate will refine them.
 const S2_GRAIN = 0.05, S2_PORE = 0.02, S2_FIBER = 0.006;
@@ -109,33 +112,8 @@ export function buildLeatherNodes( u, opts = {} ) {
 	}, [ fq, fp, wF ] );
 	const micro = MF.micro.toVar(), sF = MF.sF;
 
-	// Cracks.
-	// Craquelure grows in patches (where the leather flexes most) and as
-	// connected, wiggly nets: warp the cells, and decide per region, not per
-	// border, with only a few borders left whole inside a patch.
-	// Skipped outside the patches, where cracked is zero.
-	const xc = p.div( u.crackM ).add( u.seed.mul( 5.3 ) ).toVar();
-	const patch = valueNoise( xc.mul( 0.22 ).add( 31.7 ) ).toVar();
-	const lo = float( 1 ).sub( u.crackAmount ).mul( 0.9 ).toVar();
-	const CK = gate( patch.greaterThan( lo ), { crack: 0, sC: [ 0, 0 ], rim: 0 }, () => {
-
-		const wc = vec2( valueNoise( xc.mul( 1.7 ) ), valueNoise( xc.mul( 1.7 ).add( 4.4 ) ) ).sub( 0.5 ).mul( 0.5 );
-		const c = voronoi( xc.add( wc ), 0.9 );
-		const pair = c.id1.add( c.id2 );
-		const cracked = smoothstep( lo, lo.add( 0.12 ), patch )
-			.mul( step( 0.2, hash1( pair.mul( 1.31 ) ) ) );
-		const Wc = u.crackWidth.mul( 0.05 ).add( 0.02 ).mul( hash1( pair.mul( 0.73 ).add( 9.1 ) ).mul( 0.8 ).add( 0.6 ) );
-		const pxPerCell = u.crackM.div( fp );
-		const wPx = Wc.mul( pxPerCell ), ePx = c.edge.mul( pxPerCell );
-		const rEff = wPx.max( 1 );
-		const crack = clamp( rEff.sub( ePx ).add( 0.5 ), 0, 1 ).mul( wPx.div( rEff ) ).mul( cracked ).toVar();
-		// Lifted, curled edges along the crack: they catch the light.
-		const tc = clamp( c.edge.sub( Wc ).div( Wc.mul( 2 ) ), 0, 1 );
-		const sC = c.dir.mul( dsstep( tc ).mul( 0.05 ).div( Wc.mul( 2 ) ) ).mul( cracked ).mul( smoothstep( 1.0, 3.0, wPx ) );
-		const rim = float( 1 ).sub( tc ).mul( cracked ).mul( float( 1 ).sub( crack ) ).mul( smoothstep( 1.0, 3.0, wPx ) );
-		return { crack, sC, rim };
-
-	}, [ xc, patch, lo, fp ] );
+	// Cracks (cracks.js): skipped outside their patches.
+	const CK = cracks( p, fp, u );
 	const crack = CK.crack.toVar(), sC = CK.sC, rim = CK.rim;
 
 	// Micro relief of the finish: two fine noise octaves, so the surface is
@@ -152,29 +130,8 @@ export function buildLeatherNodes( u, opts = {} ) {
 	}, [ p, fp ] );
 	const sN = NZ.sN;
 
-	// Faux leather flaking: the PU coat peels off in patches and shows its
-	// woven backing; the torn coat edge is lifted.
-	// Skipped when flaking is off: peel and lip are zero, so the backing is
-	// never seen.
-	const FL = gate( u.flaking.greaterThanEqual( 0.001 ), { peel: 0, lip: 0, sB: [ 0, 0 ], backing: [ 0, 0, 0 ] }, () => {
-
-		const fq2 = p.div( u.crackM.mul( 2.5 ) ).add( 5.1 );
-		const pn = valueNoise( fq2 ).mul( 0.7 ).add( valueNoise( fq2.mul( 4.3 ) ).mul( 0.3 ) );
-		const pth = float( 1 ).sub( u.flaking.mul( 0.45 ) );
-		const on = step( 0.001, u.flaking );
-		// Antialiased border: the noise changes by about 1 per noise cell.
-		const pxN = u.crackM.mul( 2.5 ).div( fp ).mul( 0.6 );
-		const peel = clamp( pn.sub( pth ).mul( pxN ).add( 0.5 ), 0, 1 ).mul( on ).toVar();
-		const lip = float( 1 ).sub( smoothstep( 0.0, 0.03, pth.sub( pn ) ) ).mul( float( 1 ).sub( peel ) ).mul( on );
-		const bq = p.div( 4.5e-4 );
-		const bfx = fract( bq.x ).sub( 0.5 ), bfy = fract( bq.y ).sub( 0.5 );
-		const warpUp = step( 0.5, fract( floor( bq.x ).add( floor( bq.y ) ).mul( 0.5 ) ) );
-		const wB = fadeIn( float( 4.5e-4 ), fp, 2.0, 5.0 );
-		const sB = vec2( pick( warpUp, bfx.mul( - 1.2 ), float( 0 ) ), pick( warpUp, float( 0 ), bfy.mul( - 1.2 ) ) ).mul( wB );
-		const backing = vec3( 0.55, 0.5, 0.42 ).mul( mix( float( 0.85 ), float( 1 ).sub( pick( warpUp, bfx.abs(), bfy.abs() ).mul( 0.6 ) ), wB ) );
-		return { peel, lip, sB, backing };
-
-	}, [ p, fp ] );
+	// Faux leather flaking (flaking.js): skipped when flaking is off.
+	const FL = flaking( p, fp, u );
 	const peel = FL.peel.toVar(), lip = FL.lip, sB = FL.sB, backing = FL.backing;
 
 	// Tooling and seam (tooling.js, seam.js), skipped when they are off.
