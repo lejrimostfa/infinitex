@@ -17,7 +17,7 @@
 // Event bus: none. update( t ) once per frame.
 
 import * as THREE from 'three/webgpu';
-import { attribute, float, hash, instanceIndex, positionGeometry, positionLocal, sin, vec3 } from 'three/tsl';
+import { attribute, float, hash, instanceIndex, mx_worley_noise_float, positionGeometry, positionLocal, positionWorld, sin, smoothstep, vec3 } from 'three/tsl';
 
 // A fish, nose on +z, `length` long.
 function fishGeometry( length ) {
@@ -29,30 +29,55 @@ function fishGeometry( length ) {
 	tail.setAttribute( 'position', new THREE.Float32BufferAttribute( [ 0, 0, - 0.3 * L, 0, 0.2 * L, - 0.62 * L, 0, 0.03 * L, - 0.5 * L, 0, 0, - 0.3 * L, 0, - 0.03 * L, - 0.5 * L, 0, - 0.2 * L, - 0.62 * L, 0, 0, - 0.3 * L, 0, 0.03 * L, - 0.5 * L, 0, - 0.03 * L, - 0.5 * L ], 3 ) );
 	tail.setAttribute( 'normal', new THREE.Float32BufferAttribute( new Array( 9 ).fill( [ 1, 0, 0 ] ).flat(), 3 ) );
 	tail.setAttribute( 'uv', new THREE.Float32BufferAttribute( new Array( 18 ).fill( 0 ), 2 ) );
-	const b = body.toNonIndexed();
+	// A dorsal fin, an anal fin and two pectorals: flat triangles.
+	const fins = [ [ 0, 0.14, 0.1, 0, 0.3, - 0.12, 0, 0.13, - 0.2 ], [ 0, - 0.13, - 0.02, 0, - 0.26, - 0.2, 0, - 0.11, - 0.24 ], [ 0.07, - 0.04, 0.14, 0.2, - 0.12, 0.0, 0.07, - 0.08, 0.04 ], [ - 0.07, - 0.04, 0.14, - 0.2, - 0.12, 0.0, - 0.07, - 0.08, 0.04 ] ].flat().map( ( x ) => x * L );
+	const b = body.toNonIndexed(), extra = ( n, normal ) => new Array( n ).fill( normal ).flat();
 	const g = new THREE.BufferGeometry();
-	for ( const name of [ 'position', 'normal', 'uv' ] ) g.setAttribute( name, new THREE.Float32BufferAttribute( [ ...b.attributes[ name ].array, ...tail.attributes[ name ].array ], name === 'uv' ? 2 : 3 ) );
+	g.setAttribute( 'position', new THREE.Float32BufferAttribute( [ ...b.attributes.position.array, ...tail.attributes.position.array, ...fins ], 3 ) );
+	g.setAttribute( 'normal', new THREE.Float32BufferAttribute( [ ...b.attributes.normal.array, ...tail.attributes.normal.array, ...extra( 6, [ 1, 0, 0 ] ), ...extra( 6, [ 0, 1, 0 ] ) ], 3 ) );
+	g.setAttribute( 'uv', new THREE.Float32BufferAttribute( [ ...b.attributes.uv.array, ...tail.attributes.uv.array, ...new Array( 24 ).fill( 0 ) ], 2 ) );
 	return g;
 
 }
 
-export function createSealife( { group, tankMaterial, time, centre, floorAt, spans } ) {
+// A manta ray, nose on +z, `span` wide: a flat diamond with a thin tail. Its wings beat in the vertex stage.
+function rayGeometry( span ) {
+
+	const g = new THREE.PlaneGeometry( span, span * 0.62, 16, 6 ).rotateX( - Math.PI / 2 ), P = g.attributes.position;
+	for ( let i = 0; i < P.count; i ++ ) {
+
+		const x = P.getX( i ) / ( span / 2 ), z = P.getZ( i ) / ( span * 0.31 ); // -1 to 1
+		const chord = Math.pow( 1 - Math.abs( x ), 0.75 ); // the wing narrows to its tip
+		P.setXYZ( i, P.getX( i ), ( 1 - x * x ) * ( 1 - z * z ) * 0.07 * span, ( z * chord + ( 1 - chord ) * 0.25 - Math.abs( x ) * 0.25 ) * span * 0.31 );
+
+	}
+
+	g.computeVertexNormals();
+	return g.toNonIndexed();
+
+}
+
+export function createSealife( { group, tankMaterial, time, centre, floorAt, spans, whale, arc } ) {
+
+	const PART = 11; // fish keep this far from the whale's axis, m
 
 	const schools = [];
 	const m4 = new THREE.Matrix4(), here = new THREE.Vector3(), ahead = new THREE.Vector3(), q = new THREE.Quaternion(), look = new THREE.Matrix4(), up = new THREE.Vector3( 0, 1, 0 ), one = new THREE.Vector3( 1, 1, 1 ), side = new THREE.Vector3();
 
 	// loop: [ centre x offset, y, z offset, radius x, radius z ]; arc: share of the loop the school fills.
-	function school( { count, length, colour, colour2, loop, period, arc, spread, seed, beat } ) {
+	function school( { count, length, colour, colour2, loop, period, arc, spread, seed, beat, ray = false } ) {
 
 		const tint = hash( float( instanceIndex ).add( seed ) );
 		// Darker on the back, pale on the belly (countershading), a sheen that varies from fish to fish.
 		const base = vec3( ...colour ).mul( tint.mul( 0.5 ).add( 0.75 ) ).mul( positionGeometry.y.div( length * 0.15 ).clamp( - 1, 1 ).mul( 0.3 ).add( 0.85 ) ).add( vec3( ...colour2 ).mul( tint.mul( 0.25 ) ) );
-		const material = tankMaterial( base, { caustics: 0.6, side: THREE.DoubleSide } );
+		const material = tankMaterial( base, { caustics: 1.2, side: THREE.DoubleSide } );
 		// The beat: the body swings sideways, more towards the tail.
 		const back = positionGeometry.z.div( length ).negate().add( 0.3 ).clamp( 0, 1 );
 		const swing = sin( time.mul( beat ).add( tint.mul( 40 ) ).add( positionGeometry.z.mul( 5 / length ) ) ).mul( back.mul( back ) ).mul( length * 0.16 );
-		material.positionNode = positionLocal.add( attribute( 'side', 'vec3' ).mul( swing ) );
-		const geometry = fishGeometry( length ), sides = new THREE.InstancedBufferAttribute( new Float32Array( count * 3 ), 3 );
+		// A ray beats its wings up and down instead, the tips trailing the roots.
+		const flap = sin( time.mul( beat ).add( tint.mul( 40 ) ).sub( positionGeometry.x.abs().mul( 3 / length ) ) ).mul( positionGeometry.x.div( length / 2 ).pow( 2 ) ).mul( length * 0.2 );
+		material.positionNode = ray ? positionLocal.add( vec3( 0, flap, 0 ) ) : positionLocal.add( attribute( 'side', 'vec3' ).mul( swing ) );
+		const geometry = ray ? rayGeometry( length ) : fishGeometry( length ), sides = new THREE.InstancedBufferAttribute( new Float32Array( count * 3 ), 3 );
 		geometry.setAttribute( 'side', sides );
 		const mesh = new THREE.InstancedMesh( geometry, material, count );
 		mesh.frustumCulled = false;
@@ -67,12 +92,21 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 			return out.set( centre.x + loop[ 0 ] + Math.cos( w ) * rx, loop[ 1 ] + f.rise + Math.sin( w * 2 + f.drift ) * 0.5 + wob * 0.25, centre.z + loop[ 2 ] + Math.sin( w ) * rz );
 
 		};
-		schools.push( ( t ) => {
+		schools.push( ( t, where, heading ) => {
 
 			fish.forEach( ( f, i ) => {
 
 				const u = t / period + f.slot;
 				at( u, f, t, here ); at( u + 0.004, f, t, ahead );
+				// They part before the whale: pushed off its axis, the nearer the further.
+				if ( where ) for ( const p of [ here, ahead ] ) {
+
+					const dx = p.x - where.x, dy = p.y - where.y, dz = p.z - where.z, along = Math.max( - whale.half, Math.min( whale.half, dx * heading.x + dy * heading.y + dz * heading.z ) );
+					const ox = dx - heading.x * along, oy = dy - heading.y * along, oz = dz - heading.z * along, d = Math.hypot( ox, oy, oz );
+					if ( d < PART ) { const push = ( PART - d ) * 0.85 / Math.max( d, 0.01 ); p.x += ox * push; p.y += oy * push * 0.6; p.z += oz * push; }
+
+				}
+
 				look.lookAt( ahead, here, up ); // the nose on +z towards `ahead`
 				q.setFromRotationMatrix( look );
 				m4.compose( here, q, one.setScalar( f.size ) );
@@ -88,14 +122,19 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 
 	}
 
-	// Small silver fish, a big loose school in the open water near the glass.
-	school( { count: 260, length: 0.42, colour: [ 0.55, 0.62, 0.66 ], colour2: [ 0.3, 0.35, 0.4 ], loop: [ - 2, 5.2, 3.5, 8.5, 3.6 ], period: 46, arc: 0.22, spread: [ 1.1, 1.3 ], seed: 3, beat: 9 } );
-	// Golden fish, low over the rocks, slower, the other way round.
-	school( { count: 110, length: 0.3, colour: [ 0.95, 0.62, 0.12 ], colour2: [ 0.3, 0.1, 0 ], loop: [ 5, 0.2, - 1, 6, 4.5 ], period: - 64, arc: 0.3, spread: [ 1.4, 0.9 ], seed: 7, beat: 11 } );
+	// Loops are ellipses round a point 9 m behind the middle of the glass: the whale's path cuts through them.
+	// Silver fish, a big loose school in the open water.
+	school( { count: 420, length: 0.7, colour: [ 0.6, 0.68, 0.72 ], colour2: [ 0.3, 0.35, 0.4 ], loop: [ - 2, 7, 0, 13, 4.5 ], period: 58, arc: 0.3, spread: [ 1.6, 2.2 ], seed: 3, beat: 8 } );
+	// Golden fish, low over the corals, slower, the other way round.
+	school( { count: 180, length: 0.5, colour: [ 0.95, 0.6, 0.12 ], colour2: [ 0.3, 0.1, 0 ], loop: [ 6, - 1.6, - 1, 8, 4 ], period: - 70, arc: 0.35, spread: [ 1.6, 1.0 ], seed: 7, beat: 10 } );
 	// Blue fish, a tight ball that turns in a small circle high up.
-	school( { count: 90, length: 0.24, colour: [ 0.15, 0.4, 0.95 ], colour2: [ 0.1, 0.2, 0.3 ], loop: [ - 7, 7.8, 1, 2.6, 2.2 ], period: 30, arc: 0.9, spread: [ 0.8, 0.9 ], seed: 11, beat: 13 } );
-	// A few large hunters, far out, patrolling the whole tank.
-	school( { count: 9, length: 1.6, colour: [ 0.3, 0.36, 0.42 ], colour2: [ 0.2, 0.2, 0.2 ], loop: [ 0, 3.4, - 2, 15, 8 ], period: - 88, arc: 0.5, spread: [ 1.5, 1.8 ], seed: 17, beat: 5 } );
+	school( { count: 160, length: 0.4, colour: [ 0.15, 0.4, 0.95 ], colour2: [ 0.1, 0.2, 0.3 ], loop: [ - 9, 12, - 1, 3.4, 2.6 ], period: 34, arc: 0.9, spread: [ 1.1, 1.2 ], seed: 11, beat: 12 } );
+	// Striped red fish in the sea grass, by the glass.
+	school( { count: 140, length: 0.34, colour: [ 0.85, 0.2, 0.14 ], colour2: [ 0.4, 0.3, 0.2 ], loop: [ - 4, - 2.6, - 3.5, 10, 2 ], period: 52, arc: 0.5, spread: [ 0.9, 0.5 ], seed: 13, beat: 13 } );
+	// A few large hunters patrolling.
+	school( { count: 9, length: 2.4, colour: [ 0.3, 0.36, 0.42 ], colour2: [ 0.2, 0.2, 0.2 ], loop: [ 0, 4, 2, 17, 6 ], period: - 96, arc: 0.5, spread: [ 1.5, 2 ], seed: 17, beat: 4 } );
+	// Manta rays, gliding along the glass.
+	school( { count: 5, length: 4.2, colour: [ 0.16, 0.18, 0.22 ], colour2: [ 0.3, 0.3, 0.3 ], loop: [ 3, 9, - 2.5, 15, 3 ], period: 120, arc: 0.6, spread: [ 1.2, 2.5 ], seed: 23, beat: 1.5, ray: true } );
 
 	// Kelp: blades up to 9 m, in two groves.
 	{
@@ -111,25 +150,56 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 		// each blade at its own phase, and a ripple running along it.
 		const phase = hash( id ).mul( 40 );
 		const sway = sin( time.mul( 0.45 ).add( phase ) ).mul( h.mul( h ) ).mul( 0.9 ).add( sin( time.mul( 0.9 ).add( h.mul( 9 ) ).add( phase ) ).mul( h ).mul( 0.12 ) );
-		material.positionNode = positionLocal.add( vec3( sway, 0, sway.mul( 0.6 ) ) );
-		const COUNT = 420, mesh = new THREE.InstancedMesh( blade, material, COUNT );
+		// The whale's passing lays the blades over, away from it.
+		const off = whale.fromWhale( positionLocal ), lay = smoothstep( float( 5 ), float( 20 ), off.length() ).oneMinus().mul( h.mul( h ) ).mul( 0.5 );
+		material.positionNode = positionLocal.add( vec3( sway, 0, sway.mul( 0.6 ) ) ).add( vec3( off.x, 0, off.z ).normalize().mul( lay ).mul( attribute( 'tall', 'float' ) ) );
+		const COUNT = 620, mesh = new THREE.InstancedMesh( blade, material, COUNT );
 		mesh.frustumCulled = false;
 		let k = 4242;
 		const rnd = () => ( k = ( k * 16807 ) % 2147483647 ) / 2147483647;
-		const e = new THREE.Euler();
+		const e = new THREE.Euler(), talls = new Float32Array( COUNT );
 		for ( let i = 0; i < COUNT; i ++ ) {
 
 			const s = spans[ i % spans.length ], a = s.a + ( rnd() - 0.5 ) * s.width, r = s.r + ( rnd() - 0.5 ) * s.depth;
 			const x = r * Math.sin( a ), z = r * Math.cos( a ), tall = 5 + rnd() * rnd() * 11;
 			m4.compose( here.set( x, floorAt( x, z ) - 0.1, z ), q.setFromEuler( e.set( 0, rnd() * Math.PI, 0 ) ), one.set( 0.7 + rnd() * 0.8, tall, 1 ) );
 			mesh.setMatrixAt( i, m4 );
+			talls[ i ] = tall;
 
 		}
 
+		blade.setAttribute( 'tall', new THREE.InstancedBufferAttribute( talls, 1 ) );
 		group.add( mesh );
 
 	}
 
-	return { update( t ) { for ( const s of schools ) s( t ); } };
+	// Along the glass: a meadow of sea grass and a reef of coral heads.
+	{
+
+		let k = 99;
+		const rnd = () => ( k = ( k * 16807 ) % 2147483647 ) / 2147483647, e = new THREE.Euler();
+		const spot = ( near, far ) => { const a = arc.from + ( 0.06 + 0.88 * rnd() ) * ( arc.to - arc.from ), r = arc.R + near + rnd() * rnd() * ( far - near ), x = r * Math.sin( a ), z = r * Math.cos( a ); return here.set( x, floorAt( x, z ), z ); };
+		const blade = new THREE.PlaneGeometry( 0.05, 1, 1, 6 ).translate( 0, 0.5, 0 ), id = float( instanceIndex ), h = positionGeometry.y;
+		const grass = tankMaterial( vec3( 0.16, 0.3, 0.07 ).mul( hash( id.add( 5 ) ).mul( 0.6 ).add( 0.7 ) ).mul( h.mul( 0.8 ).add( 0.4 ) ), { caustics: 0.8, side: THREE.DoubleSide, shadowed: true } );
+		const sway = sin( time.mul( 0.8 ).add( hash( id ).mul( 40 ) ).add( positionLocal.x.mul( 0.4 ) ) ).mul( h.mul( h ) ).mul( 0.22 );
+		grass.positionNode = positionLocal.add( vec3( sway, 0, sway.mul( 0.5 ) ) );
+		const GRASS = 5200, meadow = new THREE.InstancedMesh( blade, grass, GRASS );
+		meadow.frustumCulled = false;
+		for ( let i = 0; i < GRASS; i ++ ) { spot( 0.7, 14 ); m4.compose( here, q.setFromEuler( e.set( ( rnd() - 0.5 ) * 0.4, rnd() * Math.PI, ( rnd() - 0.5 ) * 0.4 ) ), one.set( 1 + rnd() * 2, 0.5 + rnd() * rnd() * 1.6, 1 ) ); meadow.setMatrixAt( i, m4 ); }
+		group.add( meadow );
+		// Coral heads: lumpy domes in warm colours, their polyps a pattern of cells.
+		const head = new THREE.IcosahedronGeometry( 1, 3 ), P = head.attributes.position, v = new THREE.Vector3();
+		for ( let i = 0; i < P.count; i ++ ) { v.fromBufferAttribute( P, i ); v.multiplyScalar( 1 + 0.16 * Math.sin( v.x * 5 ) * Math.sin( v.y * 4 + 1 ) + 0.1 * Math.sin( v.z * 9 ) ); P.setXYZ( i, v.x, Math.max( - 0.2, v.y ) * 0.7, v.z ); }
+		head.computeVertexNormals();
+		const pick = hash( id.add( 31 ) ), warm = vec3( 0.85, 0.3, 0.32 ).mix( vec3( 0.95, 0.6, 0.2 ), smoothstep( float( 0.25 ), float( 0.3 ), pick ) ).mix( vec3( 0.55, 0.3, 0.75 ), smoothstep( float( 0.55 ), float( 0.6 ), pick ) ).mix( vec3( 0.85, 0.8, 0.35 ), smoothstep( float( 0.8 ), float( 0.85 ), pick ) );
+		const coral = tankMaterial( warm.mul( mx_worley_noise_float( positionWorld.mul( 7 ) ).mul( 0.7 ).add( 0.45 ) ), { caustics: 1.2, shadowed: true } );
+		const CORAL = 320, reef = new THREE.InstancedMesh( head, coral, CORAL );
+		reef.frustumCulled = false;
+		for ( let i = 0; i < CORAL; i ++ ) { spot( 1.2, 16 ); const sz = 0.35 + rnd() * rnd() * 1.5; m4.compose( here, q.setFromEuler( e.set( 0, rnd() * 6.28, 0 ) ), one.set( sz * ( 0.8 + rnd() * 0.5 ), sz * ( 0.6 + rnd() * 0.8 ), sz ) ); reef.setMatrixAt( i, m4 ); }
+		group.add( reef );
+
+	}
+
+	return { update( t, where = null, heading = null ) { for ( const s of schools ) s( t, where, heading ); } };
 
 }

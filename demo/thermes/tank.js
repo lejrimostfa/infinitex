@@ -19,9 +19,16 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { cameraPosition, exp, float, max, mix, mx_worley_noise_float, normalWorld, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { HALL, WINDOW } from './building.js';
 import { createSealife } from './sealife.js';
+import { createWake } from './wake.js';
 
-export const TANK = { depth: 62, floor: - 4, level: 24, from: WINDOW.from - 9 * Math.PI / 180, to: WINDOW.to + 9 * Math.PI / 180 };
+export const TANK = { depth: 62, floor: - 1.2, level: 24, from: WINDOW.from - 9 * Math.PI / 180, to: WINDOW.to + 9 * Math.PI / 180 };
 export const time = uniform( 0 );
+// Where the whale is and where it heads: what lives in the tank reacts to it
+// (its shadow on the sand, the kelp it bends, the snow it drags, the fish that part).
+export const whaleU = { pos: uniform( new THREE.Vector3( 0, - 100, 0 ) ), dir: uniform( new THREE.Vector3( 1, 0, 0 ) ) };
+const HALF = 17; // half the length of its body, m
+// Distance from a point to the whale's long axis, and the vector to that point from the axis.
+export const fromWhale = ( p ) => { const d = p.sub( whaleU.pos ), along = d.dot( whaleU.dir ).clamp( - HALF, HALF ); return d.sub( whaleU.dir.mul( along ) ); };
 const onRing = ( a, y, r ) => new THREE.Vector3( r * Math.sin( a ), y, r * Math.cos( a ) );
 
 // The moving net of light under a rippled surface, 0 to about 2.
@@ -36,8 +43,8 @@ export const caustic = ( p ) => {
 // What the water does to a colour at this point, seen from the camera.
 // The page's exposure is set for the dim hall; the tank's own light is
 // brought down to sit with it.
-const GAIN = 0.3;
-const DEEP = vec3( 0.0, 0.012, 0.04 ), BRIGHT = vec3( 0.02, 0.2, 0.33 );
+const GAIN = 0.5;
+const DEEP = vec3( 0.0, 0.014, 0.045 ), BRIGHT = vec3( 0.03, 0.24, 0.38 );
 // The water's own light: brighter under the surface, and darker the further
 // into the tank one looks (less of the hall's and the sky's light gets there).
 const inward = () => positionWorld.xz.length().sub( HALL.R ).div( TANK.depth ).clamp( 0, 1 );
@@ -52,13 +59,23 @@ const waterPath = () => {
 
 // `haze`: the share of the water's veil this thing takes (under 1: it stays
 // readable further off, as a pale animal does against dark water). `gain`: its own brightness.
-export function tankMaterial( base, { caustics = 1, side = THREE.FrontSide, haze = 1, gain = 1 } = {} ) {
+// `shadowed`: it lies under the whale's path and takes its shadow.
+export function tankMaterial( base, { caustics = 1, side = THREE.FrontSide, haze = 1, gain = 1, shadowed = false } = {} ) {
 
 	const m = new THREE.MeshBasicNodeMaterial( { side } );
 	const depth = max( float( TANK.level ).sub( positionWorld.y ), 0 );
-	const sun = exp( depth.mul( vec3( 0.24, 0.085, 0.05 ) ).negate() ).mul( 1.5 ).mul( exp( inward().mul( - 1.2 ) ) );
+	const sun = exp( depth.mul( vec3( 0.13, 0.05, 0.03 ) ).negate() ).mul( 1.5 ).mul( exp( inward().mul( - 1.2 ) ) );
 	const facing = normalWorld.y.mul( 0.5 ).add( 0.5 );
-	const lit = sun.mul( facing.mul( 0.85 ).add( 0.22 ) ).mul( caustic( positionWorld ).mul( max( normalWorld.y, 0 ) ).mul( caustics ).add( 1 ) );
+	// The net of light wraps round a body: full on its back, fading down its flanks.
+	let lit = sun.mul( facing.mul( 0.85 ).add( 0.22 ) ).mul( caustic( positionWorld ).mul( facing.pow( 1.5 ) ).mul( caustics ).add( 1 ) );
+	if ( shadowed ) {
+
+		// Under the whale: a long soft shadow, only on what is below it.
+		const off = fromWhale( positionWorld ), under = smoothstep( float( 1 ), float( 5 ), whaleU.pos.y.sub( positionWorld.y ) );
+		lit = lit.mul( mix( float( 1 ), smoothstep( float( 3 ), float( 9.5 ), vec2( off.x, off.z ).length() ).mul( 0.6 ).add( 0.4 ), under ) );
+
+	}
+
 	const fog = exp( waterPath().mul( 0.07 * haze ).negate() ).oneMinus();
 	m.colorNode = mix( base.mul( lit ).mul( gain ), hazeColour(), fog ).mul( GAIN );
 	return m;
@@ -98,7 +115,7 @@ export async function createTank( { scene } ) {
 
 	// Sand with dunes, a little ripple in its colour.
 	const sandBase = vec3( 0.78, 0.7, 0.52 ).mul( mx_worley_noise_float( vec3( positionWorld.x.mul( 1.3 ), positionWorld.z.mul( 3.1 ), 0 ) ).mul( 0.25 ).add( 0.8 ) );
-	add( sector( 96, 40, ( u, v ) => { const p = onRing( from + u * span, 0, R + 0.06 + v * ( depth - 0.06 ) ); p.y = dune( p.x, p.z ); return p; }, new THREE.Vector3( 0, 1000, 0 ) ), tankMaterial( sandBase, two ) );
+	add( sector( 96, 40, ( u, v ) => { const p = onRing( from + u * span, 0, R + 0.06 + v * ( depth - 0.06 ) ); p.y = dune( p.x, p.z ); return p; }, new THREE.Vector3( 0, 1000, 0 ) ), tankMaterial( sandBase, { ...two, caustics: 1.5, shadowed: true } ) );
 	// The far wall and the ends: dark rock that the haze swallows.
 	const rock = tankMaterial( vec3( 0.16, 0.17, 0.16 ), { caustics: 0, ...two } );
 	add( sector( 48, 8, ( u, v ) => onRing( from + u * span, floor - 1 + v * ( level - floor + 1 ), R + depth ) ), rock );
@@ -117,7 +134,7 @@ export async function createTank( { scene } ) {
 	add( sector( 48, 12, ( u, v ) => onRing( from + u * span, level, R + 0.06 + v * ( depth - 0.06 ) ) ), surface );
 
 	// Boulders on the sand.
-	const stone = tankMaterial( vec3( 0.3, 0.3, 0.27 ).mul( mx_worley_noise_float( positionWorld.mul( 0.8 ) ).mul( 0.5 ).add( 0.65 ) ) );
+	const stone = tankMaterial( vec3( 0.3, 0.3, 0.27 ).mul( mx_worley_noise_float( positionWorld.mul( 0.8 ) ).mul( 0.5 ).add( 0.65 ) ), { shadowed: true } );
 	let seed = 7;
 	const rnd = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
 	for ( let k = 0; k < 22; k ++ ) {
@@ -148,7 +165,7 @@ export async function createTank( { scene } ) {
 		o.frustumCulled = false;
 		const map = o.material.map;
 		if ( map ) map.colorSpace = THREE.SRGBColorSpace;
-		o.material = tankMaterial( map ? texture( map, uv() ).rgb : vec3( 0.25, 0.27, 0.3 ), { caustics: 1.1, haze: 0.45, gain: 1.7 } );
+		o.material = tankMaterial( map ? texture( map, uv() ).rgb : vec3( 0.25, 0.27, 0.3 ), { caustics: 2.2, haze: 0.45, gain: 1.5 } );
 
 	} );
 	// A giant: 40 m (the file is 13 m long). Its fins reach 8 m each side.
@@ -183,8 +200,9 @@ export async function createTank( { scene } ) {
 	const here = new THREE.Vector3(), ahead = new THREE.Vector3();
 
 	// Schools of fish and kelp groves (sealife.js).
-	const life = createSealife( { group, tankMaterial, time, centre, floorAt: dune,
-		spans: [ { a: from + span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: to - span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: from + span * 0.5, width: span * 0.3, r: R + 5, depth: 5 } ] } );
+	const wake = createWake( { group, from, to, floor, level } );
+	const life = createSealife( { group, tankMaterial, time, centre: onRing( Math.PI, 0, R + 9 ), floorAt: dune, whale: { u: whaleU, fromWhale, half: HALF }, arc: { from, to, R },
+		spans: [ { a: from + span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: to - span * 0.14, width: span * 0.2, r: R + 12, depth: 16 }, { a: from + span * 0.5, width: span * 0.5, r: R + 24, depth: 8 } ] } );
 
 	// `eye`: where the visitor is (the camera). North of z = -6 is "at the glass".
 	function update( t, dt, eye = null ) {
@@ -204,7 +222,9 @@ export async function createTank( { scene } ) {
 		whale.lookAt( ahead ); // the model's nose is on +z
 		whale.rotateZ( Math.cos( lap / PERIOD * 2 * Math.PI ) * 0.1 ); // leans into the turns at the ends
 		mixer.update( dt );
-		life.update( t );
+		whaleU.pos.value.copy( here ); whaleU.dir.value.copy( ahead ).sub( here ).normalize();
+		life.update( t, here, whaleU.dir.value );
+		wake.update( t, dt, here, whaleU.dir.value, running );
 
 	}
 
