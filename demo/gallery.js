@@ -70,10 +70,15 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	const within = ( t, q, r ) => texture( t, vec2( q.x.mul( r[ 2 ] ).add( r[ 0 ] ), q.y.mul( r[ 3 ] ).add( r[ 1 ] ) ) );
 
 	// The matters. Everything here is two sided: the mouldings turn every way.
-	const USE = { floor: 'cream', steps: 'marble', basin: 'basalt', walls: 'marble', pyramid: 'marble', hanger: 'basalt', ramp: 'marble', handrail: 'basalt', finials: 'gold', skirting: 'basalt', cove: 'marble', pilasters: 'marble', capitals: 'gold', frames: 'marble', linings: 'basalt', beams: 'marble', columns: 'basalt', drums: 'basalt', corridor: 'basalt' };
+	const USE = { floor: 'cream', steps: 'marble', basin: 'basalt', walls: 'marble', pyramid: 'marble', hanger: 'basalt', ramp: 'marble', handrail: 'basalt', finials: 'gold', skirting: 'basalt', cove: 'marble', pilasters: 'marble', capitals: 'gold', frames: 'marble', linings: 'basalt', beams: 'marble', columns: 'basalt', drums: 'basalt', corridor: 'basalt', frieze: 'marble' };
+	// ?matters=b   a trial: palace marbles. Cream walls over a dado of green serpentine, porphyry
+	//              pilasters, green columns, a mosaic frieze, a bronze handrail,
+	//              a pyramid of matt blond sandstone.
+	const LOOKS = { b: { walls: 'cream', skirting: 'serpentine', pilasters: 'porphyry', columns: 'serpentine', frieze: 'mosaic', handrail: 'bronze', pyramid: 'sandstone' } };
+	Object.assign( USE, LOOKS[ params.get( 'matters' ) ] ?? {} );
 	const made = {};
 	// `slot`: the corridor's matters are its own instances, without the room's reflections.
-	const matterOf = ( key, slot = key ) => made[ slot ] ??= ( () => { const m = createMaterial( PRESETS[ key ].preset ).material; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; return m; } )();
+	const matterOf = ( key, slot = key ) => made[ slot ] ??= ( () => { const m = PRESETS[ key ].make ? PRESETS[ key ].make() : createMaterial( PRESETS[ key ].preset ).material; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; return m; } )();
 
 	const { parts, water, glass } = buildGallery( { openCorridor: !! extra } );
 	// With the temple's corridor the room's own passage is walked through: marble, not a dark throat.
