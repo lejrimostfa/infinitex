@@ -11,6 +11,7 @@
 //   ?view=door | steps | under | glass | apse    start from a preset camera
 //   ?nobake ?noprobe ?nosculpture ?fullsculpture ?still ?orbit ?dpr= ?fill= (default 4.5)
 //   ?matters=grey   the first look: grey marble and basalt
+//   ?clean       no marks of water, rain or hands on the matters (thermes/matters.js)
 //   ?steady      a steady camera; ?gait=1.5  how much the walking body shows (thermes/gait.js)
 //
 // window.__ix: renderer, scene, camera, controls, kit, bake, fps, view( name ), setTime( t ), ready.
@@ -26,7 +27,7 @@ import { createStage } from './scene.js';
 import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { createVertexBake } from '../src/bake/vertexbake.js';
-import { PRESETS } from './thermes/matters.js';
+import { PRESETS, cleaned } from './thermes/matters.js';
 import { createProbe } from './thermes/probe.js';
 import { createFps, FPS_LENS } from './thermes/fps.js';
 import { lighter } from './thermes/lighter.js';
@@ -75,9 +76,9 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	// columns in the corners, a mosaic frieze level with the gilded capitals, and above it
 	// everything in one matt blond sandstone: the cove, the pyramid, the ramp and its beams.
 	// The openings keep their frames of white marble. Bronze for the handrail.
-	const USE = { floor: 'cream', steps: 'marble', basin: 'basalt', walls: 'cream', pyramid: 'sandstone', hanger: 'basalt', ramp: 'sandstone', handrail: 'bronze', finials: 'gold', skirting: 'serpentine', cove: 'sandstone', pilasters: 'porphyry', capitals: 'gold', frames: 'marble', linings: 'basalt', beams: 'sandstone', columns: 'serpentine', drums: 'basalt', corridor: 'basalt', frieze: 'mosaic' };
+	const USE = { floor: 'cream', steps: 'marble', basin: 'basalt', walls: 'cream', pyramid: 'sandstoneRain', hanger: 'basalt', ramp: 'sandstone', handrail: 'bronze', finials: 'gold', skirting: 'serpentine', cove: 'sandstone', pilasters: 'porphyry', capitals: 'gold', frames: 'marble', linings: 'basalt', beams: 'sandstone', columns: 'serpentinePrints', drums: 'basaltLimy', corridor: 'basalt', frieze: 'mosaic' };
 	// ?matters=grey   the room as it was first built: grey marble on nearly every surface, basalt for the rest.
-	const LOOKS = { grey: { walls: 'marble', pyramid: 'marble', ramp: 'marble', handrail: 'basalt', skirting: 'basalt', cove: 'marble', pilasters: 'marble', beams: 'marble', columns: 'basalt', frieze: 'marble' } };
+	const LOOKS = { grey: { walls: 'marble', pyramid: 'marble', ramp: 'marble', handrail: 'basalt', skirting: 'basalt', cove: 'marble', pilasters: 'marble', beams: 'marble', columns: 'basalt', drums: 'basalt', frieze: 'marble' } };
 	Object.assign( USE, LOOKS[ params.get( 'matters' ) ] ?? {} );
 	const made = {};
 	// `slot`: the corridor's matters are its own instances, without the room's reflections.
@@ -85,7 +86,8 @@ export async function createGallery( { params = new URLSearchParams( location.se
 
 	const { parts, water, glass } = buildGallery( { openCorridor: !! extra } );
 	// With the temple's corridor the room's own passage is walked through: the corridor's plaster goes on to the room, not a dark throat.
-	if ( extra ) { Object.assign( parts, extra.parts ); Object.assign( USE, extra.use, { corridor: 'plaster' } ); scene.add( extra.lenses, extra.doors.group ); }
+	if ( extra ) { Object.assign( parts, extra.parts ); Object.assign( USE, extra.use, { corridor: 'plasterDamp' } ); scene.add( extra.lenses, extra.doors.group ); }
+	if ( params.has( 'clean' ) ) cleaned( USE );
 	const baked = [];
 	for ( const [ name, geometry ] of Object.entries( parts ) ) {
 

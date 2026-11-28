@@ -31,3 +31,27 @@ export const PRESETS = {
 	// The dado: an ancient mosaic (thermes/mosaic.js), not a preset.
 	mosaic: { albedo: MOSAIC_ALBEDO, make: createMosaic },
 };
+
+// Worn copies: the same matters where water, salt, rain and hands have left their marks (the
+// surface states of core/states.js). They are detail for a visitor who comes close: from across
+// a room nothing changes. Each mark is put where it shows, pale on dark or dark on pale. Tried
+// and dropped, 2026-11-28: lime on white marble and salt on ivory plaster (lost in their own
+// colour), prints on the baths' black columns (too dark there to see a gloss), soot in the
+// corridor (its plumes rise from places the shader picks, not from the lamps).
+//   basaltSalty       the baths' skirting, by the sea tank: salt bloom on the black stone
+//   basaltLimy        the gallery's column bases, at the water's edge: rings and trails of lime
+//   plasterDamp       the corridor, under ground: the tracks damp has washed down the walls
+//   sandstoneRain     the gallery's pyramid: the tracks of the rain let in by the glass slot at its top (seen from the ramp)
+//   serpentinePrints  the gallery's green columns, at hand height: finger marks, seen by their gloss
+const worn = ( base, marks ) => ( { albedo: PRESETS[ base ].albedo, preset: { ...PRESETS[ base ].preset, ...marks } } );
+Object.assign( PRESETS, {
+	basaltSalty: worn( 'basalt', { salty: 0.55 } ),
+	basaltLimy: worn( 'basalt', { limy: 0.85 } ),
+	plasterDamp: worn( 'plaster', { streaked: 0.6 } ),
+	sandstoneRain: worn( 'sandstone', { streaked: 0.6 } ),
+	serpentinePrints: worn( 'serpentine', { fingerprinted: 0.6, fingerprinted_mm: 130 } ),
+} );
+
+// ?clean: each worn copy back to its bare matter (to compare, and to measure what the marks cost).
+export const CLEAN = { basaltSalty: 'basalt', basaltLimy: 'basalt', plasterDamp: 'plaster', sandstoneRain: 'sandstone', serpentinePrints: 'serpentine' };
+export const cleaned = ( use ) => { for ( const k of Object.keys( use ) ) use[ k ] = CLEAN[ use[ k ] ] ?? use[ k ]; return use; };

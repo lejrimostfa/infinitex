@@ -18,6 +18,7 @@
 //   ?nobeams     no beams in the air; ?fill=1  the baked day light as computed (default 3.4)
 //   ?noprobe     no reflections; ?plain  flat colours instead of the matters
 //   ?still       the clock stands (for stills and checks)
+//   ?clean       no salt on the skirting, no tracks of damp in the corridor (thermes/matters.js)
 //   ?notank      the plain glowing pane instead of the tank and the whale
 //   ?t=20        start the clock there
 //   ?whale=82    put the whale there on its lap, in seconds (82: the middle of the window)
@@ -42,7 +43,7 @@ import { createMobile } from './thermes/mobile.js';
 import { addBench, along as pathAt, closeUp } from './bench.js';
 import { createProbe } from './thermes/probe.js';
 import { createStainedGlass } from './thermes/glass.js';
-import { PRESETS } from './thermes/matters.js';
+import { PRESETS, cleaned } from './thermes/matters.js';
 import { createBeams } from './thermes/beams.js';
 import { createDust } from './thermes/dust.js';
 import { createSceneDepth } from './thermes/occlusion.js';
@@ -97,7 +98,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	// measure). `albedo` is the mean colour the bake bounces.
 	// Marble carries the building, basalt the columns; gold only on the capitals
 	// and the dome's ribs.
-	const USE = { floor: 'cream', dado: 'mosaic', wall: 'plaster', upper: 'plaster', dome: 'plaster', pool: 'verde', curb: 'marble', columns: 'basalt', bases: 'marble', capitals: 'gold', architrave: 'marble', cornice: 'marble', galleryFloor: 'marble', balustrade: 'marble', colonnettes: 'basalt', galleryBeam: 'marble', piers: 'basalt', pierTrim: 'marble', skirting: 'basalt', windowSill: 'marble', glazing: 'bronze', benches: 'marble', towels: 'terry', urns: 'bronze', plinths: 'marble', fountain: 'bronze' };
+	const USE = { floor: 'cream', dado: 'mosaic', wall: 'plaster', upper: 'plaster', dome: 'plaster', pool: 'verde', curb: 'marble', columns: 'basalt', bases: 'marble', capitals: 'gold', architrave: 'marble', cornice: 'marble', galleryFloor: 'marble', balustrade: 'marble', colonnettes: 'basalt', galleryBeam: 'marble', piers: 'basalt', pierTrim: 'marble', skirting: 'basaltSalty', windowSill: 'marble', glazing: 'bronze', benches: 'marble', towels: 'terry', urns: 'bronze', plinths: 'marble', fountain: 'bronze' };
 	const made = {};
 	const matterOf = ( part ) => {
 
@@ -163,6 +164,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	const spots = [], lamps = [], unbaked = []; // the projectors and what takes reflections but no baked light (thermes/paintings.js)
 	const baked = [];
 	if ( extra ) { Object.assign( parts, extra.parts ); Object.assign( USE, extra.use ); lamps.push( ...extra.lamps ); scene.add( extra.lenses, extra.doors.group ); }
+	if ( params.has( 'clean' ) ) cleaned( USE );
 	for ( const [ name, geometry ] of Object.entries( parts ) ) {
 
 		geometry.computeTangents(); // the matters' relief needs them
