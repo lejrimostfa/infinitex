@@ -15,9 +15,14 @@
 //   ?nomirror the panes seen from inside are flat haze, no mirror
 //   ?nofly  no toy submarine. Without it, a toy submarine floats in the
 //           tank; V or the button at the bottom right steers it (flyer.js)
+//   ?tour   plays the tour once the page is drawn: "Play the tour", above the
+//           submarine's button (tour.js, keys in tours/water.js)
 // window.__ix: renderer, scene, camera, ready, view( name ), setTime( s ),
 // refraction (core/refraction.js; strength 0 draws the true positions),
-// apparentPoint, waterBody, tank, LEVEL, TD (tests/refraction_gpu.mjs).
+// apparentPoint, waterBody, tank, LEVEL, TD (tests/refraction_gpu.mjs), tour.
+//
+// Event bus: the camera kit (pixelRatioChanged resizes the waterline
+// targets); the tour sends 'benchDone' on window at its end (bench.js).
 
 import * as THREE from 'three/webgpu';
 import { positionWorldDirection } from 'three/tsl';
@@ -42,6 +47,8 @@ import { createShots } from './aquarium/shots.js';
 import { createSubmarine } from './vehicles/submarine.js';
 import { createFlyer } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
+import { addTour } from './tour.js';
+import { PATH, SUBJECTS } from './tours/water.js';
 
 const TW = 1.2, TD = 0.8, TH = 0.5, LEVEL = 0.35; // tank (m)
 const params = new URLSearchParams( location.search );
@@ -127,7 +134,8 @@ const wall = WALL_CONTACT[ params.get( 'wall' ) ] ?? WALL_CONTACT.glass;
 const glassLine = createWaterline( renderer, scene, camera, { panes: [ { axis: 'z', at: TD / 2, min: - TW / 2, max: TW / 2, out: 1 }, { axis: 'x', at: - TW / 2, min: - TD / 2, max: TD / 2, out: - 1 }, { axis: 'x', at: TW / 2, min: - TD / 2, max: TD / 2, out: 1 } ], yMin: - RIM, yMax: TH, contactDeg: wall, prepare } );
 // The port's film is thinner and flatter than the meniscus on a pane.
 const lensLine = createWaterline( renderer, scene, camera, { lens: true, meniscus: 0.0008, power: 2.5, prepare } );
-addEventListener( 'resize', () => { const s = renderer.getDrawingBufferSize( new THREE.Vector2() ); glassLine.setSize( s.x, s.y ); lensLine.setSize( s.x, s.y ); } );
+const fit = () => { const s = renderer.getDrawingBufferSize( new THREE.Vector2() ); glassLine.setSize( s.x, s.y ); lensLine.setSize( s.x, s.y ); };
+addEventListener( 'resize', fit );
 // Which pass: in front of a pane (the front or a side), the pane split;
 // over or in the tank, the camera port (it may cross the surface); behind
 // the back wall a plain render. The port there drew its waterline,
@@ -186,7 +194,7 @@ const fx = ! params.has( 'nofx' );
 const LAGOON = { shadowTint: [ 0.2, 0.8, 0.85 ], shadows: 0.3, highlights: 0.2, highlightTint: [ 1, 0.9, 0.65 ], vignetteTint: [ 0.6, 0.85, 0.85 ] };
 const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { maxSpeed: 0.6, shadows: false, ao: fx, dof: fx, target: fx ? glassLine.rtC : null, shafts, grade: fx && ! params.has( 'nograde' ) ? LAGOON : null } } );
 const { walk, adaptive, lens } = kit;
-kit.addEventListener( 'pixelRatioChanged', () => { const s = renderer.getDrawingBufferSize( new THREE.Vector2() ); glassLine.setSize( s.x, s.y ); lensLine.setSize( s.x, s.y ); } );
+kit.addEventListener( 'pixelRatioChanged', fit );
 const stats = createStats( { renderer, camera, adaptive, backend: params.has( 'webgl' ) ? 'WebGL2' : 'WebGPU' } );
 
 // The toy submarine, in the tank group so the water's mirrors cut it at
@@ -246,7 +254,20 @@ function fillProbe() {
 
 }
 
-let probeFilled = ! probe;
+// The tour (tour.js, tours/water.js): a flight round the tank, then eight
+// close shots. The walk, the controls and the submarine let go of the
+// camera; the view comes back at the end. Fish swim on: no subject is on
+// their loops. Its button sits above the submarine's. The tour draws at a
+// pixel ratio of 1 (bench.js): the waterline targets follow it, and follow
+// the page's ratio back once end() has returned (a microtask).
+let touring = false, before = null;
+const tour = addTour( { name: 'water', renderer, adaptive, camera, controls, path: PATH, subjects: SUBJECTS,
+	begin() { touring = true; vehicle?.leave(); controls.enabled = false; before = [ camera.position.clone(), controls.target.clone() ]; fit(); },
+	end() { touring = false; controls.enabled = true; camera.position.copy( before[ 0 ] ); controls.target.copy( before[ 1 ] ); camera.lookAt( controls.target ); queueMicrotask( fit ); },
+} );
+if ( vehicle && ! document.body.classList.contains( 'ix-touch' ) ) tour.button.style.bottom = '60px'; // on a touch screen the submarine's button is at the top
+
+let probeFilled = ! probe, drawn = false;
 let clock = 0, last = performance.now();
 renderer.setAnimationLoop( () => {
 
@@ -265,13 +286,15 @@ renderer.setAnimationLoop( () => {
 	if ( mood ) waterBody.shafts.value = under ? 1.1 : 0.45;
 	// The grade's blue push and low bloom threshold are for the eye under water (src/camera/grade.js).
 	if ( kit.post?.grade ) kit.post.grade.uniforms.water.value = under ? 1 : 0;
+	if ( touring && vehicle?.active ) { vehicle.leave(); controls.enabled = false; } // V during the tour
 	vehicle?.update( dt, clock ); // while steered, it moves the camera and the walk holds still
-	kit.update( dt, { move: ! vehicle?.active, dist: vehicle?.active ? () => camera.position.distanceTo( controls.target ) : null } ); // flying: AO follows the vehicle, not the autofocus
+	kit.update( dt, { move: ! vehicle?.active && ! touring, dist: vehicle?.active ? () => camera.position.distanceTo( controls.target ) : null } ); // flying: AO follows the vehicle, not the autofocus
 	if ( ! probeFilled ) { fillProbe(); probeFilled = true; }
 	stats.beginFrame();
 	draw();
 	stats.endFrame( camera.position.distanceTo( controls.target ) );
+	if ( ! drawn ) { drawn = true; if ( params.has( 'tour' ) ) setTimeout( tour.run, 1500 ); } // ?tour: once the first frame is drawn
 
 } );
 
-window.__ix = { renderer, scene, camera, controls, kit, vehicle, life, flora, walk, adaptive, lens, focus: lens, fx, refraction, apparentPoint, waterBody, tank, LEVEL, TD, view, setTime, draw, dive, glassPan, ready: true };
+window.__ix = { renderer, scene, camera, controls, kit, vehicle, life, flora, walk, adaptive, lens, focus: lens, fx, refraction, apparentPoint, waterBody, tank, LEVEL, TD, view, setTime, draw, dive, glassPan, tour, ready: true };

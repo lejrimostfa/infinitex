@@ -7,6 +7,8 @@
 // (no bee), ?stop=<stop>, ?noknit (original look).
 // The bee hovers in front of the knit sleeve; V or
 // the panel button flies it (flyer.js, flyhud.js).
+// Play the tour (bottom left, ?tour starts it): keys per character in
+// tours/knit.js (the riveraine only), run by app.js.
 
 import * as THREE from 'three/webgpu';
 import { buildCharacter } from './charbuild.js';
@@ -19,6 +21,7 @@ import { createFilm } from './film.js';
 import { createFlyover } from './flyover.js';
 import { startApp } from './app.js';
 import { addCharacterPicker } from './charpick.js';
+import { TOURS } from './tours/knit.js';
 
 const params = new URLSearchParams( location.search );
 addCharacterPicker( params.get( 'c' ) ?? 'riveraine' );
@@ -121,6 +124,7 @@ const app = startApp( {
 	panel: [ ...cfg.zones.map( ( z, k ) => ( { name: z.name, ix: materials[ k ] } ) ), ...extras.map( ( e ) => ( { name: e.name, ix: e.ix } ) ) ],
 	animate: ( t ) => mixer.setTime( t % clip.duration ),
 	vehicle,
+	tour: TOURS[ params.get( 'c' ) ?? 'riveraine' ] ?? null,
 } );
 app.materials = materials;
 app.leather = materials[ 1 ];

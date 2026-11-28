@@ -7,11 +7,14 @@
 //   ?nofx  no AO and no depth of field   ?nograde  no bloom and grade
 //   ?pr=   pixel ratio cap (1.25)   ?nofxaa   ?nogi  no lift   ?bake=  sand bounce baked in the probe
 //   ?shafts  (off: they drew nothing, see below)  ?nosnow
+//   ?tour  plays the tour once the page is drawn ("Play the tour" at the
+//          bottom right; tour.js, keys in tours/beach.js)
 // window.__ix: renderer, scene, camera, controls, kit, waterBody, view,
-// setTime, ready.
+// setTime, tour, ready.
 //
 // Event bus: the camera kit (src/camera/kit.js); the page listens to
-// pixelRatioChanged to resize its waterline targets.
+// pixelRatioChanged to resize its waterline targets. The tour sends
+// 'benchDone' on window at its end (bench.js).
 
 import * as THREE from 'three/webgpu';
 import { positionWorldDirection, positionWorld, cameraPosition, vec2, vec3, float, exp, uv, sin, mix, smoothstep, fog } from 'three/tsl';
@@ -38,6 +41,8 @@ import { createClouds } from './beach/clouds.js';
 import { createLife } from './beach/life.js';
 import { placements } from './beach/layout.js';
 import { createShip } from './beach/ship.js';
+import { addTour } from './tour.js';
+import { PATH, SUBJECTS } from './tours/beach.js';
 
 const params = new URLSearchParams( location.search );
 const ctx = await createStage( { forceWebGL: params.has( 'webgl' ) } );
@@ -261,6 +266,17 @@ function draw() {
 
 }
 
+// The tour (tour.js, tours/beach.js): a flight in from the lagoon, then
+// eight close shots on the paper. The walk and the controls let go of the
+// camera; the view comes back at the end. The palms and the crab hold the
+// pose of the page's time 0, where the subjects were found. The tour draws
+// at a pixel ratio of 1 (bench.js): the port follows it there and back.
+let touring = false, before = null, drawn = false;
+const tour = addTour( { name: 'beach', renderer, adaptive: kit.adaptive, camera, controls, path: PATH, subjects: SUBJECTS,
+	begin() { touring = true; controls.enabled = false; before = [ camera.position.clone(), controls.target.clone() ]; resize(); },
+	end() { touring = false; controls.enabled = true; camera.position.copy( before[ 0 ] ); controls.target.copy( before[ 1 ] ); camera.lookAt( controls.target ); queueMicrotask( resize ); },
+} );
+
 let clock = 0, last = performance.now();
 renderer.setAnimationLoop( () => {
 
@@ -274,12 +290,13 @@ renderer.setAnimationLoop( () => {
 	W.shafts.value = ( under ? 1.0 : 0.3 ) * ( 1 - ( ship?.cover ?? 0 ) );
 	if ( kit.post?.grade ) kit.post.grade.uniforms.water.value = under ? 1 : 0;
 	clouds?.update( clock, ship && ship.t > 0 ? ship.group.position : null );
-	life.update( clock );
-	kit.update( dt );
-	if ( snap ) kit.prepare( camera.position.distanceTo( controls.target ) );
+	life.update( touring ? 0 : clock );
+	kit.update( dt, { move: ! touring } );
+	if ( snap || touring ) kit.prepare( camera.position.distanceTo( controls.target ) ); // the tour cuts from 1 m to 5 cm: the AO takes the distance at once
 	stats.beginFrame();
 	draw();
 	stats.endFrame( camera.position.distanceTo( controls.target ) );
+	if ( ! drawn ) { drawn = true; if ( params.has( 'tour' ) ) setTimeout( tour.run, 1500 ); } // ?tour: once the first frame is drawn
 
 } );
 
@@ -311,4 +328,4 @@ function setPageTime( s ) {
 
 }
 
-window.__ix = { surfaceAt, life, palms, groups, setPop: life.setPop, clouds, ship, setShip, props, placed, renderer, scene, camera, controls, kit, waterBody: W, world, ground, ocean, view, setTime: setPageTime, draw, refractOff, ready: true };
+window.__ix = { surfaceAt, life, palms, groups, setPop: life.setPop, clouds, ship, setShip, props, placed, renderer, scene, camera, controls, kit, waterBody: W, world, ground, ocean, view, setTime: setPageTime, draw, refractOff, tour, ready: true };

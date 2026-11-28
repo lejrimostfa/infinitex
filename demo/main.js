@@ -3,6 +3,7 @@
 // URL flags: ?webgl (WebGL2 backend), ?nofuzz, ?film (recorder mode),
 // ?nofly (no bee). The bee (vehicles/bee.js) hovers in
 // front of the chest, off the film's path; V or the panel button flies it (flyer.js, flyhud.js).
+// Play the tour (bottom left, ?tour starts it): keys in tours/knit.js, run by app.js.
 
 import './nav.js';
 import { createMaterial } from '../src/index.js';
@@ -13,6 +14,7 @@ import { addCharacterPicker } from './charpick.js';
 import { createBee } from './vehicles/bee.js';
 import { createFlyer, BEE_FLIGHT } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
+import { TOURS } from './tours/knit.js';
 
 const params = new URLSearchParams( location.search );
 addCharacterPicker( 'concept' );
@@ -48,4 +50,4 @@ if ( ! params.has( 'film' ) && ! params.has( 'nofly' ) ) {
 
 }
 
-startApp( { ctx, ix, meshes, fuzz, film, animate: ( t ) => mannequin.animate( t ), params, vehicle } );
+startApp( { ctx, ix, meshes, fuzz, film, animate: ( t ) => mannequin.animate( t ), params, vehicle, tour: TOURS.mannequin } );
