@@ -39,6 +39,7 @@
 
 import * as THREE from 'three/webgpu';
 import { HAIR_LAYER } from '../core/hair3d.js';
+import { createGrade } from './grade.js';
 import { nodeObject, pass, mrt, output, normalView, directionToColor, colorToDirection, sample, screenUV, uniform, vec4, mix, texture, builtinAOContext, diffuseColor, velocity } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -74,7 +75,9 @@ const DIRECT = 0.55; // share of the AO that also dims direct light (lit)
 // gi: SSGI bounce light added to the GTAO-shaded frame (bounce: its
 // gain). taa: TRAA before the blur. Both read more targets of the scene
 // pass (diffuse colour, velocity).
-export function createPost( renderer, scene, camera, { lens = null, lit = false, gi = false, taa = false } = {} ) {
+// grade: null for none, or createGrade() settings ({} for the default look, grade.js): bloom, contrast,
+// split toning and vignette on the finished frame, after the blur (as the target mode has it).
+export function createPost( renderer, scene, camera, { lens = null, lit = false, gi = false, taa = false, grade = null } = {} ) {
 
 	const pipeline = new THREE.RenderPipeline( renderer );
 	const sceneLayers = new THREE.Layers();
@@ -140,11 +143,19 @@ export function createPost( renderer, scene, camera, { lens = null, lit = false,
 	// Depth of field last, on the finished image. The strands are not in the
 	// scene depth: they blur as the skin they grow on. With the lens off the
 	// blur passes are not drawn at all.
-	pipeline.outputNode = followLens( pipeline, sharp, scenePass.getViewZNode(), lens );
+	// followLens writes outputNode and needsUpdate on a lens toggle: this adapter takes the node
+	// and outputs it graded, so the grade survives the swap.
+	const graded = grade ? createGrade( grade ) : null;
+	let base = null, gradeOn = !! graded;
+	const present = () => { pipeline.outputNode = gradeOn ? graded.apply( base ) : base; pipeline.needsUpdate = true; };
+	const stage = { set outputNode( n ) { base = n; present(); }, set needsUpdate( v ) {} };
+	stage.outputNode = followLens( stage, sharp, scenePass.getViewZNode(), lens );
 
 	let enabled = true;
 	return {
-		pipeline, aoPass, giPass, bounce, strength, hairPass, scenePass,
+		pipeline, aoPass, giPass, bounce, strength, hairPass, scenePass, grade: graded,
+		// The grade on or off, for an A/B from the console (it must exist).
+		useGrade( on ) { gradeOn = !! on && !! graded; present(); },
 		get enabled() { return enabled; },
 		set enabled( on ) { enabled = on; strength.value = on ? 1 : 0; },
 		// dist: camera to surface, meters.

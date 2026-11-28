@@ -1,36 +1,25 @@
-// Cost of every lit matter of the cube wall, WebGPU and WebGL2.
-// Needs the dev server (npm run dev). Run nothing else on the GPU meanwhile.
-//   node tests/bench.mjs [out.json]
-// Each matter fills a 1920x1080 target at 30 cm, 2 cm and 1.5 mm
-// (demo/cubes.js, __ix.bench). The baseline is a grey cube in the same
-// views: matter cost = time - baseline. Prints a markdown table.
-
-import { writeFileSync } from 'node:fs';
+// Runs the pages' own benchmark (demo/bench.js: a fixed camera walk at a fixed
+// resolution) and prints one line a page. The same numbers as the Play button.
+//
+//   node tests/bench.mjs [base] [width] [height] [extra query]
+//   node tests/bench.mjs http://localhost:5231 1920 1080
+//   node tests/bench.mjs https://lejrimostfa.github.io/infinitex 1920 1080 livespots
+//
+// Depth of field is on, as a visitor has it.
 import { launchBrowser } from './chromium.mjs';
-
-const out = process.argv[ 2 ] ?? 'docs/bench.json';
-const BASE = process.env.IX_URL ?? 'http://localhost:5211/cubes.html';
+const [ base = 'http://localhost:5231', width = '1920', height = '1080', extra = '' ] = process.argv.slice( 2 );
 const browser = await launchBrowser();
-const runs = [];
-for ( const webgl of [ false, true ] ) {
+// BENCH_PAGE=thermes or gallery runs one page only.
+for ( const [ page, query ] of [ [ 'thermes.html', 'dof&nofly' ], [ 'gallery.html', 'dof' ] ].filter( ( p ) => ! process.env.BENCH_PAGE || p[ 0 ].startsWith( process.env.BENCH_PAGE ) ) ) {
 
-	const page = await browser.newPage( { viewport: { width: 1280, height: 720 } } );
-	page.on( 'pageerror', ( e ) => console.error( 'page error:', e.message ) );
-	await page.goto( `${ BASE }?film${ webgl ? '&webgl' : '' }` );
-	await page.waitForFunction( () => window.__ix?.ready, null, { timeout: 300000 } );
-	runs.push( await page.evaluate( () => window.__ix.bench() ) );
-	await page.close();
+	const tab = await browser.newPage( { viewport: { width: + width, height: + height } } );
+	const t0 = Date.now();
+	await tab.goto( `${ base }/${ page }?${ query }${ extra ? '&' + extra : '' }` );
+	await tab.waitForFunction( () => window.__ix?.ready, null, { timeout: 900000 } );
+	const load = ( ( Date.now() - t0 ) / 1000 ).toFixed( 0 );
+	const r = await tab.evaluate( () => window.__ix.bench.run() );
+	console.log( `${ r.name.padEnd( 8 ) } ${ r.width }x${ r.height }  mean ${ String( r.fps ).padStart( 5 ) }  median ${ String( r.medianFps ).padStart( 5 ) }  slowest 1% ${ String( r.low1Fps ).padStart( 5 ) }  worst ${ String( r.worstMs ).padStart( 6 ) } ms  draws ${ r.drawCalls }  triangles ${ Math.round( r.triangles / 1000 ) }k  ready after ${ load } s  hitches ${ r.hitches.map( ( h ) => h[ 1 ] + 'ms@' + h[ 0 ] + 's' ).join( ' ' ) }` );
+	await tab.close();
 
 }
-
 await browser.close();
-writeFileSync( out, JSON.stringify( runs, null, 1 ) );
-
-const mpx = 1920 * 1080 / 1e6;
-const [ gpu, gl ] = runs;
-const net = ( r, i, k ) => Math.max( 0, r.matters[ i ].ms[ k ] - r.baseline[ k ] );
-console.log( `| Matter | WebGPU 30 cm | 2 cm | 1.5 mm | WebGL2 30 cm | 2 cm | 1.5 mm |` );
-console.log( `|---|---|---|---|---|---|---|` );
-console.log( `| baseline (grey cube) | ${ gpu.baseline.join( ' | ' ) } | ${ gl.baseline.join( ' | ' ) } |` );
-gpu.matters.forEach( ( m, i ) => console.log( `| ${ m.name } | ${ [ 0, 1, 2 ].map( ( k ) => net( gpu, i, k ).toFixed( 2 ) ).join( ' | ' ) } | ${ [ 0, 1, 2 ].map( ( k ) => net( gl, i, k ).toFixed( 2 ) ).join( ' | ' ) } |` ) );
-console.log( `\nWhole wall from above: WebGPU ${ gpu.wall } ms, WebGL2 ${ gl.wall } ms. Times in ms per 1920x1080 frame (${ mpx.toFixed( 2 ) } Mpx), above the baseline. Timers: WebGPU ${ gpu.timer }, WebGL2 ${ gl.timer }.` );

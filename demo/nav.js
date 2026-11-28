@@ -11,6 +11,8 @@ const PAGES = [
 	[ 'aquarium.html', 'Water' ],
 	[ 'livingroom.html', 'Room' ],
 	[ 'beach.html', 'Beach' ],
+	[ 'thermes.html', 'Baths' ],
+	[ 'gallery.html', 'Gallery' ],
 ];
 const REPO = 'https://github.com/lejrimostfa/infinitex';
 
@@ -46,7 +48,9 @@ note.innerHTML = '<span class="progress">Compiling the materials on your GPU…<
 	+ ( phone ? 'Phones are not fast enough yet: expect a slow frame rate. A desktop browser with WebGPU works best.'
 		: here === 'cubes.html' && ! location.search.includes( 'family' )
 			? 'The cubes light up as they compile. Scroll to zoom, drag to orbit.'
-			: 'The first visit takes a few seconds. Scroll to zoom, drag to orbit.' ) + '</small>';
+			: here === 'thermes.html'
+				? 'The light is baked first, about half a minute. Click to look around, WASD or ZQSD to walk, V to fly the mosquito.'
+				: 'The first visit takes a few seconds. Scroll to zoom, drag to orbit.' ) + '</small>';
 document.body.appendChild( note );
 
 // Progress line under the loading note, for pages that compile in steps
