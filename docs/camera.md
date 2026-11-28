@@ -89,6 +89,7 @@ Skipped by the walk, the click and the focus: invisible meshes, meshes with `use
 | `focusArea` | `true` | five rays around the centre for the focus; `false`: the centre only |
 | `ao` | `true` | GTAO and hair pass. Off: `render()` draws the scene, through the depth of field if on |
 | `aoLit` | `true` | AO inside the lighting; `false`: AO over the finished colour |
+| `aoReproject` | `true` | With `aoLit` and `taa`: the AO of the frame before is read where each point was in that frame; `false`: at the same place on screen |
 | `shadows` | `true` | sun shadows in cascades that follow the focus |
 | `sun` | first shadow-casting directional light of the scene | the light that gets the cascades |
 | `shadowFar` | `40` | m: end of the last cascade |
@@ -156,7 +157,7 @@ The quality gate (`npm run gate`) gives the same numbers as main: every metric w
 
 - **Reversed depth is required for a near plane of 1e-6.** With a normal depth buffer, 1e-6 to 100 m leaves no precision far away and the depth test breaks. `RENDERER_OPTIONS` sets `reversedDepthBuffer: true`; it is a constructor option, so it cannot be added later. `applyCameraSettings()` warns and keeps the near plane at 1 mm when it is missing.
 - **Do not place the near plane by raycast.** A raycast against the skinned sweater to move the near plane cost 50 ms of CPU per frame. Reversed depth keeps it fixed.
-- **AO inside the lighting is one frame late.** The ambient AO a material reads is the one of the frame before. A moving camera hides it. A still frame (a film) calls `prepare( dist )` then `renderAsync( 2 )`.
+- **AO inside the lighting is one frame late.** The ambient AO a material reads is the one of the frame before. With TRAA each point reads it where it was on screen in that frame, and takes none where that frame had something else there (`aoReproject`, `?noreproject` to compare): read at the same place on screen, the dark contact of a bowl smeared over the wall beside it when the camera turned. Without TRAA the scene pass is multisampled, its depth cannot be kept for the next frame, and the AO is read at the same place. A still frame (a film) calls `prepare( dist )` then `renderAsync( 2 )`.
 - **Automated browsers get the plain image.** The lens starts off under `navigator.webdriver`, so the quality gate, the films and the benches are unchanged. The demos also turn it off with `?nodof` and in film mode, and on with `?dof`.
 - **Headless or hidden tabs may not run the animation loop.** Drive `kit.update( dt )` by hand. Outside `setAnimationLoop`, three never advances its node frame: call `renderer._nodes.nodeFrame.update()` before each manual render, or the post passes skip every frame after the first.
 - **Skinned bounds.** A skinned mesh's bounding sphere is computed once, in the first pose, and grown by 25 %. A pose that leaves it is missed. Call `mesh.computeBoundingSphere()` after a big change of pose.

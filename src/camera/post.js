@@ -22,9 +22,11 @@
 //                physical, but without it a fruit in a sunlit bowl floats.
 //                The ambient AO is the one of the frame before (drawn
 //                after the scene, read by the next scene pass): one frame
-//                late, which a moving camera hides. A single still frame
-//                must be drawn twice (renderAsync( 2 ), as the film
-//                recorder does).
+//                late. With taa each point reads it where it was on screen
+//                in that frame (reproject), so a moving camera leaves no
+//                smear. Without taa it is read at the same place on screen.
+//                A single still frame must be drawn twice
+//                (renderAsync( 2 ), as the film recorder does).
 //
 // The AO radius is in world meters, so it follows the camera distance: at
 // 1 mm from the wool a 25 cm radius means nothing.
@@ -40,7 +42,7 @@
 import * as THREE from 'three/webgpu';
 import { HAIR_LAYER } from '../core/hair3d.js';
 import { createGrade } from './grade.js';
-import { nodeObject, pass, mrt, output, normalView, directionToColor, colorToDirection, sample, screenUV, uniform, vec4, mix, texture, builtinAOContext, diffuseColor, velocity } from 'three/tsl';
+import { nodeObject, pass, mrt, output, normalView, directionToColor, colorToDirection, sample, screenUV, uniform, vec2, vec4, mix, texture, builtinAOContext, diffuseColor, velocity, positionWorld, cameraNear, cameraFar, perspectiveDepthToViewZ, smoothstep, step } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { followLens } from './dof.js';
@@ -77,7 +79,9 @@ const DIRECT = 0.55; // share of the AO that also dims direct light (lit)
 // pass (diffuse colour, velocity).
 // grade: null for none, or createGrade() settings ({} for the default look, grade.js): bloom, contrast,
 // split toning and vignette on the finished frame, after the blur (as the target mode has it).
-export function createPost( renderer, scene, camera, { lens = null, lit = false, gi = false, taa = false, grade = null } = {} ) {
+// reproject: with lit and taa, the AO of the frame before is read where this point of the scene was in
+// that frame, not at the same place on screen (false: as before 2026-11-28, for an A/B).
+export function createPost( renderer, scene, camera, { lens = null, lit = false, gi = false, taa = false, grade = null, reproject = true } = {} ) {
 
 	const pipeline = new THREE.RenderPipeline( renderer );
 	const sceneLayers = new THREE.Layers();
@@ -110,7 +114,40 @@ export function createPost( renderer, scene, camera, { lens = null, lit = false,
 		// itself must not sit in a material, or it would draw in the middle of
 		// the scene pass.
 		const aoPrev = texture( aoPass._aoRenderTarget.texture );
-		scenePass.contextNode = builtinAOContext( mix( 1, aoPrev.sample( screenUV ).r, strength ) );
+		// Only with taa: without it the pass is multisampled, and its depth cannot be copied for the next frame.
+		if ( reproject && taa ) {
+
+			// Read at the same place on screen, that AO lagged behind a turning camera: the dark
+			// contact of a thing stayed where the thing was a frame ago, a smear on the wall beside
+			// it (a bronze bowl on a pale wall, 2026-11-28). So each point reads it where it was on
+			// screen in that frame (the camera's matrices of that frame). And where that frame had
+			// something else at that place (the point was hidden, or off screen), there is no AO
+			// to read: the point takes none for one frame, a faint lift where a dark streak was.
+			const prevVP = uniform( new THREE.Matrix4() ), known = uniform( 0 );
+			const before = new THREE.RenderTarget( 1, 1, { depthBuffer: false, depthTexture: new THREE.DepthTexture() } );
+			const depthPrev = texture( before.depthTexture );
+			const clip = prevVP.mul( vec4( positionWorld, 1 ) ), far = clip.w.max( 1e-4 ); // far: its distance in that frame, m
+			const at = vec2( clip.x.div( far ).mul( 0.5 ).add( 0.5 ), clip.y.div( far ).mul( - 0.5 ).add( 0.5 ) );
+			const was = perspectiveDepthToViewZ( depthPrev.sample( at ).r, cameraNear, cameraFar ).negate(); // what that frame had there, m
+			const slack = far.mul( 0.04 ).add( 0.03 );
+			const inside = step( 0, at.x ).mul( step( at.x, 1 ) ).mul( step( 0, at.y ) ).mul( step( at.y, 1 ) ).mul( step( 1e-3, clip.w ) );
+			const same = smoothstep( slack, slack.mul( 0.5 ), was.sub( far ).abs() ).mul( inside ).mul( known );
+			scenePass.contextNode = builtinAOContext( mix( 1, aoPrev.sample( at ).r, strength.mul( same ) ) );
+			// Once the AO of a frame is drawn (after its scene pass), keep that frame's camera and depth for the next one.
+			const drawAO = aoPass.updateBefore.bind( aoPass );
+			aoPass.updateBefore = ( frame ) => {
+
+				drawAO( frame );
+				const d = depth.value, w = scenePass.renderTarget.width, h = scenePass.renderTarget.height;
+				if ( before.width !== w || before.height !== h ) before.setSize( w, h );
+				before.depthTexture.format = d.format; before.depthTexture.type = d.type;
+				frame.renderer.copyTextureToTexture( d, before.depthTexture );
+				prevVP.value.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse );
+				known.value = 1;
+
+			};
+
+		} else scenePass.contextNode = builtinAOContext( mix( 1, aoPrev.sample( screenUV ).r, strength ) );
 		// This frame's AO over the finished colour, at DIRECT of its strength:
 		// it also keeps the AO pass in the graph, after the scene pass.
 		shaded = color.rgb.mul( mix( 1, aoTex.sample( screenUV ).r, strength.mul( DIRECT ) ) );
