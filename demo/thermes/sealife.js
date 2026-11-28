@@ -59,7 +59,10 @@ function rayGeometry( span ) {
 
 export function createSealife( { group, tankMaterial, time, centre, floorAt, spans, whale, arc } ) {
 
-	const PART = 11; // fish keep this far from the whale's axis, m
+	// Fish keep this far from the whale's axis, m. They do it by height: those under its
+	// line dive, those over it rise. So none hangs between it and the glass: it passes in
+	// clear water, the schools below it over the reef and above it under the surface.
+	const PART = 13;
 
 	const schools = [];
 	const m4 = new THREE.Matrix4(), here = new THREE.Vector3(), ahead = new THREE.Vector3(), q = new THREE.Quaternion(), look = new THREE.Matrix4(), up = new THREE.Vector3( 0, 1, 0 ), one = new THREE.Vector3( 1, 1, 1 ), side = new THREE.Vector3();
@@ -74,9 +77,10 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 		// little brighter or duller than its neighbours, dark at its rim), a
 		// dark line along the flank, a round eye. A ray's skin is smooth.
 		const sz = positionGeometry.z.div( length ), sy = positionGeometry.y.div( length );
-		const grid = vec2( sz.mul( 17 ), sy.mul( 20 ) ), row = grid.y.floor(), col = grid.x.add( row.mod( 2 ).mul( 0.5 ) );
+		// Scales of the same size on every fish, about 3 cm: a small fish has a dozen along its flank, a hunter seventy.
+		const grid = vec2( positionGeometry.z.mul( 34 ), positionGeometry.y.mul( 40 ) ), row = grid.y.floor(), col = grid.x.add( row.mod( 2 ).mul( 0.5 ) );
 		const inScale = vec2( col.fract().sub( 0.5 ), grid.y.fract() ), far = inScale.length();
-		const scale = hash( col.floor().add( row.mul( 57 ) ).add( seed ) ).mul( 0.5 ).add( 0.8 ).mul( float( 1.12 ).sub( smoothstep( float( 0.42 ), float( 0.56 ), far ).mul( 0.55 ) ).sub( inScale.y.mul( 0.2 ) ) );
+		const scale = hash( col.floor().add( row.mul( 57 ) ).add( seed ) ).mul( 0.5 ).add( 0.8 ).mul( float( 1.08 ).sub( smoothstep( float( 0.4 ), float( 0.56 ), far ).mul( 0.5 ) ).sub( inScale.y.mul( 0.08 ) ) );
 		const onBody = smoothstep( float( 0.2 ), float( 0.29 ), sz ).oneMinus();
 		const flank = smoothstep( float( 0.012 ), float( 0.03 ), sy.sub( 0.03 ).abs() ).mul( 0.3 ).add( 0.7 );
 		const eye = vec2( sz.sub( 0.31 ), sy.sub( 0.045 ) ).length();
@@ -114,7 +118,7 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 
 					const dx = p.x - where.x, dy = p.y - where.y, dz = p.z - where.z, along = Math.max( - whale.half, Math.min( whale.half, dx * heading.x + dy * heading.y + dz * heading.z ) );
 					const ox = dx - heading.x * along, oy = dy - heading.y * along, oz = dz - heading.z * along, d = Math.hypot( ox, oy, oz );
-					if ( d < PART ) { const push = ( PART - d ) * 0.85 / Math.max( d, 0.01 ); p.x += ox * push; p.y += oy * push * 0.6; p.z += oz * push; }
+					if ( d < PART ) p.y = Math.max( floorAt( p.x, p.z ) + 0.4, p.y + ( oy < 0 ? - 1 : 1 ) * ( PART - d ) * 1.15 );
 
 				}
 
@@ -135,17 +139,17 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 
 	// Loops are ellipses round a point 9 m behind the middle of the glass: the whale's path cuts through them.
 	// Silver fish, a big loose school in the open water.
-	school( { count: 420, length: 0.7, colour: [ 0.6, 0.68, 0.72 ], colour2: [ 0.3, 0.35, 0.4 ], loop: [ - 2, 7, 0, 13, 4.5 ], period: 58, arc: 0.3, spread: [ 1.6, 2.2 ], seed: 3, beat: 8 } );
+	school( { count: 420, length: 0.7, colour: [ 0.6, 0.68, 0.72 ], colour2: [ 0.3, 0.35, 0.4 ], loop: [ - 2, 3.2, 0, 13, 4.5 ], period: 58, arc: 0.3, spread: [ 1.6, 1.4 ], seed: 3, beat: 8 } );
 	// Golden fish, low over the corals, slower, the other way round.
-	school( { count: 180, length: 0.5, colour: [ 0.95, 0.6, 0.12 ], colour2: [ 0.3, 0.1, 0 ], loop: [ 6, - 1.6, - 1, 8, 4 ], period: - 70, arc: 0.35, spread: [ 1.6, 1.0 ], seed: 7, beat: 10 } );
+	school( { count: 180, length: 0.5, colour: [ 0.95, 0.6, 0.12 ], colour2: [ 0.3, 0.1, 0 ], loop: [ 6, 0.6, - 1, 8, 4 ], period: - 70, arc: 0.35, spread: [ 1.6, 1.0 ], seed: 7, beat: 10 } );
 	// Blue fish, a tight ball that turns in a small circle high up.
-	school( { count: 160, length: 0.4, colour: [ 0.15, 0.4, 0.95 ], colour2: [ 0.1, 0.2, 0.3 ], loop: [ - 9, 12, - 1, 3.4, 2.6 ], period: 34, arc: 0.9, spread: [ 1.1, 1.2 ], seed: 11, beat: 12 } );
+	school( { count: 160, length: 0.4, colour: [ 0.15, 0.4, 0.95 ], colour2: [ 0.1, 0.2, 0.3 ], loop: [ - 9, 19.5, - 1, 3.4, 2.6 ], period: 34, arc: 0.9, spread: [ 1.1, 1.2 ], seed: 11, beat: 12 } );
 	// Striped red fish in the sea grass, by the glass.
-	school( { count: 140, length: 0.34, colour: [ 0.85, 0.2, 0.14 ], colour2: [ 0.4, 0.3, 0.2 ], loop: [ - 4, - 2.6, - 3.5, 10, 2 ], period: 52, arc: 0.5, spread: [ 0.9, 0.5 ], seed: 13, beat: 13 } );
+	school( { count: 140, length: 0.34, colour: [ 0.85, 0.2, 0.14 ], colour2: [ 0.4, 0.3, 0.2 ], loop: [ - 4, 0.3, - 3.5, 10, 2 ], period: 52, arc: 0.5, spread: [ 0.9, 0.5 ], seed: 13, beat: 13 } );
 	// A few large hunters patrolling.
-	school( { count: 9, length: 2.4, colour: [ 0.3, 0.36, 0.42 ], colour2: [ 0.2, 0.2, 0.2 ], loop: [ 0, 4, 2, 17, 6 ], period: - 96, arc: 0.5, spread: [ 1.5, 2 ], seed: 17, beat: 4 } );
+	school( { count: 9, length: 2.4, colour: [ 0.3, 0.36, 0.42 ], colour2: [ 0.2, 0.2, 0.2 ], loop: [ 0, 2.6, 2, 17, 6 ], period: - 96, arc: 0.5, spread: [ 1.5, 2 ], seed: 17, beat: 4 } );
 	// Manta rays, gliding along the glass.
-	school( { count: 5, length: 4.2, colour: [ 0.16, 0.18, 0.22 ], colour2: [ 0.3, 0.3, 0.3 ], loop: [ 3, 9, - 2.5, 15, 3 ], period: 120, arc: 0.6, spread: [ 1.2, 2.5 ], seed: 23, beat: 1.5, ray: true } );
+	school( { count: 5, length: 4.2, colour: [ 0.16, 0.18, 0.22 ], colour2: [ 0.3, 0.3, 0.3 ], loop: [ 3, 19.5, - 2.5, 15, 3 ], period: 120, arc: 0.6, spread: [ 1.2, 1.2 ], seed: 23, beat: 1.5, ray: true } );
 
 	// Kelp: blades up to 9 m, in two groves.
 	{

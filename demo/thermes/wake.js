@@ -72,8 +72,8 @@ export function createWake( { group, from, to, floor, level, snow = 9000, bubble
 
 			owed -= 1;
 			const k = next; next = ( next + 1 ) % bubbles;
-			const along = [ - 17, - 15, 4, 4, 9 ][ Math.floor( rnd() * 5 ) ], across = along === 4 ? ( rnd() < 0.5 ? - 7 : 7 ) : ( rnd() - 0.5 ) * 2;
-			at.setXYZW( k, where.x + heading.x * along + side.x * across + ( rnd() - 0.5 ), where.y + ( along === 9 ? 3.2 : 0 ) + ( rnd() - 0.5 ), where.z + heading.z * along + side.z * across + ( rnd() - 0.5 ), 0.05 + rnd() * rnd() * 0.16 );
+			const along = [ - 22, - 20, 5, 5, 12 ][ Math.floor( rnd() * 5 ) ], across = along === 5 ? ( rnd() < 0.5 ? - 9 : 9 ) : ( rnd() - 0.5 ) * 2;
+			at.setXYZW( k, where.x + heading.x * along + side.x * across + ( rnd() - 0.5 ), where.y + ( along === 12 ? 4.2 : 0 ) + ( rnd() - 0.5 ), where.z + heading.z * along + side.z * across + ( rnd() - 0.5 ), 0.05 + rnd() * rnd() * 0.16 );
 			born[ k ] = t; drift[ k * 2 ] = rnd() * 6.28; drift[ k * 2 + 1 ] = 0.5 + rnd() * 0.7;
 
 		}
