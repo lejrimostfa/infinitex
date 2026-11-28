@@ -28,6 +28,13 @@ const [ shotsPath, out = 'reel.mp4', W = '1920', H = '1080' ] = process.argv.sli
 const S = await import( pathToFileURL( resolve( shotsPath ) ).href );
 const FPS = Number( process.env.REEL_FPS ?? 30 ), total = Math.round( S.seconds * FPS ), FADE = Math.max( 1, Math.round( FPS / 2 ) );
 const BASE = process.env.IX_BASE ?? 'http://localhost:5211';
+// REEL_QUERY  more of the page's flags, e.g. 'notaa&dpr=2' (no temporal anti-aliasing, twice the lines)
+// REEL_SUB    the page's loop runs this many times a film frame, each a fraction of the frame's time:
+//             what accumulates over frames in the page (TRAA) then moves less from one to the next
+// REEL_RATIO  the renderer's pixel ratio, e.g. 2: the page draws twice the lines and the browser averages them
+//             down to the film's size (with REEL_QUERY=notaa: sharp in motion, no temporal smear)
+// REEL_FROM   starts the film this many seconds in (a test of one passage; no fades)
+const QUERY = process.env.REEL_QUERY ?? '', SUB = Math.max( 1, Number( process.env.REEL_SUB ?? 1 ) ), FROM = Math.round( Number( process.env.REEL_FROM ?? 0 ) * FPS );
 
 const browser = await launchBrowser();
 const page = await browser.newPage( { viewport: { width: Number( W ), height: Number( H ) } } );
@@ -58,8 +65,9 @@ await page.addInitScript( () => {
 
 } );
 
-await page.goto( BASE + S.url );
+await page.goto( BASE + S.url + ( QUERY ? ( S.url.includes( '?' ) ? '&' : '?' ) + QUERY : '' ) );
 await page.waitForFunction( () => window.__ix?.ready, null, { timeout: 420000 } );
+if ( process.env.REEL_RATIO ) await page.evaluate( ( r ) => window.__ix.renderer.setPixelRatio( r ), Number( process.env.REEL_RATIO ) );
 await page.waitForTimeout( 1500 ); // let the first pipelines compile on the real clock
 
 // Overlay: hide the page UI, add the caption and card layers.
@@ -88,14 +96,14 @@ await page.evaluate( ( src ) => { window.__reelPose = eval( `(${ src[ 1 ] })` );
 if ( S.virtual !== false ) await page.evaluate( () => window.__reel.start() );
 
 const ff = spawn( 'ffmpeg', [ '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String( FPS ), '-i', '-',
-	'-vf', `fade=in:0:${ FADE },fade=out:${ total - FADE }:${ FADE }`,
+	'-vf', FROM ? 'null' : `fade=in:0:${ FADE },fade=out:${ total - FADE }:${ FADE }`,
 	'-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out ], { stdio: [ 'pipe', 'inherit', 'inherit' ] } );
 
 const fade = ( t, a, b, f = 0.6 ) => Math.max( 0, Math.min( 1, ( t - a ) / f, ( b - t ) / f ) );
 const keys = [ ...( S.keys ?? [] ) ].sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
 let ki = 0;
 const t0 = Date.now();
-for ( let i = 0; i < total; i ++ ) {
+for ( let i = FROM; i < total; i ++ ) {
 
 	const t = i / FPS;
 	while ( ki < keys.length && keys[ ki ][ 0 ] <= t ) {
@@ -122,8 +130,13 @@ for ( let i = 0; i < total; i ++ ) {
 
 	}, [ card, cap?.[ 2 ] ?? null, cap ? fade( t, cap[ 0 ], cap[ 1 ], 0.4 ) : 0 ] );
 
-	await page.evaluate( ( [ t, dt ] ) => window.__reelPose( window.__ix, t, dt ), [ t, 1 / FPS ] );
-	await page.evaluate( ( dt ) => window.__reel.step( dt ), 1 / FPS );
+	for ( let k = 1; k <= SUB; k ++ ) {
+
+		const dt = 1 / FPS / SUB;
+		await page.evaluate( ( [ t, dt ] ) => window.__reelPose( window.__ix, t, dt ), [ t - ( SUB - k ) * dt, dt ] );
+		await page.evaluate( ( dt ) => window.__reel.step( dt ), dt );
+
+	}
 	const png = await page.screenshot( { type: 'png', timeout: 420000 } );
 	if ( ! ff.stdin.write( png ) ) await new Promise( ( r ) => ff.stdin.once( 'drain', r ) );
 	if ( process.env.REEL_DEBUG || i % 90 === 0 ) console.log( `frame ${ i }/${ total }, ${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 0 ) } s` );
