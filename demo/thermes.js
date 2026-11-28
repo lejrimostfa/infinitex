@@ -457,16 +457,19 @@ function warmUp( from ) {
 
 const stats = createStats( { renderer, camera, adaptive, post, backend: 'WebGPU' } );
 let clock = + ( params.get( 't' ) ?? 0 ), last = performance.now(), frames = 0;
-renderer.setAnimationLoop( () => {
+renderer.setAnimationLoop( ( stamp ) => {
 
-	const now = performance.now(), dt = ( now - last ) / 1000;
+	// The time between two frames is read from the frames' own time stamps (when the screen shows them), not
+	// from the moment this code runs: that moment wanders by a few milliseconds, and whatever moves by
+	// speed x time (the walker, the bee, its camera) then moved by uneven steps on evenly shown frames.
+	const now = stamp ?? performance.now(), dt = Math.max( 0, now - last ) / 1000;
 	if ( ! params.has( 'still' ) ) clock += dt;
 	last = now;
 	// Two frames after the bake, so the vertices' light is on screen first.
 	// Nothing in the hall moves: the sun's shadow map is drawn for the first
 	// frames, then kept.
 	if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) l.shadow.autoUpdate = false; }
-	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); warmUp( new THREE.Vector3( 0, 5, 0 ) ); settle(); }
+	if ( probeDue > 0 && -- probeDue === 0 ) { if ( stained ) stained.seen.value = 1; probe?.capture( scene, [ waterMesh ] ); if ( stained ) stained.seen.value = stained.SEEN; warmUp( new THREE.Vector3( 0, 5, 0 ) ); settle(); }
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	// The glow breathes with the water, slowly.
 	beams?.update( clock );

@@ -73,6 +73,7 @@ export async function createPaintings( { live = false } = {} ) {
 	};
 	const baked = [], materials = {}, lights = [], reflective = [];
 	const housing = new THREE.MeshStandardNodeMaterial( { color: 0x6b4a26, metalness: 0.85, roughness: 0.38 } ), lens = new THREE.MeshBasicNodeMaterial( { color: new THREE.Color( 4, 3.1, 1.9 ) } );
+	lens.lights = false; // it gives its own light: no ambient occlusion on it (see glass.js)
 	reflective.push( housing );
 	const behind = ( at ) => onWall( at * DEG, 8, R + 300 ); // every face of a frame looks away from it
 

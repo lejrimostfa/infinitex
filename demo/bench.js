@@ -60,14 +60,31 @@ export function closeUp( camera, controls, subjects, t, { each = 5, far = 1.3, n
 
 }
 
+// The buttons and their result panels stand in one column at the bottom right, the panels on top.
+// The column stands above the vehicle's button (flyhud.js, same corner) when the page has one.
+function column() {
+
+	let box = document.getElementById( 'ix-bench' );
+	if ( box ) return box;
+	const css = document.createElement( 'style' );
+	css.textContent = '#ix-bench{position:fixed;right:12px;bottom:12px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:8px}' +
+		'body:not(.ix-touch):has(#ix-fly-btn) #ix-bench{bottom:62px}body.film #ix-bench{display:none}';
+	document.head.append( css );
+	box = document.createElement( 'div' );
+	box.id = 'ix-bench';
+	document.body.append( box );
+	return box;
+
+}
+
 // label: the button's words. slot: 0 for the lowest button, 1 for the one above it.
 export function addBench( { name, seconds, renderer, adaptive = null, pose, begin = () => {}, end = () => {}, label = 'Play the benchmark', slot = 0 } ) {
 
 	const button = document.createElement( 'button' ), panel = document.createElement( 'div' );
 	button.textContent = label;
-	button.style.cssText = `position:fixed;right:12px;bottom:${ 12 + slot * 40 }px;z-index:5;font:600 13px system-ui,sans-serif;color:#101114;background:#e0a93b;border:0;border-radius:6px;padding:8px 12px;cursor:pointer`;
-	panel.style.cssText = 'position:fixed;right:12px;bottom:96px;z-index:5;display:none;white-space:pre;font:12px/1.5 ui-monospace,monospace;color:#e8e6e3;background:rgba(16,17,20,.9);border:1px solid #2a2c31;border-radius:8px;padding:10px 12px';
-	document.body.append( button, panel );
+	button.style.cssText = `order:${ - slot };font:600 13px system-ui,sans-serif;color:#101114;background:#e0a93b;border:0;border-radius:6px;padding:8px 12px;cursor:pointer`;
+	panel.style.cssText = 'order:-10;display:none;white-space:pre;font:12px/1.5 ui-monospace,monospace;color:#e8e6e3;background:rgba(16,17,20,.9);border:1px solid #2a2c31;border-radius:8px;padding:10px 12px';
+	column().append( button, panel );
 	let running = null;
 
 	function run() {

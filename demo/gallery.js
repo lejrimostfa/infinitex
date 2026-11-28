@@ -172,9 +172,11 @@ let lanternGlass = null;
 
 	const uvNode = ( await import( 'three/tsl' ) ).uv;
 	const bayMaterial = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide } );
+	bayMaterial.lights = false; // it gives its own light: no ambient occlusion on it (thermes/glass.js)
 	bayMaterial.colorNode = within( glassBay, uvNode(), BAY_UV ).rgb.mul( 2.4 );
 	for ( const g of glass.bays ) { const m = new THREE.Mesh( g, bayMaterial ); m.name = 'glass'; m.castShadow = false; m.userData.noFocus = true; scene.add( m ); glassMeshes.push( m ); }
 	const apseMaterial = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide } );
+	apseMaterial.lights = false; // it gives its own light: no ambient occlusion on it (thermes/glass.js)
 	apseMaterial.colorNode = within( glassApse, uvNode(), APSE_UV ).rgb.mul( 2.2 );
 	const apse = new THREE.Mesh( glass.apse, apseMaterial );
 	apse.name = 'apse glass';
@@ -185,6 +187,7 @@ let lanternGlass = null;
 	scene.add( apse ); glassMeshes.push( apse );
 	// The glass slot round the pyramid's top: bright sky. An emitter in the bake.
 	const capMaterial = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide, color: new THREE.Color( 1.9, 2.1, 2.5 ), fog: false } );
+	capMaterial.lights = false;
 	const cap = new THREE.Mesh( glass.cap, capMaterial );
 	cap.name = 'top glass'; cap.castShadow = false;
 	cap.userData.bakeEmission = new THREE.Color( 9, 10, 12 ); cap.userData.bakeAlbedo = new THREE.Color( 0.05, 0.05, 0.05 );
@@ -252,6 +255,7 @@ scene.add( waterMesh );
 
 // Six weak projectors standing in the water round the sculpture, raking it from below.
 const spots = [], housing = new THREE.MeshStandardNodeMaterial( { color: 0x6b4a26, metalness: 0.85, roughness: 0.4 } ), lens = new THREE.MeshBasicNodeMaterial( { color: new THREE.Color( 4, 3.2, 2.1 ) } );
+lens.lights = false; // it gives its own light: no ambient occlusion on it (thermes/glass.js)
 const POSTS = [];
 for ( let i = 0; i < 6; i ++ ) {
 
@@ -389,9 +393,12 @@ function warmUp( from ) {
 
 const stats = createStats( { renderer, camera, adaptive, post, backend: 'WebGPU' } );
 let clock = + ( params.get( 't' ) ?? 0 ), last = performance.now(), frames = 0;
-renderer.setAnimationLoop( () => {
+renderer.setAnimationLoop( ( stamp ) => {
 
-	const now = performance.now(), dt = ( now - last ) / 1000;
+	// The time between two frames is read from the frames' own time stamps (when the screen shows them), not
+	// from the moment this code runs: that moment wanders by a few milliseconds, and whatever moves by
+	// speed x time (the walker, the bee, its camera) then moved by uneven steps on evenly shown frames.
+	const now = stamp ?? performance.now(), dt = Math.max( 0, now - last ) / 1000;
 	if ( ! params.has( 'still' ) ) clock += dt;
 	last = now;
 	// Nothing here moves: the shadow maps are drawn for the first frames, then kept.

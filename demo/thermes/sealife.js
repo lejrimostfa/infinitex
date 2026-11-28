@@ -59,6 +59,8 @@ function rayGeometry( span ) {
 
 export function createSealife( { group, tankMaterial, time, centre, floorAt, spans, whale, arc } ) {
 
+	const glass = arc; // { from, to, R }: the window's arc of the hall's wall
+
 	// Fish keep this far from the whale's axis, m. They do it by height: those under its
 	// line dive, those over it rise. So none hangs between it and the glass: it passes in
 	// clear water, the schools below it over the reef and above it under the surface.
@@ -112,7 +114,7 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 			fish.forEach( ( f, i ) => {
 
 				const u = t / period + f.slot;
-				at( u, f, t, here ); at( u + 0.004, f, t, ahead );
+				at( u, f, t, here ); at( u + 0.004 * Math.sign( period ), f, t, ahead ); // ahead: the way it swims (a negative period turns the other way)
 				// They part before the whale: pushed off its axis, the nearer the further.
 				if ( where ) for ( const p of [ here, ahead ] ) {
 
@@ -122,6 +124,9 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 
 				}
 
+				// None goes through the glass: the hall is a cylinder (arc.R), the tank is outside it. A fish
+				// that would come within a body's length of the acrylic follows it instead.
+				for ( const p of [ here, ahead ] ) { const r = Math.hypot( p.x, p.z ), keep = glass.R + 0.6 + length * f.size; if ( r < keep ) { p.x *= keep / r; p.z *= keep / r; } }
 				look.lookAt( ahead, here, up ); // the nose on +z towards `ahead`
 				q.setFromRotationMatrix( look );
 				m4.compose( here, q, one.setScalar( f.size ) );
@@ -147,7 +152,7 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 	// Striped red fish in the sea grass, by the glass.
 	school( { count: 140, length: 0.34, colour: [ 0.85, 0.2, 0.14 ], colour2: [ 0.4, 0.3, 0.2 ], loop: [ - 4, 0.3, - 3.5, 10, 2 ], period: 52, arc: 0.5, spread: [ 0.9, 0.5 ], seed: 13, beat: 13 } );
 	// A few large hunters patrolling.
-	school( { count: 9, length: 2.4, colour: [ 0.3, 0.36, 0.42 ], colour2: [ 0.2, 0.2, 0.2 ], loop: [ 0, 2.6, 2, 17, 6 ], period: - 96, arc: 0.5, spread: [ 1.5, 2 ], seed: 17, beat: 4 } );
+	school( { count: 9, length: 2.4, colour: [ 0.3, 0.36, 0.42 ], colour2: [ 0.2, 0.2, 0.2 ], loop: [ 0, 2.6, - 1, 17, 6 ], period: - 96, arc: 0.5, spread: [ 1.5, 2 ], seed: 17, beat: 4 } );
 	// Manta rays, gliding along the glass.
 	school( { count: 5, length: 4.2, colour: [ 0.16, 0.18, 0.22 ], colour2: [ 0.3, 0.3, 0.3 ], loop: [ 3, 19.5, - 2.5, 15, 3 ], period: 120, arc: 0.6, spread: [ 1.2, 1.2 ], seed: 23, beat: 1.5, ray: true } );
 

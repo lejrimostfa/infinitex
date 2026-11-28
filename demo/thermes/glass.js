@@ -20,9 +20,13 @@ import { Fn, If, int, abs, atan, cos, cross, float, max, mix, normalize, positio
 // colour through.
 const PALETTE = [ [ 0.9, 0.26, 0.24 ], [ 0.22, 0.42, 0.9 ], [ 0.98, 0.72, 0.3 ], [ 0.26, 0.7, 0.44 ], [ 0.75, 0.62, 0.5 ] ];
 
+// The discs as the eye sees them, against `glow`, which also sets the halo they throw on the dome. At
+// the full glow a disc is a white blot under the bloom: its pattern only shows held down this far.
+const SEEN = 0.055; // `seen`: 1 while the reflection probe is taken, so the gold and the pool still mirror the full glow
+
 export function createStainedGlass( { rho, centre, holes, open = 1.5 } ) {
 
-	const glow = uniform( 8 ); // the discs' brightness, against a sunlit wall at about 1
+	const glow = uniform( 8 ), seen = uniform( SEEN ); // the discs' brightness, against a sunlit wall at about 1
 
 	const N = holes.length;
 	const data = uniformArray( holes.map( ( h ) => new THREE.Vector4( h.c.x, h.c.y, h.c.z, h.r ) ), 'vec4' );
@@ -138,16 +142,16 @@ export function createStainedGlass( { rho, centre, holes, open = 1.5 } ) {
 	} );
 
 	// The discs: one mesh for all, each facing the dome's centre.
-	const pos = [], index = [], which = [];
+	const pos = [], nor = [], index = [], which = [];
 	holes.forEach( ( h, k ) => {
 
 		const n = h.c.clone().sub( centre ).normalize(), e1 = new THREE.Vector3( 0, 1, 0 ).cross( n ).normalize(), e2 = n.clone().cross( e1 );
 		const base = pos.length / 3, S = 40, mid = h.c.clone().addScaledVector( n, 0.03 );
-		pos.push( ...mid.toArray() ); which.push( k );
+		pos.push( ...mid.toArray() ); nor.push( ...n.toArray() ); which.push( k );
 		for ( let s = 0; s < S; s ++ ) {
 
 			const a = s / S * 2 * Math.PI, p = mid.clone().addScaledVector( e1, Math.cos( a ) * h.r * 1.04 ).addScaledVector( e2, Math.sin( a ) * h.r * 1.04 );
-			pos.push( ...p.toArray() ); which.push( k );
+			pos.push( ...p.toArray() ); nor.push( ...n.toArray() ); which.push( k );
 			index.push( base, base + 1 + s, base + 1 + ( s + 1 ) % S );
 
 		}
@@ -155,6 +159,9 @@ export function createStainedGlass( { rho, centre, holes, open = 1.5 } ) {
 	} );
 	const geometry = new THREE.BufferGeometry();
 	geometry.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+	// Normals, along the winding (a double-sided face seen from the hall turns its own): the screen's
+	// ambient occlusion reads them. Without them it took each disc for a pit, and printed it dark.
+	geometry.setAttribute( 'normal', new THREE.Float32BufferAttribute( nor, 3 ) );
 	geometry.setIndex( index );
 	const material = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide } );
 	// Seen from below, a point of a disc is its own exit point: the same
@@ -162,11 +169,14 @@ export function createStainedGlass( { rho, centre, holes, open = 1.5 } ) {
 	// Backlit by the sky: several times brighter than the plaster round it, or
 	// the glass reads as dark paint on the ceiling. A little white is let
 	// through, as real glass does, so the deep colours glow instead of going black.
-	material.colorNode = tint( C, normalize( positionWorld.sub( C ) ) ).mul( glow ).add( glow.mul( 0.07 ) );
+	material.colorNode = tint( C, normalize( positionWorld.sub( C ) ) ).mul( glow ).add( glow.mul( 0.07 ) ).mul( seen );
+	// It gives its own light: no ambient occlusion on it. (An unlit material still takes the screen's AO, which is
+	// one frame late: on a turning camera the glass flashed white and its dark print trailed behind it.)
+	material.lights = false;
 	const discs = new THREE.Mesh( geometry, material );
 	discs.name = 'stained glass';
 	discs.frustumCulled = false;
 
-	return { discs, tint, through, sunlight, glow, halo, rimDistance };
+	return { discs, tint, through, sunlight, glow, seen, SEEN, halo, rimDistance };
 
 }
