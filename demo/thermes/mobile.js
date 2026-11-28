@@ -18,6 +18,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { cameraWorldMatrix, exp, float, mix, mx_noise_float, mx_worley_noise_float, normalView, positionLocal, positionViewDirection, screenUV, smoothstep, vec3, viewportSharedTexture } from 'three/tsl';
 import { HALL, oculi } from './building.js';
+import { lighter } from './lighter.js';
 
 const MATTERS = {
 	crystal: { tint: [ 0.97, 0.99, 1.0 ], absorb: 0.15, bend: 0.16, split: 0.22, f0: 0.11, flat: true, milk: 0 },
@@ -77,7 +78,9 @@ export async function createMobile( { count = 30, probe = null, toSun = new THRE
 	// Its length is its longest level axis; if that is x, turn it onto z.
 	if ( size.x > size.z ) geometry.rotateY( - Math.PI / 2 );
 	geometry.scale( 1 / Math.max( size.x, size.z ), 1 / Math.max( size.x, size.z ), 1 / Math.max( size.x, size.z ) );
-	geometry.computeVertexNormals();
+	// 25 000 triangles a fish, thirty fish: three quarters of a million for the mobile alone. A lighter
+	// copy (cells of 1/90 of its length, 2 to 4 cm) keeps the scales and the fins' ribs.
+	geometry = lighter( geometry, 90 );
 
 	const { rho, centre } = oculi(), TOP = HALL.crown - 6, FOOT = 8, TURNS = 2.4;
 	const names = Object.keys( MATTERS ), per = Math.ceil( count / names.length );

@@ -38,6 +38,26 @@ State on 2026-11-28. This file replaces the plan of 2026-11-27, which described 
 - Weak projectors with their own shadow maps, drawn once: nothing in the halls moves.
 - One box-projected reflection probe a room, specular only.
 
+- The projectors (eleven in the baths, ten in the gallery) are baked too (`spots` in `src/bake/vertexbake.js`, a layer `lamps`): live, each cost about 3 ms a frame at 1080p. In the gallery they stay live on the sculpture alone, which is not baked. `?livespots` lights them live everywhere, to compare.
+- A grade on both pages (`src/camera/grade.js`, now also in the kit's own post chain): bloom, a firmer contrast, cool shadows and warm highlights, a vignette. `?nograde` shows the frame without it.
+
+## Benchmark
+
+Two buttons on each page (`demo/bench.js`), each a camera path that never changes, at pixel ratio 1:
+
+- `Play the benchmark`: a walk of 40 s through the room.
+- `Play the close-up tour`: the camera within 5 to 12 cm of eight matters, 5 s each.
+
+The result: mean and median images a second, the slowest 1%, the worst frame and when the three longest frames came. `node tests/bench.mjs [base] [width] [height] [query]` runs the walk of both pages and prints one line each. `?bench` starts it once the page is ready.
+
+Frame times are useless when another program uses the GPU (a second tab with the demo is enough: numbers fell from 70 to 17 images a second). Close everything else, or compare two runs made back to back.
+
+Measured on an M1 Max at 1920 x 1080, the walk, before and after the projectors were baked: baths 55 to 66-73 images a second, gallery 30 to 55-64. Load: baths 79 to 40-51 s, gallery 57 to 25-33 s (while the light bakes the hall is drawn one frame in six).
+
+## Resolution
+
+The adaptive resolution (`src/camera/adaptive.js`) aims at 45 images a second on these pages, in steps of 0.125, down to half the screen's lines (`adaptiveOptions` of the kit).
+
 ## Limits found
 
 - The bake returns nothing past about half a million triangles. The gallery's sculpture (6.3 million) is not baked: it has projectors and an ambient term of its own.

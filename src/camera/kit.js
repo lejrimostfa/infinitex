@@ -90,10 +90,10 @@ export function createCameraKit( { renderer, scene, camera, controls = null, dom
 	// stops every kit move before a surface (approach.js).
 	const approach = o.collide && collider && controls ? createApproach( { camera, controls, dom, collider, lens } ) : null;
 	// Always built, so a page can read max or hold it; it only acts when enabled.
-	const adaptive = createAdaptiveResolution( renderer, { enabled: !! o.adaptive, cap: o.maxPixelRatio } );
+	const adaptive = createAdaptiveResolution( renderer, { enabled: !! o.adaptive, cap: o.maxPixelRatio, ...( o.adaptiveOptions ?? {} ) } );
 	const dofLens = o.dof ? lens : null;
 	const post = o.target ? createTargetPost( renderer, camera, o.target, { lens: dofLens, shafts: o.shafts, grade: o.grade, gi: o.gi, aoMax: o.aoMax, fxaa: o.fxaa } )
-		: o.ao ? createPost( renderer, scene, camera, { lens: dofLens, lit: o.aoLit, gi: o.gi, taa: o.taa } ) : null;
+		: o.ao ? createPost( renderer, scene, camera, { lens: dofLens, lit: o.aoLit, gi: o.gi, taa: o.taa, grade: o.grade } ) : null;
 	const dofOnly = ! post && o.dof ? createDofPipeline( renderer, scene, camera, lens ) : null;
 	// The sun: the given light, or the scene's first shadow-casting directional light.
 	const sun = o.shadows ? o.sun ?? scene.children.find( ( c ) => c.isDirectionalLight && c.castShadow ) : null;

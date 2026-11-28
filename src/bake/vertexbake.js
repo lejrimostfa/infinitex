@@ -38,8 +38,8 @@
 // Event bus: none. The caller drives it with start() and step() and reads
 // `state`; `onDone` fires once per bake.
 
-import { Color, IrradianceNode, Mesh, StorageBufferAttribute, Vector3 } from 'three/webgpu';
-import { Fn, If, Loop, attribute, cos, cross, dot, float, hash, instanceIndex, length, max, normalize, normalWorld, normalWorldGeometry, select, sin, sqrt, storage, uint, uniform, vec2, vec3, vec4, vertexStage, abs } from 'three/tsl';
+import { Color, IrradianceNode, Mesh, StorageBufferAttribute, Vector3, Vector4 } from 'three/webgpu';
+import { Fn, If, Loop, attribute, cos, cross, dot, float, hash, instanceIndex, length, max, normalize, normalWorld, normalWorldGeometry, select, sin, smoothstep, sqrt, storage, uint, uniform, uniformArray, vec2, vec3, vec4, vertexStage, abs } from 'three/tsl';
 import { BVHComputeData, rayIntersectionResultStruct, rayStruct, wgslTagFn } from 'three-mesh-bvh/webgpu';
 import { prepare } from './records.js';
 
@@ -49,7 +49,10 @@ const zeros = ( n ) => new StorageBufferAttribute( new Float32Array( Math.max( n
 // occluders  other static meshes that block light but take none.
 // sun        { direction: Vector3 towards the sun, color: Color times intensity }.
 // sky        Color, the sky's radiance (uniform).
-// layers     optional, instead of sun and sky: [ { name, sun, sky, emission } ].
+// spots      optional lamps: objects with position, target.position, color, intensity, angle and
+//            penumbra (a SpotLight, in the scene or not). A layer with `spots: 1` takes their light:
+//            direct, shadowed and bounced. They then need not be lit live.
+// layers     optional, instead of sun and sky: [ { name, sun, sky, emission, spots, bounces, finalSamples } ].
 //            Each layer is baked apart and has a `gain` uniform, so the page
 //            can dim or tint it live (the sun's bounce, a window's glow).
 //            `emission` scales what the emissive surfaces give in that layer
@@ -59,7 +62,7 @@ const zeros = ( n ) => new StorageBufferAttribute( new Float32Array( Math.max( n
 //            opening). Pure TSL on its arguments, it runs in the compute stage.
 // maxEdge    metres. Longer edges of the baked meshes are cut first
 //            (subdivide.js); 0 leaves the meshes as they are.
-export function createVertexBake( renderer, { meshes, occluders = [], sun = null, sky = new Color( 0, 0, 0 ), layers = null, tint = null, bounces = 3, samples = 16, finalSamples = 128, smooth = 2, bias = 0.002, frameMs = 12, maxEdge = 0.5, onDone = () => {} } ) {
+export function createVertexBake( renderer, { meshes, occluders = [], sun = null, sky = new Color( 0, 0, 0 ), layers = null, tint = null, spots = [], bounces = 3, samples = 16, finalSamples = 128, smooth = 2, bias = 0.002, frameMs = 12, maxEdge = 0.5, onDone = () => {} } ) {
 
 	const t0 = performance.now();
 	const { R, T, recs, fans, mass, geometry, sceneTriangles } = prepare( meshes, occluders, maxEdge );
@@ -75,8 +78,14 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 	const S = ( attr ) => storage( attr, 'vec4', attr.count );
 	const prev = S( prevAttr ), accum = S( accumAttr ), tmp = S( tmpAttr );
 
+	// The lamps, as three vec4 each: ( position, cosine of the cone's edge ), ( aim, cosine where
+	// the full light starts ), ( colour times intensity ).
+	const spotCount = spots.length;
+	const spotList = spots.map( ( l ) => { const p = l.position, t = l.target.position, d = new Vector3().subVectors( t, p ).normalize(), c = l.color; return { at: [ p.x, p.y, p.z, Math.cos( l.angle ) ], aim: [ d.x, d.y, d.z, Math.cos( l.angle * ( 1 - l.penumbra ) ) ], colour: [ c.r * l.intensity, c.g * l.intensity, c.b * l.intensity, 0 ] }; } );
+	const pack = ( key ) => uniformArray( ( spotCount ? spotList : [ { at: [ 0, 0, 0, 0 ], aim: [ 0, 1, 0, 0 ], colour: [ 0, 0, 0, 0 ] } ] ).map( ( q ) => new Vector4( ...q[ key ] ) ), 'vec4' );
+	const spotAt = pack( 'at' ), spotAim = pack( 'aim' ), spotColour = pack( 'colour' );
 	const u = {
-		sample: uniform( 0, 'uint' ), useCache: uniform( 0 ), useSun: uniform( 0 ),
+		sample: uniform( 0, 'uint' ), useCache: uniform( 0 ), useSun: uniform( 0 ), useSpots: uniform( 0 ),
 		toSun: uniform( new Vector3( 0, 1, 0 ) ), sun: uniform( new Color() ), sky: uniform( new Color() ), emit: uniform( 0 ), bias: uniform( bias ),
 	};
 
@@ -116,6 +125,21 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 			ray.origin = origin;
 			ray.direction = direction;
 			ray.maxDist = 0.0;
+
+			return select( 1.0, 0.0, ${ raycastAnyHit }( ray ) );
+
+		}
+	`;
+
+	// The same, up to a distance: is a lamp seen from the point?
+	const visibilityTo = wgslTagFn/* wgsl */`
+		// fn
+		fn ixBakeVisibilityTo( origin: vec3f, direction: vec3f, far: f32 ) -> f32 {
+
+			var ray: ${ rayStruct };
+			ray.origin = origin;
+			ray.direction = direction;
+			ray.maxDist = far;
 
 			return select( 1.0, 0.0, ${ raycastAnyHit }( ray ) );
 
@@ -236,6 +260,29 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 
 				} );
 
+				// The lamps: each one a cone of light from a point, as a SpotLight
+				// gives it (intensity over distance squared, a soft edge between
+				// its two angles). Unlike the sun they are in every pass, the last
+				// one too: nothing lights them live.
+				if ( spotCount ) If( u.useSpots.greaterThan( 0 ), () => {
+
+					Loop( { start: uint( 0 ), end: uint( spotCount ), type: 'uint', condition: '<', name: 'k' }, ( { k } ) => {
+
+						const at = spotAt.element( k ), aim = spotAim.element( k ), to = at.xyz.sub( origin ).toVar(), far = length( to ).toVar(), towards = to.div( far.max( 1e-4 ) ).toVar();
+						const cosLamp = dot( normal, towards ).toVar(), cone = smoothstep( at.w, aim.w, dot( towards.negate(), aim.xyz ) ).toVar();
+						If( cosLamp.greaterThan( 0 ).and( cone.greaterThan( 0 ) ).and( dot( towards, face ).greaterThan( 0 ) ), () => {
+
+							const lamp = spotColour.element( k ).xyz.mul( cosLamp.mul( cone ).mul( visibilityTo( origin, towards, far.sub( 0.05 ) ) ).div( far.mul( far ).max( 0.01 ) ) ).toVar();
+							E.addAssign( lamp );
+							const lampLum = dot( lamp, vec3( 0.2126, 0.7152, 0.0722 ) );
+							fromHere.addAssign( vec4( towards.mul( lampLum ), lampLum ) );
+
+						} );
+
+					} );
+
+				} );
+
 				const weight = w0.mul( area ).mul( valid );
 				sum.addAssign( vec4( E.mul( weight ), weight ) );
 				from.addAssign( fromHere.mul( weight ) );
@@ -336,19 +383,21 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 		let index = 0;
 		for ( const layer of L ) {
 
-			const { sun: lsun = null, sky: lsky = black, emission = 0 } = layer.spec;
+			const { sun: lsun = null, sky: lsky = black, emission = 0, spots: lspots = 0 } = layer.spec;
 			const set = () => {
 
 				if ( lsun ) u.toSun.value.copy( lsun.direction ).normalize();
 				u.sun.value.copy( lsun ? lsun.color : black );
 				u.sky.value.copy( lsky ?? black );
 				u.emit.value = emission;
+				u.useSpots.value = lspots ? 1 : 0;
 
 			};
+			// A layer may ask for fewer bounces or samples than the rest (`bounces`, `finalSamples` in its spec).
 			const passes = [
 				{ samples, cache: 0, sun: 1 },
-				...Array.from( { length: bounces }, () => ( { samples, cache: 1, sun: 1 } ) ),
-				{ samples: finalSamples, cache: 1, sun: 0, final: true },
+				...Array.from( { length: layer.spec.bounces ?? bounces }, () => ( { samples, cache: 1, sun: 1 } ) ),
+				{ samples: layer.spec.finalSamples ?? finalSamples, cache: 1, sun: 0, final: true },
 			];
 			for ( const pass of passes ) {
 

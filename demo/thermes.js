@@ -37,6 +37,7 @@ import { buildBaths, HALL, oculi, STATUE_BAYS } from './thermes/building.js';
 import { caustic, createTank } from './thermes/tank.js';
 import { createPaintings } from './thermes/paintings.js';
 import { createMobile } from './thermes/mobile.js';
+import { addBench, along as pathAt, closeUp } from './bench.js';
 import { createProbe } from './thermes/probe.js';
 import { createStainedGlass } from './thermes/glass.js';
 import { PRESETS } from './thermes/matters.js';
@@ -145,7 +146,7 @@ function pave( material ) {
 }
 
 const { parts, pane, water, fountain } = buildBaths();
-const spots = [], unbaked = []; // the projectors and what takes reflections but no baked light (thermes/paintings.js)
+const spots = [], lamps = [], unbaked = []; // the projectors and what takes reflections but no baked light (thermes/paintings.js)
 const baked = [];
 for ( const [ name, geometry ] of Object.entries( parts ) ) {
 
@@ -187,14 +188,15 @@ if ( ! params.has( 'nostatues' ) ) {
 // The paintings and their frames (thermes/paintings.js). ?nopaintings: bare walls.
 if ( ! params.has( 'nopaintings' ) ) {
 
-	const paintings = await createPaintings();
+	const paintings = await createPaintings( { live: params.has( 'livespots' ) } );
 	scene.add( paintings.group );
 	Object.assign( made, paintings.materials );
 	for ( const m of paintings.baked ) { m.material.shadowSide = THREE.DoubleSide; baked.push( m ); }
 	// A projector in each alcove too, on its statue: the figure throws its shadow on the back wall.
 	const D = Math.PI / 180, on = ( a, y, r ) => new THREE.Vector3( r * Math.sin( a * D ), y, r * Math.cos( a * D ) );
 	if ( ! params.has( 'nostatues' ) ) for ( const a of [ ...STATUE_BAYS.nereid, ...STATUE_BAYS.dolphins ] ) paintings.projector( on( a, 8.0, HALL.R + 0.35 ), on( a, 2.3, HALL.R + 1.5 ), 2.2, 2.2, 8.5 );
-	spots.push( ...paintings.lights );
+	lamps.push( ...paintings.lights );
+	if ( params.has( 'livespots' ) ) spots.push( ...paintings.lights );
 	unbaked.push( ...paintings.reflective );
 
 }
@@ -297,9 +299,11 @@ status.style.cssText = 'position:fixed;left:12px;bottom:12px;font:12px ui-monosp
 document.body.appendChild( status );
 
 const bake = createVertexBake( renderer, {
-	meshes: baked, occluders: [ paneMesh ], maxEdge: 1.0, finalSamples: 160, bounces: 6, tint: stained?.tint ?? null,
+	meshes: baked, occluders: [ paneMesh ], maxEdge: 1.0, finalSamples: 160, bounces: 6, tint: stained?.tint ?? null, spots: lamps, frameMs: 30,
 	layers: [
 		{ name: 'day', sun: { direction: toSun, color: key.color.clone().multiplyScalar( key.intensity ) }, sky: SKY },
+		// The projectors' light, baked: direct, shadowed, with two bounces. ?livespots lights them live instead.
+		...( lamps.length && ! params.has( 'livespots' ) ? [ { name: 'lamps', spots: 1, bounces: 2, finalSamples: 96 } ] : [] ),
 		// The tank's light comes through moving water: a slow net of light over the hall.
 		{ name: 'glow', emission: 1, modulate: params.has( 'nocaustics' ) ? null : caustic( vec3( positionWorld.x, 0, positionWorld.z.add( positionWorld.y.mul( 0.7 ) ) ).mul( 0.8 ) ).mul( 1.1 ).add( 0.3 ) },
 	],
@@ -374,6 +378,7 @@ const VIEWS = {
 };
 
 let fps = null; // the first-person walk, made once the kit exists
+let touring = false; // the close-up tour holds the camera: the walk lets go
 function view( name ) {
 
 	const v = VIEWS[ name ] ?? VIEWS.hall;
@@ -389,7 +394,13 @@ view( params.get( 'view' ) ?? 'hall' );
 // The camera kit: walk, collisions, lens, adaptive resolution, GTAO inside
 // the lighting (it dims the baked light, not the sun). One static shadow
 // map instead of the cascades: nothing in the hall moves.
-const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { walk: params.has( 'orbit' ), maxSpeed: 3, sun: key, shadows: false, gi: false, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
+// The look (src/camera/grade.js). ?nograde: the frame as the lights give it.
+//   bloom       only what is brighter than a white wall glows: the roses, the lamps' lenses, the sun's
+//               patches, the caustic lines on the whale
+//   contrast    a firmer curve round a dark pivot: the hall is a dim place with pools of light
+//   split tone  the shadows lean to the tank's deep blue, the highlights to the lamps' gold
+const GRADE = params.has( 'nograde' ) ? null : { water: 0, bloom: 0.5, bloomRadius: 0.85, airThreshold: 0.85, knee: 0.8, contrast: 1.34, pivot: 0.125, airShadows: 0.16, shadowTint: [ 0.14, 0.4, 0.95 ], highlights: 0.42, highlightTint: [ 1, 0.8, 0.5 ], vibrance: 0.3, vignette: 0.46, vignetteFrom: 0.36, vignetteTo: 1.0, vignetteTint: [ 0.4, 0.52, 0.75 ] };
+const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { walk: params.has( 'orbit' ), maxSpeed: 3, sun: key, shadows: false, gi: false, grade: GRADE, adaptiveOptions: { min: 0.5, downMs: 22, upMs: 14, step: 0.125 }, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
 const { adaptive, lens, post } = kit;
 
 // Walk it like a first-person game (thermes/fps.js): the mouse looks, WASD
@@ -420,6 +431,19 @@ if ( ! params.has( 'nofly' ) ) {
 
 }
 
+// Shaders are compiled the first time a thing is drawn. A thing behind the visitor is not drawn, so the
+// first look at it used to stall the page for up to two seconds. Once the light is in, the hall is drawn
+// once in every direction from its middle: the stalls happen here, at load.
+function warmUp( from ) {
+
+	if ( params.has( 'nowarm' ) ) return;
+	const p = camera.position.clone(), q = camera.quaternion.clone();
+	camera.position.copy( from );
+	for ( const [ x, y, z ] of [ [ 1, 0, 0 ], [ - 1, 0, 0 ], [ 0, 0, 1 ], [ 0, 0, - 1 ], [ 0.01, 1, 0 ], [ 0.01, - 1, 0 ] ] ) { camera.lookAt( from.x + x, from.y + y, from.z + z ); camera.updateMatrixWorld(); kit.render(); }
+	camera.position.copy( p ); camera.quaternion.copy( q ); camera.updateMatrixWorld();
+
+}
+
 const stats = createStats( { renderer, camera, adaptive, post, backend: 'WebGPU' } );
 let clock = + ( params.get( 't' ) ?? 0 ), last = performance.now(), frames = 0;
 renderer.setAnimationLoop( () => {
@@ -431,7 +455,7 @@ renderer.setAnimationLoop( () => {
 	// Nothing in the hall moves: the sun's shadow map is drawn for the first
 	// frames, then kept.
 	if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) l.shadow.autoUpdate = false; }
-	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); window.__ix.ready = true; }
+	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); warmUp( new THREE.Vector3( 0, 5, 0 ) ); window.__ix.ready = true; if ( params.has( 'bench' ) ) setTimeout( () => bench.run(), 1500 ); }
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	// The glow breathes with the water, slowly.
 	beams?.update( clock );
@@ -444,16 +468,49 @@ renderer.setAnimationLoop( () => {
 	setTime( clock );
 	tank?.update( clock, params.has( 'still' ) ? 0 : dt, camera.position );
 	vehicle?.update( dt, clock ); // while flown it moves the camera
-	if ( fps ) { fps.enabled = ! vehicle?.active; fps.update( dt ); }
+	if ( fps ) { fps.enabled = ! vehicle?.active && ! touring; fps.update( dt ); }
 	kit.update( dt, { move: ! fps && ! vehicle?.active, dist: vehicle?.active ? () => camera.position.distanceTo( controls.target ) : null } );
 	stats.beginFrame();
 	renderer.setRenderTarget( null );
 	renderer.setMRT( null );
-	kit.render();
+	// While the light bakes the hall is drawn one frame in six: the GPU is left to the bake.
+	if ( bake.state !== 'baking' || frames % 6 === 0 ) kit.render();
 	stats.endFrame( camera.position.distanceTo( controls.target ) );
 
 } );
 
-window.__ix = { THREE, fps, vehicle, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
+// The benchmark (bench.js): 40 s, always the same. The entrance, the dome, the paintings, then along
+// the glass while the whale passes. [ time, x, z, heading, tilt ]; the whale's place follows the time.
+const WALK = [ [ 0, 0, 19, 0, 10 ], [ 5, 0, 15, 0, 58 ], [ 10, 6, 11, - 98, 26 ], [ 15, 11, 5, - 62, 16 ], [ 20, 11.5, - 6, - 30, 12 ], [ 26, 6, - 18.5, - 40, 22 ], [ 33, - 3, - 19.5, 20, 26 ], [ 40, - 7, - 17, 172, 12 ] ];
+const bench = addBench( { name: 'baths', seconds: 40, renderer, adaptive,
+	end() { view( 'hall' ); },
+	pose( t ) {
+
+		const [ x, z, heading, tilt ] = pathAt( WALK, t ), D = Math.PI / 180, c = Math.cos( tilt * D );
+		if ( tank ) tank.lap = tank.PARK + 1.25 + t; // at the middle of the glass at 28 s
+		fps?.look( [ x, 1.7, z ], [ x - Math.sin( heading * D ) * c * 10, 1.7 + Math.sin( tilt * D ) * 10, z - Math.cos( heading * D ) * c * 10 ] );
+
+	},
+} );
+// The close-up tour: the camera comes within 5 to 12 cm of eight matters, one after the other. What
+// infinitex is for: the paving and its joint, the trowelled plaster in a projector's light, the mosaic's
+// tesserae and its gold, the canvas's weave under the paint, the frame's carved gold leaf, the marble
+// coping under the glass, the acrylic's scratches. Also a benchmark: these are the page's dearest pixels.
+const NEAR = [
+	{ at: [ 4.5, 0, 13.5 ], from: [ 0.2, 1, 0.35 ], near: 0.1 },
+	{ at: [ 19.05, 8, 11.0 ], from: [ - 0.866, 0, - 0.5 ] },
+	{ at: [ 16.35, 1.6, 14.72 ], from: [ - 0.743, 0, - 0.669 ], near: 0.05 },
+	{ at: [ 16.35, 3.47, 14.72 ], from: [ - 0.743, 0, - 0.669 ], near: 0.05 },
+	{ at: [ 17.28, 7.0, 13.5 ], from: [ - 0.788, 0, - 0.616 ], near: 0.06 },
+	{ at: [ 15.53, 7.0, 15.2 ], from: [ - 0.715, 0, - 0.699 ], near: 0.1 },
+	{ at: [ 0.6, 1.02, - 21.82 ], from: [ 0, 1, 0.7 ], near: 0.1 },
+	{ at: [ 0, 1.7, - 22.0 ], from: [ 0, 0, 1 ], near: 0.12 },
+];
+const tour = addBench( { name: 'baths close-up', seconds: NEAR.length * 5, renderer, adaptive, label: 'Play the close-up tour', slot: 1,
+	begin() { touring = true; },
+	end() { touring = false; view( 'hall' ); },
+	pose( t ) { closeUp( camera, controls, NEAR, t ); },
+} );
+window.__ix = { THREE, fps, bench, tour, vehicle, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
 // `ready` turns true once the light is baked and the reflections are taken:
 // tests and the perf tool then measure the finished page, not the bake.

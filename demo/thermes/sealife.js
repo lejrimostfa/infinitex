@@ -203,7 +203,7 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 		for ( let i = 0; i < GRASS; i ++ ) { spot( 0.7, 14 ); m4.compose( here, q.setFromEuler( e.set( ( rnd() - 0.5 ) * 0.4, rnd() * Math.PI, ( rnd() - 0.5 ) * 0.4 ) ), one.set( 1 + rnd() * 2, 0.5 + rnd() * rnd() * 1.6, 1 ) ); meadow.setMatrixAt( i, m4 ); }
 		group.add( meadow );
 		// Coral heads: lumpy domes in warm colours, their polyps a pattern of cells.
-		const head = new THREE.IcosahedronGeometry( 1, 3 ), P = head.attributes.position, v = new THREE.Vector3();
+		const head = new THREE.IcosahedronGeometry( 1, 2 ), P = head.attributes.position, v = new THREE.Vector3();
 		for ( let i = 0; i < P.count; i ++ ) { v.fromBufferAttribute( P, i ); v.multiplyScalar( 1 + 0.16 * Math.sin( v.x * 5 ) * Math.sin( v.y * 4 + 1 ) + 0.1 * Math.sin( v.z * 9 ) ); P.setXYZ( i, v.x, Math.max( - 0.2, v.y ) * 0.7, v.z ); }
 		head.computeVertexNormals();
 		const pick = hash( id.add( 31 ) ), warm = vec3( 0.85, 0.3, 0.32 ).mix( vec3( 0.95, 0.6, 0.2 ), smoothstep( float( 0.25 ), float( 0.3 ), pick ) ).mix( vec3( 0.55, 0.3, 0.75 ), smoothstep( float( 0.55 ), float( 0.6 ), pick ) ).mix( vec3( 0.85, 0.8, 0.35 ), smoothstep( float( 0.8 ), float( 0.85 ), pick ) );

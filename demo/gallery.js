@@ -16,7 +16,7 @@
 
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { float, floor, max, mix, mx_noise_float, normalWorld, positionWorld, positionWorldDirection, texture, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
+import { float, floor, lights, max, mix, mx_noise_float, normalWorld, positionWorld, positionWorldDirection, texture, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
 import './nav.js';
 import { createMaterial } from '../src/index.js';
 import { setTime } from '../src/core/clock.js';
@@ -27,11 +27,13 @@ import { createVertexBake } from '../src/bake/vertexbake.js';
 import { PRESETS } from './thermes/matters.js';
 import { createProbe } from './thermes/probe.js';
 import { createFps } from './thermes/fps.js';
+import { lighter } from './thermes/lighter.js';
+import { addBench, aim, along as pathAt, closeUp } from './bench.js';
 import { APSE, basinK, BAYS, buildGallery, floorAt, halfAt, RAMP, RAMP_POSTS, RAMP_WIDTH, ROOM } from './gallery/room.js';
 
 const params = new URLSearchParams( location.search );
 const ctx = await createStage( { forceWebGL: false } );
-ctx.renderer.toneMappingExposure = 2.6;
+ctx.renderer.toneMappingExposure = 2.2; // lower than the baths': white marble under projectors
 const { renderer, scene, camera, controls } = ctx;
 ctx.floor.visible = false;
 document.getElementById( 'panel' ).style.display = 'none';
@@ -86,7 +88,7 @@ if ( ! params.has( 'nosculpture' ) ) {
 	// light from the room stands for what the bake would have gathered (dimmed in the hollows by
 	// the screen's ambient occlusion, as baked light is).
 	const stone = sculptureStone = new THREE.MeshPhysicalNodeMaterial( { roughness: 0.42, clearcoat: 0.15, clearcoatRoughness: 0.3 } );
-	stone.setupLightMap = () => new THREE.IrradianceNode( mix( vec3( 0.2, 0.19, 0.2 ), vec3( 0.5, 0.55, 0.66 ), normalWorld.y.mul( 0.5 ).add( 0.5 ) ).mul( 0.75 ) );
+	stone.setupLightMap = () => new THREE.IrradianceNode( mix( vec3( 0.2, 0.19, 0.2 ), vec3( 0.5, 0.55, 0.66 ), normalWorld.y.mul( 0.5 ).add( 0.5 ) ).mul( 0.45 ) );
 	const p = positionWorld, cloud = mx_noise_float( p.mul( 0.7 ) ).mul( 0.5 ).add( 0.5 );
 	const vein = mx_noise_float( vec3( p.x.mul( 1.6 ).add( mx_noise_float( p.mul( 1.1 ) ).mul( 1.5 ) ), p.y.mul( 0.5 ), p.z.mul( 1.6 ) ) ).abs().oneMinus().pow( 16 );
 	stone.colorNode = mix( vec3( 0.8, 0.78, 0.74 ), vec3( 0.7, 0.67, 0.62 ), cloud.mul( 0.6 ) ).mul( vein.mul( 0.3 ).oneMinus() );
@@ -119,36 +121,13 @@ if ( ! params.has( 'nosculpture' ) ) {
 		return out;
 
 	};
-	// A lighter copy of a model: its vertices gathered by cells of a grid (1/170 of its height,
-	// about 7 cm on a piece 12 m tall), each cell one vertex at their mean. Twenty pieces at full
-	// weight are six million triangles: 42 ms a frame, against 10 ms for the empty hall.
-	// ?fullsculpture keeps every piece whole (the films use it).
-	const lighter = ( geometries, cells = 170 ) => geometries.map( ( g ) => {
-
-		const P = g.attributes.position, I = g.index.array, cellOf = new Int32Array( P.count ), slot = new Map(), sum = [];
-		for ( let i = 0; i < P.count; i ++ ) {
-
-			const key = ( Math.floor( P.getX( i ) * cells ) + 512 ) + ( Math.floor( P.getY( i ) * cells ) + 512 ) * 1024 + ( Math.floor( P.getZ( i ) * cells ) + 512 ) * 1048576;
-			let k = slot.get( key );
-			if ( k === undefined ) { k = sum.length / 4; slot.set( key, k ); sum.push( 0, 0, 0, 0 ); }
-			sum[ k * 4 ] += P.getX( i ); sum[ k * 4 + 1 ] += P.getY( i ); sum[ k * 4 + 2 ] += P.getZ( i ); sum[ k * 4 + 3 ] ++;
-			cellOf[ i ] = k;
-
-		}
-
-		const pos = new Float32Array( sum.length / 4 * 3 ), index = [];
-		for ( let k = 0; k < sum.length / 4; k ++ ) { pos[ k * 3 ] = sum[ k * 4 ] / sum[ k * 4 + 3 ]; pos[ k * 3 + 1 ] = sum[ k * 4 + 1 ] / sum[ k * 4 + 3 ]; pos[ k * 3 + 2 ] = sum[ k * 4 + 2 ] / sum[ k * 4 + 3 ]; }
-		for ( let t = 0; t < I.length; t += 3 ) { const a = cellOf[ I[ t ] ], b = cellOf[ I[ t + 1 ] ], c = cellOf[ I[ t + 2 ] ]; if ( a !== b && b !== c && a !== c ) index.push( a, b, c ); }
-		const out = new THREE.BufferGeometry();
-		out.setAttribute( 'position', new THREE.BufferAttribute( pos, 3 ) );
-		out.setIndex( index );
-		out.computeVertexNormals();
-		return out;
-
-	} );
+	// Lighter copies (thermes/lighter.js): cells of 1/170 of a piece's height, about 7 cm on a piece 12 m
+	// tall. Twenty pieces at full weight are six million triangles: 42 ms a frame, against 10 ms for
+	// the empty hall. ?fullsculpture keeps every piece whole (the films use it).
+	const light = ( geometries ) => geometries.map( ( g ) => lighter( g, 170 ) );
 	const [ coneFull, columnFull, spireFull ] = await Promise.all( [ model( 'cascade_01.glb', [ 0, 1 ] ), model( 'cascade_column_01.glb', [ 0.05, 0.95 ] ), model( 'cascade_spire_01.glb', [ 0.07, 1 ] ) ] );
 	// Every piece but the point is a lighter copy: the point is the one the visitor walks under.
-	const full = params.has( 'fullsculpture' ), cone = full ? coneFull : lighter( coneFull ), column = full ? columnFull : lighter( columnFull ), spire = full ? spireFull : lighter( spireFull );
+	const full = params.has( 'fullsculpture' ), cone = full ? coneFull : light( coneFull ), column = full ? columnFull : light( columnFull ), spire = full ? spireFull : light( spireFull );
 	// One piece, hung by its base at ( r, angle ) round the axis and height `top`, `tall` long,
 	// turned on itself, widened, and leaning so that its point swings towards the axis.
 	const hang = ( geometries, { top, tall, r = 0, angle = 0, turn = 0, widen = 1, lean = 0 } ) => {
@@ -193,7 +172,7 @@ let lanternGlass = null;
 
 	const uvNode = ( await import( 'three/tsl' ) ).uv;
 	const bayMaterial = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide } );
-	bayMaterial.colorNode = within( glassBay, uvNode(), BAY_UV ).rgb.mul( 3.2 );
+	bayMaterial.colorNode = within( glassBay, uvNode(), BAY_UV ).rgb.mul( 2.4 );
 	for ( const g of glass.bays ) { const m = new THREE.Mesh( g, bayMaterial ); m.name = 'glass'; m.castShadow = false; m.userData.noFocus = true; scene.add( m ); glassMeshes.push( m ); }
 	const apseMaterial = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide } );
 	apseMaterial.colorNode = within( glassApse, uvNode(), APSE_UV ).rgb.mul( 2.2 );
@@ -205,7 +184,7 @@ let lanternGlass = null;
 	apse.castShadow = true;
 	scene.add( apse ); glassMeshes.push( apse );
 	// The glass slot round the pyramid's top: bright sky. An emitter in the bake.
-	const capMaterial = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide, color: new THREE.Color( 3.2, 3.6, 4.2 ), fog: false } );
+	const capMaterial = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide, color: new THREE.Color( 1.9, 2.1, 2.5 ), fog: false } );
 	const cap = new THREE.Mesh( glass.cap, capMaterial );
 	cap.name = 'top glass'; cap.castShadow = false;
 	cap.userData.bakeEmission = new THREE.Color( 9, 10, 12 ); cap.userData.bakeAlbedo = new THREE.Color( 0.05, 0.05, 0.05 );
@@ -280,7 +259,8 @@ for ( let i = 0; i < 6; i ++ ) {
 	const a = i * Math.PI / 3 + 0.5, from = new THREE.Vector3( 6.4 * Math.sin( a ), - 0.22, 6.4 * Math.cos( a ) ), to = new THREE.Vector3( 0, i % 2 ? 6 : 16, 0 ), d = from.distanceTo( to ), aim = to.clone().sub( from ).normalize();
 	const light = new THREE.SpotLight( i % 2 ? 0xffe2b8 : 0xfff0dc, ( i % 2 ? 0.6 : 0.4 ) * d * d, 0, i % 2 ? 0.5 : 0.3, 0.7, 2 );
 	light.position.copy( from ).addScaledVector( aim, 0.2 ); light.target.position.copy( to );
-	light.castShadow = true; light.shadow.mapSize.set( 1024, 1024 ); light.shadow.camera.near = 0.5; light.shadow.camera.far = 46; light.shadow.bias = - 0.0008; light.shadow.normalBias = 0.03;
+	light.castShadow = i % 2 === 1; // every other one: live shadows on the sculpture are the page's dearest thing
+	light.shadow.mapSize.set( 1024, 1024 ); light.shadow.camera.near = 0.5; light.shadow.camera.far = 46; light.shadow.bias = - 0.0008; light.shadow.normalBias = 0.03;
 	const can = new THREE.Mesh( new THREE.CylinderGeometry( 0.16, 0.13, 0.36, 20 ).rotateX( Math.PI / 2 ), housing ), glassDisc = new THREE.Mesh( new THREE.CircleGeometry( 0.14, 20 ), lens ), foot = new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0.26, 0.34, 20 ), housing );
 	can.position.copy( from ); can.lookAt( to ); glassDisc.position.copy( from ).addScaledVector( aim, 0.185 ); glassDisc.lookAt( to ); foot.position.set( from.x, - basin.depth + 0.17, from.z );
 	for ( const m of [ can, glassDisc, foot ] ) m.castShadow = false;
@@ -294,7 +274,8 @@ for ( let k = 0; k < 4; k ++ ) {
 	const a = ( 45 + 90 * k ) * Math.PI / 180, r = halfAt( 32 ) * Math.SQRT2 * 0.86, from = new THREE.Vector3( r * Math.sin( a ), 32, r * Math.cos( a ) ), to = new THREE.Vector3( - 2.5 * Math.sin( a ), 15, - 2.5 * Math.cos( a ) ), d = from.distanceTo( to );
 	const light = new THREE.SpotLight( 0xdfeaff, 0.8 * d * d, 0, 0.36, 0.6, 2 );
 	light.position.copy( from ); light.target.position.copy( to );
-	light.castShadow = true; light.shadow.mapSize.set( 1024, 1024 ); light.shadow.camera.near = 1; light.shadow.camera.far = 40; light.shadow.bias = - 0.0008; light.shadow.normalBias = 0.04;
+	light.castShadow = k % 2 === 0;
+	light.shadow.mapSize.set( 1024, 1024 ); light.shadow.camera.near = 1; light.shadow.camera.far = 40; light.shadow.bias = - 0.0008; light.shadow.normalBias = 0.04;
 	scene.add( light, light.target ); spots.push( light );
 
 }
@@ -305,13 +286,17 @@ document.body.appendChild( status );
 
 let probeDue = 0;
 const bake = createVertexBake( renderer, {
-	meshes: baked, occluders: [ glassMeshes[ glassMeshes.length - 1 ], lanternGlass ], maxEdge: 1.0, finalSamples: 128, bounces: 5, tint,
-	layers: [ { name: 'day', sun: { direction: toSun, color: key.color.clone().multiplyScalar( key.intensity ) }, sky: SKY }, { name: 'glow', emission: 1 } ],
+	meshes: baked, occluders: [ glassMeshes[ glassMeshes.length - 1 ], lanternGlass ], maxEdge: 1.0, finalSamples: 128, bounces: 5, tint, spots, frameMs: 30,
+	layers: [ { name: 'day', sun: { direction: toSun, color: key.color.clone().multiplyScalar( key.intensity ) }, sky: SKY }, { name: 'glow', emission: 1 },
+		// The projectors on the hall itself are baked: live, ten of them cost 40 ms a frame at 1080p.
+		...( params.has( 'livespots' ) ? [] : [ { name: 'lamps', spots: 1, bounces: 2, finalSamples: 96 } ] ) ],
 	onDone: ( { seconds, stats } ) => { probeDue = 2; status.textContent = `baked in ${ seconds.toFixed( 1 ) } s, ${ stats.records.toLocaleString() } vertices`; },
 } );
 if ( ! params.has( 'nobake' ) ) { for ( const m of Object.values( made ) ) bake.applyTo( m ); bake.start(); }
 const probe = params.has( 'noprobe' ) ? null : createProbe( renderer, { position: new THREE.Vector3( 0, 2.2, 6 ), min: new THREE.Vector3( - X, - basin.depth, - Z ), max: new THREE.Vector3( X, H + 6, Z ) } );
 if ( probe ) for ( const m of [ ...Object.values( made ), waterMaterial, housing, ...( sculptureStone ? [ sculptureStone ] : [] ) ] ) probe.applyTo( m );
+// Live, the projectors light the sculpture only (it is not baked). Everything else takes the sun alone.
+if ( ! params.has( 'livespots' ) ) for ( const m of [ ...Object.values( made ), waterMaterial ] ) m.lightsNode = lights( [ key ] );
 
 const VIEWS = {
 	door: { pos: [ 0, 1.7, 17 ], look: [ 0, 8, 0 ] },
@@ -322,7 +307,12 @@ const VIEWS = {
 	ramp: { pos: [ RAMP[ 11 ][ 0 ] + 0.3, 21.4, - 2 ], look: [ 0, 21, 0 ] },
 	top: { pos: [ RAMP[ 14 ][ 0 ], RAMP[ 14 ][ 1 ] + 1.7, RAMP[ 14 ][ 2 ] ], look: [ 0, 28, 0 ] },
 };
-const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { walk: params.has( 'orbit' ), maxSpeed: 3, sun: key, shadows: false, gi: false, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
+// The look (src/camera/grade.js). ?nograde: the frame as the lights give it.
+//   bloom       the stained glass and the slot of sky round the top glow, as glass does against a dim hall
+//   contrast    a firm curve: white marble under raking light must keep its shadows
+//   split tone  cool violet in the shadows (the glass's blue fills them), warm in the lit stone
+const GRADE = params.has( 'nograde' ) ? null : { water: 0, bloom: 0.28, bloomRadius: 0.8, airThreshold: 1.6, knee: 0.6, cap: 5, contrast: 1.36, pivot: 0.17, airShadows: 0.18, shadowTint: [ 0.32, 0.4, 0.95 ], highlights: 0.34, highlightTint: [ 1, 0.86, 0.62 ], vibrance: 0.1, vignette: 0.42, vignetteFrom: 0.36, vignetteTo: 1.0, vignetteTint: [ 0.5, 0.55, 0.78 ] };
+const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { walk: params.has( 'orbit' ), maxSpeed: 3, sun: key, shadows: false, gi: false, grade: GRADE, adaptiveOptions: { min: 0.5, downMs: 22, upMs: 14, step: 0.125 }, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
 const { adaptive, lens: kitLens, post } = kit;
 // Where a body can stand: in the room, off the columns and the lamps, in the corridor, or on the ramp.
 // The ramp climbs over itself, so it is walked as a line: how far along it the walker is (`along`, m),
@@ -373,6 +363,19 @@ function view( name ) { const v = VIEWS[ name ] ?? VIEWS.steps; if ( fps ) { alo
 if ( ! params.has( 'orbit' ) ) { controls.enabled = false; fps = createFps( { camera, controls, dom: renderer.domElement, keep, floorAt: smoothFloor } ); }
 view( params.get( 'view' ) ?? 'steps' );
 
+// Shaders are compiled the first time a thing is drawn. A thing behind the visitor is not drawn, so the
+// first look at it used to stall the page for up to two seconds. Once the light is in, the hall is drawn
+// once in every direction from its middle: the stalls happen here, at load.
+function warmUp( from ) {
+
+	if ( params.has( 'nowarm' ) ) return;
+	const p = camera.position.clone(), q = camera.quaternion.clone();
+	camera.position.copy( from );
+	for ( const [ x, y, z ] of [ [ 1, 0, 0 ], [ - 1, 0, 0 ], [ 0, 0, 1 ], [ 0, 0, - 1 ], [ 0.01, 1, 0 ], [ 0.01, - 1, 0 ] ] ) { camera.lookAt( from.x + x, from.y + y, from.z + z ); camera.updateMatrixWorld(); kit.render(); }
+	camera.position.copy( p ); camera.quaternion.copy( q ); camera.updateMatrixWorld();
+
+}
+
 const stats = createStats( { renderer, camera, adaptive, post, backend: 'WebGPU' } );
 let clock = + ( params.get( 't' ) ?? 0 ), last = performance.now(), frames = 0;
 renderer.setAnimationLoop( () => {
@@ -381,8 +384,8 @@ renderer.setAnimationLoop( () => {
 	if ( ! params.has( 'still' ) ) clock += dt;
 	last = now;
 	// Nothing here moves: the shadow maps are drawn for the first frames, then kept.
-	if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) l.shadow.autoUpdate = false; }
-	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); window.__ix.ready = true; }
+	if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) if ( l.castShadow ) l.shadow.autoUpdate = false; }
+	if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene, [ waterMesh ] ); warmUp( new THREE.Vector3( 2, 6, 3 ) ); warmUp( new THREE.Vector3( - 9, 22, 0 ) ); window.__ix.ready = true; if ( params.has( 'bench' ) ) setTimeout( () => bench.run(), 1500 ); }
 	if ( bake.state === 'baking' ) { bake.step(); if ( bake.state === 'baking' ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`; }
 	bake.layers.day.gain.value = + ( params.get( 'fill' ) ?? 4.5 );
 	bake.layers.glow.gain.value = + ( params.get( 'glow' ) ?? 1 ); // the lantern and the north window
@@ -393,10 +396,41 @@ renderer.setAnimationLoop( () => {
 	stats.beginFrame();
 	renderer.setRenderTarget( null );
 	renderer.setMRT( null );
-	kit.render();
+	// While the light bakes the hall is drawn one frame in six: the GPU is left to the bake.
+	if ( bake.state !== 'baking' || frames % 6 === 0 ) kit.render();
 	stats.endFrame( camera.position.distanceTo( controls.target ) );
 
 } );
 
+// The benchmark (bench.js): 40 s, always the same. The floor, under the point, the glass; then two
+// places on the ramp. [ time, x, eye height, z, heading, tilt ], cut between the three runs.
+const WALK = [
+	[ [ 0, 0, 1.7, 12, 0, 10 ], [ 5, 0, 1.7, 10.4, 0, 60 ], [ 9, 0, 1.1, 7.4, 0, 40 ], [ 14, 0.7, 1.1, 2.4, 0, 80 ], [ 18, 0.6, 1.1, 0.9, 40, 84 ], [ 23, - 6, 1.1, 1, 90, 14 ], [ 28, - 10.6, 1.7, 6, - 60, 40 ] ],
+	[ [ 28, - 10.38, 20.3, - 7.52, - 140, - 20 ], [ 34, - 9.83, 22.5, 3.51, - 80, 20 ] ],
+	[ [ 34, 7.96, 29.9, - 0.29, 70, 6 ], [ 40, 7.5, 31.7, - 7.5, 135, - 20 ] ],
+];
+const bench = addBench( { name: 'gallery', seconds: 40, renderer, adaptive,
+	begin() { if ( fps ) fps.enabled = false; },
+	end() { if ( fps ) fps.enabled = true; view( 'steps' ); },
+	pose( t ) { const run = WALK.find( ( k ) => t < k[ k.length - 1 ][ 0 ] ) ?? WALK[ WALK.length - 1 ]; aim( camera, controls, ...pathAt( run, t ) ); },
+} );
+// The close-up tour: the camera comes within 7 cm of eight matters. A step's nosing at the water's
+// edge, the wall's marble, its basalt skirting, a pilaster's chamfer, a baluster, the handrail's
+// basalt, a gilded finial, a corner drum.
+const NEAR = [
+	{ at: [ 0, - 0.15, 8.8 ], from: [ 0, 1, 0.5 ], near: 0.12 },
+	{ at: [ - 13, 1.9, 4.8 ], from: [ 1, 0, 0 ] },
+	{ at: [ - 12.83, 0.8, 4.8 ], from: [ 1, 0.15, 0 ] },
+	{ at: [ - 12.68, 1.9, 4.0 ], from: [ 1, 0, 0.3 ] },
+	{ at: [ 11.07, 2.8, 0.05 ], from: [ - 1, 0.1, 0 ], near: 0.1 },
+	{ at: [ 11.03, 3.33, 0.3 ], from: [ - 0.8, 0.6, 0 ] },
+	{ at: [ 11.03, 1.42, 10.5 ], from: [ - 1, 0, 0 ], near: 0.1 },
+	{ at: [ 12.24, 0.7, 12.24 ], from: [ - 0.707, 0, - 0.707 ] },
+];
+const tour = addBench( { name: 'gallery close-up', seconds: NEAR.length * 5, renderer, adaptive, label: 'Play the close-up tour', slot: 1,
+	begin() { if ( fps ) fps.enabled = false; },
+	end() { if ( fps ) fps.enabled = true; view( 'steps' ); },
+	pose( t ) { closeUp( camera, controls, NEAR, t ); },
+} );
 void basinK; void APSE; void normalWorld; void float; void kitLens; void halfAt; void H;
-window.__ix = { THREE, fps, probe, renderer, scene, camera, controls, kit, post, bake, view, matters: made, ROOM, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) };
+window.__ix = { THREE, fps, bench, tour, probe, renderer, scene, camera, controls, kit, post, bake, view, matters: made, ROOM, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) };

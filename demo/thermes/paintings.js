@@ -44,7 +44,9 @@ const lum = ( c ) => dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 // built with new URL( ..., import.meta.url ) is rewritten by Vite and broke.
 const FILES = import.meta.glob( '../assets/thermes/paintings/*.jpg', { query: '?url', import: 'default', eager: true } );
 
-export async function createPaintings() {
+// `live`: the projectors are real lights with shadow maps (11 of them cost about 3 ms each a frame
+// at 1080p). By default they are only described: the page bakes their light (src/bake, `spots`).
+export async function createPaintings( { live = false } = {} ) {
 
 	const { R } = HALL, loader = new THREE.TextureLoader();
 	const load = async ( name, colour ) => { const t = await loader.loadAsync( FILES[ '../assets/thermes/paintings/' + name + '.jpg' ] ); t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
@@ -121,7 +123,7 @@ export async function createPaintings() {
 		add( new THREE.SphereGeometry( 0.028, 12, 8 ), housing, from.clone().setY( from.y + 0.125 ) );
 		add( new THREE.CylinderGeometry( 0.014, 0.014, rise, 10 ), housing, from.clone().setY( from.y + 0.115 + rise / 2 ) );
 		add( new THREE.CylinderGeometry( 0.07, 0.085, 0.03, 20 ), housing, from.clone().setY( ceiling - 0.015 ) );
-		group.add( light, light.target, lamp );
+		if ( live ) group.add( light, light.target, lamp ); else { group.add( lamp ); light.target.updateMatrixWorld(); }
 		lights.push( light );
 		return light;
 
