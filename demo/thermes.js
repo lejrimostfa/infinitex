@@ -10,6 +10,8 @@
 //   ?nobake      the sun alone
 //   ?orbit       the kit's orbit controls and walk instead of the first-person walk
 //   ?nofly       no bee
+//   ?steady      a steady camera: no steps, no handheld drift (thermes/gait.js). Also when the system asks for less motion
+//   ?gait=1.5    how much the walking body shows (default 1)
 //   ?notaa       no temporal anti-aliasing
 //   ?soft=0.025  how fast the glass's image blurs below the dome (per metre; 0: sharp)
 //   ?nodir       the baked light ignores the matters' relief (flat, as before)
@@ -409,7 +411,7 @@ const { adaptive, lens, post } = kit;
 if ( ! params.has( 'orbit' ) ) {
 
 	controls.enabled = false;
-	fps = createFps( { camera, controls, dom: renderer.domElement } );
+	fps = createFps( { camera, controls, dom: renderer.domElement, feel: params.has( 'steady' ) || matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 0 : + ( params.get( 'gait' ) ?? 1 ) } );
 	view( params.get( 'view' ) ?? 'hall' );
 
 }

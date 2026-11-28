@@ -9,15 +9,23 @@
 //            hall, its alcoves and the vestibule, out of the pool, and
 //            round the columns, urns and sculptures: all of them are known
 //            circles and strips (thermes/building.js), so the walk slides
-//            along them without a physics engine.
+//            along them without a physics engine. It has weight: it takes
+//            a tenth of a second to start and to stop, its head rises and
+//            sways with its steps, and the aim drifts as a camera held in
+//            the hand does (thermes/gait.js). `feel` 0 switches that off.
+//            A jump to a pose (look) holds the camera steady until the
+//            visitor moves: a film or a benchmark that poses it each frame
+//            gets no step and no drift.
 // The camera kit keeps the lens, the occlusion and the adaptive resolution;
 // its own walk and the orbit controls are switched off by the page.
 // controls.target is kept 3 m ahead of the eye: the kit reads its distance.
 //
-// Event bus: none. update( dt ) once per frame; look( pos, at ) to jump.
+// Event bus: 'footstep' on window as a heel lands, detail { foot: -1 left | 1 right, strength }.
+// update( dt ) once per frame; look( pos, at ) to jump.
 
 import * as THREE from 'three/webgpu';
 import { COLUMNS, HALL, NICHES, PIERS, STATUE_BAYS, URNS } from './building.js';
+import { createGait } from './gait.js';
 
 const DEG = Math.PI / 180, EYE = 1.7, BODY = 0.35;
 
@@ -74,10 +82,12 @@ function stand( p ) {
 
 // `keep( p )`: another room's own rule for where a body can stand (it changes p in place).
 // `floorAt( x, z )`: the height of the floor there.
-export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 7, keep = stand, floorAt = () => 0 } ) {
+export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 7, keep = stand, floorAt = () => 0, feel = 1 } ) {
 
-	let yaw = 0, pitch = 0, dragging = false;
-	const keys = new Set(), ahead = new THREE.Vector3();
+	let yaw = 0, pitch = 0, dragging = false, steady = true, yawWas = 0, pitchWas = 0;
+	const keys = new Set(), ahead = new THREE.Vector3(), vel = new THREE.Vector2(), off = new THREE.Vector3(); // off: what the gait added to the eyes' place last frame
+	const gait = createGait( { feel, onStep: ( foot, strength ) => dispatchEvent( new CustomEvent( 'footstep', { detail: { foot, strength } } ) ) } );
+	const still = () => { gait.reset(); off.set( 0, 0, 0 ); vel.set( 0, 0 ); };
 	const locked = () => document.pointerLockElement === dom;
 	const turn = ( dx, dy, gain ) => { yaw -= dx * gain; pitch = Math.max( - 1.45, Math.min( 1.45, pitch - dy * gain ) ); };
 
@@ -96,7 +106,8 @@ export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 
 
 			camera.position.set( pos[ 0 ], pos[ 1 ], pos[ 2 ] );
 			const dx = at[ 0 ] - pos[ 0 ], dy = at[ 1 ] - pos[ 1 ], dz = at[ 2 ] - pos[ 2 ];
-			yaw = Math.atan2( - dx, - dz ); pitch = Math.atan2( dy, Math.hypot( dx, dz ) );
+			yaw = yawWas = Math.atan2( - dx, - dz ); pitch = pitchWas = Math.atan2( dy, Math.hypot( dx, dz ) );
+			still(); steady = true;
 			api.update( 0, false );
 
 		},
@@ -104,7 +115,8 @@ export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 
 		land() {
 
 			camera.getWorldDirection( ahead );
-			yaw = Math.atan2( - ahead.x, - ahead.z ); pitch = Math.asin( Math.max( - 1, Math.min( 1, ahead.y ) ) );
+			yaw = yawWas = Math.atan2( - ahead.x, - ahead.z ); pitch = pitchWas = Math.asin( Math.max( - 1, Math.min( 1, ahead.y ) ) );
+			still();
 			keep( camera.position );
 			camera.position.y = EYE + floorAt( camera.position.x, camera.position.z );
 
@@ -116,18 +128,39 @@ export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 
 			const k = ( ...codes ) => codes.some( ( c ) => keys.has( c ) ) ? 1 : 0;
 			yaw += ( k( 'ArrowLeft' ) - k( 'ArrowRight' ) ) * 2.2 * dt;
 			const fwd = k( 'KeyW', 'ArrowUp' ) - k( 'KeyS', 'ArrowDown' ), side = k( 'KeyD' ) - k( 'KeyA' );
-			if ( grounded ) {
+			const turned = dt > 0 ? ( yaw - yawWas ) / dt : 0;
+			if ( fwd || side || yaw !== yawWas || pitch !== pitchWas ) steady = false; // the visitor moves: the body is theirs again
+			yawWas = yaw; pitchWas = pitch;
+			camera.position.sub( off ); off.set( 0, 0, 0 ); // back to the eyes' own place
+			const s = Math.sin( yaw ), c = Math.cos( yaw );
+			let pace = 0;
+			if ( grounded && dt > 0 ) {
 
-				const speed = ( k( 'ShiftLeft', 'ShiftRight' ) ? runSpeed : walkSpeed ) * dt / Math.max( 1, Math.hypot( fwd, side ) );
-				const s = Math.sin( yaw ), c = Math.cos( yaw );
-				camera.position.x += ( - s * fwd + c * side ) * speed;
-				camera.position.z += ( - c * fwd - s * side ) * speed;
+				// It starts and stops in a tenth of a second: a body, not a cursor.
+				const top = ( k( 'ShiftLeft', 'ShiftRight' ) ? runSpeed : walkSpeed ) / Math.max( 1, Math.hypot( fwd, side ) ), gain = 1 - Math.exp( - dt * 11 );
+				vel.x += ( ( - s * fwd + c * side ) * top - vel.x ) * gain;
+				vel.y += ( ( - c * fwd - s * side ) * top - vel.y ) * gain;
+				const x = camera.position.x, z = camera.position.z;
+				camera.position.x += vel.x * dt;
+				camera.position.z += vel.y * dt;
 				keep( camera.position );
+				// The steps follow the ground really covered: a body a wall holds does not bob. (The wish to
+				// move is kept whole: a room's own rule, as the gallery's ramp, counts on a full stride.)
+				pace = Math.hypot( camera.position.x - x, camera.position.z - z ) / dt;
 				camera.position.y = EYE + floorAt( camera.position.x, camera.position.z );
 
 			}
 
 			camera.rotation.set( pitch, yaw, 0, 'YXZ' );
+			if ( ! steady && grounded && dt > 0 ) {
+
+				const g = gait.step( dt, pace, ( vel.x * c - vel.y * s ) / walkSpeed, turned );
+				off.set( c * g.right, g.up, - s * g.right );
+				camera.position.add( off );
+				camera.rotation.set( pitch + g.pitch, yaw + g.yaw, g.roll, 'YXZ' );
+
+			}
+
 			camera.getWorldDirection( ahead );
 			controls.target.copy( camera.position ).addScaledVector( ahead, 3 );
 

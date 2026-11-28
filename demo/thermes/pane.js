@@ -58,9 +58,14 @@ export function createPane( { probe = null } = {} ) {
 	// What is behind, bent. The wall's curve bends more towards its ends, the
 	// casting's waviness swims, and each colour bends by its own amount.
 	const wave = vec2( mx_noise_float( vec3( p.mul( 0.5 ), 21 ) ), mx_noise_float( vec3( p.mul( 0.5 ), 27 ) ) ).mul( 0.004 );
-	const bend = normalView.xy.mul( - 0.05 ).mul( grazing.mul( 1.5 ).add( 0.3 ) ).add( wave ).add( vec2( bond.mul( 0.004 ), 0 ) );
+	// Kept slight: a slab with parallel faces shifts what is behind it, it hardly turns it. A strong
+	// bend that grew towards the wall's ends stretched the picture at the sides of the screen.
+	const bend = normalView.xy.mul( - 0.018 ).mul( grazing.mul( 1.2 ).add( 0.3 ) ).add( wave ).add( vec2( bond.mul( 0.004 ), 0 ) );
 	const spread = grazing.pow( 2 ).mul( 0.5 ).add( 0.02 );
-	const tap = ( k ) => viewportSharedTexture( screenUV.add( bend.mul( spread.mul( k ).add( 1 ) ) ) );
+	// The frame ends at the screen's edge: a tap past it is folded back in (a mirror). Left to the
+	// sampler it repeated the edge's last pixel: streaks along the sides of the screen.
+	const fold = ( q ) => q.abs().oneMinus().abs().oneMinus();
+	const tap = ( k ) => viewportSharedTexture( fold( screenUV.add( bend.mul( spread.mul( k ).add( 1 ) ) ) ) );
 	const behind = vec3( tap( - 1 ).r, tap( 0 ).g, tap( 1 ).b );
 
 	// Through the block: red goes first; more so on a slant.

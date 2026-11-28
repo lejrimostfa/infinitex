@@ -19,6 +19,7 @@ State on 2026-11-28. This file replaces the plan of 2026-11-27, which described 
 - The whale waits out of sight and sets off when the visitor walks up to the glass.
 - What lives in the tank answers it: a shadow on the sand, marine snow dragged along, a bubble trail, fish that dive or rise, kelp laid over.
 - Walk it like a first-person game. V boards a bee.
+- The walker has a body (`demo/thermes/gait.js`): it takes a tenth of a second to start and stop, the head rises and sways with each step, each heel that lands shakes it, it leans into a side step, and the aim drifts as a camera held in the hand does. `?steady` switches it off (so does the system's reduced motion setting), `?gait=1.5` makes it heavier. A film or a benchmark that poses the camera gets none of it. Event `footstep` on window.
 
 ## The gallery (`gallery.html`, `demo/gallery.js`, `demo/gallery/room.js`)
 

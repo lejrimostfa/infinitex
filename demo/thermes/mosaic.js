@@ -32,7 +32,17 @@ export function createMosaic() {
 	const h = mx_cell_noise_float( vec3( cell, 3 ) ), h2 = mx_cell_noise_float( vec3( cell, 11 ) );
 
 	const ivory = vec3( 0.78, 0.72, 0.58 ), lapis = vec3( 0.04, 0.09, 0.32 ), sea = vec3( 0.07, 0.34, 0.3 ), gold = vec3( 1.0, 0.76, 0.33 ), red = vec3( 0.42, 0.07, 0.06 ), porphyry = vec3( 0.2, 0.06, 0.09 );
-	const x = q.x, y = q.y;
+	// How big a pixel is. Near, each tessera has one colour, taken at its middle. Once a pixel holds
+	// several, a point taken at one tessera's middle is one of many: the picture was sampled, not seen,
+	// and its fine lattice beat against the pixels (moire) while each tessera's own shade turned to
+	// grain. So from there the design is read where the pixel is, its edges are spread over the
+	// pixel, and each tessera's shade and gaps give way to their mean.
+	const px = max( fwidth( p.x ), fwidth( p.y ) ), fp = px.div( T ); // pixel, in metres and in tesserae
+	const far = smoothstep( float( 0.35 ), float( 0.9 ), fp ).toVar(); // tesserae no longer resolved
+	const at = mix( q, p, far ), soft = px.mul( 0.75 ).mul( far ).max( 1e-5 );
+	const edge = ( e, v, k = 1 ) => smoothstep( float( e ).sub( soft.mul( k ) ), float( e ).add( soft.mul( k ) ), v ); // 1 where v is over e
+	const below = ( e, v, k = 1 ) => edge( e, v, k ).oneMinus();
+	const x = at.x, y = at.y;
 
 	// The field: scales in rows half a scale apart.
 	const S = 0.2, row = floor( y.sub( 0.5 ).div( S * 0.5 ) );
@@ -41,38 +51,37 @@ export function createMosaic() {
 	// The scale under this one shows above its arc: take the nearer middle.
 	const rUp = vec2( abs( lx ).sub( S * 0.5 ), ly.sub( S * 0.5 ) ).length();
 	const rr = min( r, rUp );
-	let field = mix( ivory, sea, step( 0.034, rr ) );
-	field = mix( field, lapis, step( 0.064, rr ) );
-	const outline = step( 0.088, rr );
+	let field = mix( ivory, sea, edge( 0.034, rr ) );
+	field = mix( field, lapis, edge( 0.064, rr ) );
+	const outline = edge( 0.088, rr );
 	// The wave band.
 	const wy = y.sub( 0.37 ).div( 0.09 ), wave = sin( x.mul( 22 ) ).mul( 0.55 ).add( cos( x.mul( 44 ) ).mul( 0.18 ) );
-	const waveGold = step( abs( wy.sub( wave ) ), 0.28 );
+	const waveGold = below( 0.28, abs( wy.sub( wave ) ), 1 / 0.09 );
 	// The twisted band: two strands crossing.
 	const ty = y.sub( 3.17 ).div( 0.13 ), s1 = abs( ty.sub( sin( x.mul( 16 ) ).mul( 0.7 ) ) ), s2 = abs( ty.add( sin( x.mul( 16 ) ).mul( 0.7 ) ) );
-	const strandGold = step( s1, 0.22 ), strandRed = step( s2, 0.22 ).mul( strandGold.oneMinus() );
+	const strandGold = below( 0.22, s1, 1 / 0.13 ), strandRed = below( 0.22, s2, 1 / 0.13 ).mul( strandGold.oneMinus() );
 
-	const inBand = ( lo, hi ) => step( lo, y ).mul( step( y, hi ) );
-	const isGold = max( max( inBand( 0.5, 3.0 ).mul( outline ), inBand( 0.24, 0.5 ).mul( waveGold ) ), max( inBand( 3.0, 3.34 ).mul( strandGold ), step( 3.34, y ) ) ).toVar();
+	const inBand = ( lo, hi ) => edge( lo, y ).mul( below( hi, y ) );
+	const isGold = max( max( inBand( 0.5, 3.0 ).mul( outline ), inBand( 0.24, 0.5 ).mul( waveGold ) ), max( inBand( 3.0, 3.34 ).mul( strandGold ), edge( 3.34, y ) ) ).toVar();
 	let design = porphyry;
 	design = mix( design, lapis, inBand( 0.24, 0.5 ) );
 	design = mix( design, field, inBand( 0.5, 3.0 ) );
 	design = mix( design, mix( ivory, red, strandRed ), inBand( 3.0, 3.34 ) );
 	design = mix( design, gold, isGold );
 	// Thin dark lines part the bands.
-	const rule = max( max( step( abs( y.sub( 0.24 ) ), 0.008 ), step( abs( y.sub( 0.5 ) ), 0.008 ) ), max( step( abs( y.sub( 3.0 ) ), 0.008 ), step( abs( y.sub( 3.34 ) ), 0.008 ) ) );
+	const line = ( at ) => below( 0.008, abs( y.sub( at ) ) );
+	const rule = max( max( line( 0.24 ), line( 0.5 ) ), max( line( 3.0 ), line( 3.34 ) ) ).mul( float( 0.008 ).div( soft.max( 0.008 ) ) ); // a line thinner than the pixel keeps its share of it
 	design = mix( design, vec3( 0.05, 0.04, 0.05 ), rule.mul( isGold.oneMinus() ) );
 
 	// Each tessera its own shade; one in fourteen is missing or stained.
-	const shade = h.mul( 0.34 ).add( 0.82 ), lost = step( 0.93, h2 );
+	const shade = mix( h.mul( 0.34 ).add( 0.82 ), float( 0.99 ), far ), lost = mix( step( 0.93, h2 ), float( 0.07 ), far );
 	const tessera = mix( design.mul( shade ), vec3( 0.36, 0.33, 0.28 ), lost.mul( 0.7 ) );
 
 	// Mortar: 0.9 mm either side of each edge, filtered over the pixel, then
 	// its share of the area (about 15%) once a pixel holds several tesserae.
-	const fp = max( fwidth( p.x ), fwidth( p.y ) ).div( T ); // pixel, in tesserae
 	const d = min( min( f.x, f.x.oneMinus() ), min( f.y, f.y.oneMinus() ) );
 	const J = 0.075, w = fp.max( 1e-4 );
 	const covered = min( d.add( w.mul( 0.5 ) ), J ).sub( max( d.sub( w.mul( 0.5 ) ), 0 ) ).div( w ).clamp( 0, 1 );
-	const far = smoothstep( float( 0.35 ), float( 0.9 ), fp ); // tesserae no longer resolved
 	const joint = mix( covered, float( 0.15 ), far );
 	const mortar = vec3( 0.5, 0.47, 0.41 );
 
@@ -81,7 +90,7 @@ export function createMosaic() {
 	material.metalnessNode = metal;
 	// Glass and stone, a little uneven; gold leaf under glass, brighter.
 	// Far off the gold's sparkle widens into a soft sheen.
-	material.roughnessNode = mix( mix( h2.mul( 0.25 ).add( 0.3 ), h.mul( 0.2 ).add( 0.16 ).add( far.mul( 0.22 ) ), metal ), float( 0.9 ), joint );
+	material.roughnessNode = mix( mix( mix( h2, float( 0.5 ), far ).mul( 0.25 ).add( 0.3 ), mix( h, float( 0.5 ), far ).mul( 0.2 ).add( 0.16 ).add( far.mul( 0.22 ) ), metal ), float( 0.9 ), joint );
 	// Relief. Each tessera is set by hand, a little askew: its face tilts up
 	// to about 7 degrees. Its edges are rounded down into the joint, and the
 	// mortar sits 1 to 2 mm below. All of it fades out with the tesserae.

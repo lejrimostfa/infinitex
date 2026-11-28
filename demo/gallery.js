@@ -10,6 +10,7 @@
 //
 //   ?view=door | steps | under | glass | apse    start from a preset camera
 //   ?nobake ?noprobe ?nosculpture ?fullsculpture ?still ?orbit ?dpr= ?fill= (default 4.5)
+//   ?steady      a steady camera; ?gait=1.5  how much the walking body shows (thermes/gait.js)
 //
 // window.__ix: renderer, scene, camera, controls, kit, bake, fps, view( name ), setTime( t ), ready.
 // Event bus: none of its own, a viewing page. The nav (nav.js) waits for __ix.ready.
@@ -364,7 +365,7 @@ const keep = ( p ) => {
 const smoothFloor = ( x, z ) => { const y = along >= 0 ? rampY : Math.abs( z ) > Z ? 0 : floorAt( x, z ); eyeFloor += ( y - eyeFloor ) * ( along >= 0 ? 1 : 0.18 ); return eyeFloor; };
 let fps = null;
 function view( name ) { const v = VIEWS[ name ] ?? VIEWS.steps; if ( fps ) { along = - 1; if ( v.pos[ 1 ] > 3 ) { along = 1e3; let best = 1e9; RP.forEach( ( q, k ) => { const d = q.distanceTo( new THREE.Vector3( v.pos[ 0 ], v.pos[ 1 ] - 1.7, v.pos[ 2 ] ) ); if ( d < best ) { best = d; along = RL[ k ]; flightOn = Math.min( k, RP.length - 2 ); held = false; } } ); } eyeFloor = along >= 0 ? v.pos[ 1 ] - 1.7 : floorAt( v.pos[ 0 ], v.pos[ 2 ] ); rampY = eyeFloor; fps.look( v.pos, v.look ); } else { camera.position.set( ...v.pos ); controls.target.set( ...v.look ); } }
-if ( ! params.has( 'orbit' ) ) { controls.enabled = false; fps = createFps( { camera, controls, dom: renderer.domElement, keep, floorAt: smoothFloor } ); }
+if ( ! params.has( 'orbit' ) ) { controls.enabled = false; fps = createFps( { camera, controls, dom: renderer.domElement, keep, floorAt: smoothFloor, feel: params.has( 'steady' ) || matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 0 : + ( params.get( 'gait' ) ?? 1 ) } ); }
 view( params.get( 'view' ) ?? 'steps' );
 
 // The warm-up only queues its work: the GPU compiles the shaders after it. The page is ready when the
