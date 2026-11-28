@@ -11,7 +11,7 @@
 //
 //   ?world=gallery   start in the gallery (once it is ready)
 // The rooms' own flags apply to both (?steady, ?gait=, ?notaa, ...).
-// window.__ix: { baths, gallery, corridor, world(): 'baths' | 'gallery', mix, ready }.
+// window.__ix: { baths, gallery, corridor, world(): 'baths' | 'gallery', mix, ready, lit, fov, shift, filming }.
 // Event bus: 'worldChanged' on window, detail { world }.
 
 import { createBaths } from './thermes.js';
@@ -32,7 +32,9 @@ const here = createCorridor( { cap: 'end' } ), there = createCorridor( { origin:
 const baths = { name: 'baths', corridor: here, shift: GALLERY_AT.clone(), api: await createBaths( { params, input, shell: false, extra: here } ) };
 const gallery = { name: 'gallery', corridor: there, shift: GALLERY_AT.clone().negate(), api: null };
 baths.other = gallery; gallery.other = baths;
-const hold = ( w, on ) => { w.api.live.walk = on; };
+// A film poses the cameras itself (window.__ix.filming = true): then neither world walks.
+let filming = false;
+const hold = ( w, on ) => { w.api.live.walk = on && ! filming; };
 hold( baths, true );
 
 // The gallery is built once the baths stand, and bakes once they are lit.
@@ -71,6 +73,7 @@ function lens( w, s ) {
 function swap( to ) {
 
 	to.api.fps.adopt( active.api.fps.state(), active.shift );
+	if ( filming ) follow( to ); // a film poses the cameras itself: the walker's own head is not where the camera looks
 	hold( active, false ); hold( to, true );
 	active = to;
 	document.body.classList.toggle( 'in-gallery', to === gallery );
@@ -119,5 +122,6 @@ if ( params.get( 'world' ) === 'gallery' ) {
 
 }
 
-window.__ix = { baths: baths.api, gallery: gallery.api, corridor: here, world: () => active.name, get mix() { return mix; }, get fps() { return active.api.fps; }, get camera() { return active.api.camera; }, get renderer() { return active.api.renderer; },
+window.__ix = { baths: baths.api, gallery: gallery.api, corridor: here, world: () => active.name, fov: FOV, shift: GALLERY_AT, renderers: [ baths.api.renderer, gallery.api.renderer ],
+	get filming() { return filming; }, set filming( on ) { filming = on; hold( active, true ); hold( active.other, false ); }, get mix() { return mix; }, get fps() { return active.api.fps; }, get camera() { return active.api.camera; }, get renderer() { return active.api.renderer; },
 	get ready() { return baths.api.ready; }, get lit() { return gallery.api.ready; } };

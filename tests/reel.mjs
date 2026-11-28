@@ -55,10 +55,14 @@ await page.addInitScript( () => {
 			t += dt * 1000;
 			const q = queue; queue = [];
 			for ( const cb of q ) cb( t );
-			const r = window.__ix?.renderer;
-			const dev = r?.backend?.device;
-			if ( dev ) await dev.queue.onSubmittedWorkDone();
-			else r?.backend?.gl?.finish();
+			// A page with several renderers (the temple's two worlds) lists them: every picture is finished before the capture.
+			for ( const r of window.__ix?.renderers ?? [ window.__ix?.renderer ] ) {
+
+				const dev = r?.backend?.device;
+				if ( dev ) await dev.queue.onSubmittedWorkDone();
+				else r?.backend?.gl?.finish();
+
+			}
 
 		},
 	};
