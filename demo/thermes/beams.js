@@ -4,17 +4,18 @@
 // (thermes/glass.js), so a beam carries its rose. A tube is brightest seen
 // through its middle and fades at its rim, so it reads as a volume and not
 // as a pipe; a slow noise makes the steam drift.
-// A fake: no scattering is computed, and a column does not cut a beam.
-// It is an overlay with no depth test, so what should hide it is tested by
-// hand (doorway.js): the hall's wall from the vestibule, the ground, the columns.
+// A fake: no scattering is computed, and a column casts no shadow in a beam.
+// It is an overlay, drawn apart from the scene. What stands in front of it
+// hides it: each fragment reads the scene's depth (occlusion.js).
 //
 // Event bus: none. update( t ) once per frame.
 
 import * as THREE from 'three/webgpu';
-import { aboveGround, clearOfColumns, seenThroughDoor } from './doorway.js';
-import { attribute, float, mx_noise_float, normalView, positionViewDirection, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
+import { aboveGround } from './occlusion.js';
+import { attribute, float, mx_noise_float, normalView, positionView, positionViewDirection, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 
-export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, strength = 0.009 } ) {
+// sceneDepth: a createSceneDepth() of occlusion.js, shared with the dust.
+export function createBeams( { holes, open = [], toSun, through, sceneDepth, floor = - 1.2, strength = 0.009 } ) {
 
 	const time = uniform( 0 );
 	const d = toSun.clone().normalize().negate();
@@ -58,15 +59,16 @@ export function createBeams( { holes, open = [], toSun, through, floor = - 1.2, 
 	// Brighter than the hall behind it, or the veil would darken it.
 	material.colorNode = g.xyz.mul( 0.9 ).add( 0.12 ).mul( 1.6 );
 	const veil = g.w.max( 0.6 ).mul( core ).mul( steam ).mul( low ).mul( strength ).clamp( 0, 1 );
-	material.opacityNode = veil.mul( seenThroughDoor( positionWorld ) ).mul( aboveGround( positionWorld ) ).mul( clearOfColumns( positionWorld ) );
+	// A beam is a volume: it fades over 40 cm as it reaches a surface, and does not cut a line on it.
+	material.opacityNode = veil.mul( aboveGround( positionWorld ) ).mul( sceneDepth.inFront( positionView.z, 0.4 ) );
 	const mesh = new THREE.Mesh( geometry, material );
 	mesh.name = 'beams';
 	mesh.frustumCulled = false;
 	// The scene pass also writes normals for the occlusion, and a veil drawn
 	// there was taken for a wall and darkened. So the beams go to the kit's
 	// overlay pass (the one of the hair strands, src/camera/post.js): colour
-	// only, laid over the finished frame. That pass has no depth test: a
-	// beam also shows in front of a column that should hide it.
+	// only, laid over the finished frame. That pass has no depth of the scene:
+	// the material reads it (sceneDepth) to hide behind what is in front.
 	mesh.userData.hairStrands = true;
 	// Light is not a wall: the kit's collision and focus queries skip it. Left
 	// solid, the mosquito slowed down and its camera pulled in each time it
