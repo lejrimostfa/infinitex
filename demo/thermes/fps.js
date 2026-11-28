@@ -72,7 +72,9 @@ function stand( p ) {
 
 }
 
-export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 7 } ) {
+// `keep( p )`: another room's own rule for where a body can stand (it changes p in place).
+// `floorAt( x, z )`: the height of the floor there.
+export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 7, keep = stand, floorAt = () => 0 } ) {
 
 	let yaw = 0, pitch = 0, dragging = false;
 	const keys = new Set(), ahead = new THREE.Vector3();
@@ -103,8 +105,8 @@ export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 
 
 			camera.getWorldDirection( ahead );
 			yaw = Math.atan2( - ahead.x, - ahead.z ); pitch = Math.asin( Math.max( - 1, Math.min( 1, ahead.y ) ) );
-			camera.position.y = EYE;
-			stand( camera.position );
+			keep( camera.position );
+			camera.position.y = EYE + floorAt( camera.position.x, camera.position.z );
 
 		},
 		update( dt, grounded = true ) {
@@ -120,8 +122,8 @@ export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 
 				const s = Math.sin( yaw ), c = Math.cos( yaw );
 				camera.position.x += ( - s * fwd + c * side ) * speed;
 				camera.position.z += ( - c * fwd - s * side ) * speed;
-				camera.position.y = EYE;
-				stand( camera.position );
+				keep( camera.position );
+				camera.position.y = EYE + floorAt( camera.position.x, camera.position.z );
 
 			}
 

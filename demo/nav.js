@@ -11,7 +11,7 @@ const PAGES = [
 	[ 'aquarium.html', 'Water' ],
 	[ 'livingroom.html', 'Room' ],
 	[ 'beach.html', 'Beach' ],
-	[ 'thermes.html', 'Baths' ], // not in the public build yet (vite.config.js): its models are not in the repository
+	[ 'thermes.html', 'Baths' ], [ 'gallery.html', 'Gallery' ], // not in the public build yet (vite.config.js): its models are not in the repository
 ];
 const REPO = 'https://github.com/lejrimostfa/infinitex';
 

@@ -39,7 +39,7 @@ import { createPaintings } from './thermes/paintings.js';
 import { createMobile } from './thermes/mobile.js';
 import { createProbe } from './thermes/probe.js';
 import { createStainedGlass } from './thermes/glass.js';
-import { createMosaic, MOSAIC_ALBEDO } from './thermes/mosaic.js';
+import { PRESETS } from './thermes/matters.js';
 import { createBeams } from './thermes/beams.js';
 import { createDust } from './thermes/dust.js';
 import { createStatues } from './thermes/statues.js';
@@ -81,26 +81,6 @@ const SKY = new THREE.Color( 0.42, 0.62, 1.0 );
 
 // The matters (infinitex presets; ?plain: flat colours, to compare and to
 // measure). `albedo` is the mean colour the bake bounces.
-const PRESETS = {
-	// Floor: a warm cream marble. Benches and curb: white Carrara.
-	cream: { albedo: [ 0.7, 0.62, 0.5 ], preset: { family: 'stone', mode: 'marble', intent: 'cream marble, honed and worn by feet', color: '#e2d3b6', color2: '#c8b48f', vein_color: '#8c6b47', angle_deg: 20, veins: 0.85, vein_mm: 2.4, grain_mm: 0.8, polish: 0.55, scatter: 0.6, pores: 0.4, color_variation: 0.1, roughness: 0.7, seed: 5 } },
-	marble: { albedo: [ 0.68, 0.67, 0.64 ], preset: { family: 'stone', mode: 'marble', intent: 'Carrara marble, polished', color: '#d2d0cb', color2: '#acaba9', vein_color: '#4f4e4e', angle_deg: 35, veins: 0.8, vein_mm: 1.6, grain_mm: 0.5, polish: 1, scatter: 0.6, pores: 0.4, color_variation: 0.08, roughness: 0.7, seed: 2 } },
-	// Columns: imperial porphyry, deep purple red with pale crystals.
-	porphyry: { albedo: [ 0.3, 0.1, 0.12 ], preset: { family: 'stone', mode: 'granite', intent: 'imperial porphyry: a purple ground, small pale crystals', color: '#6a2230', color2: '#d9bdb6', color3: '#55202a', color4: '#3a141c', grain_mm: 2.2, quartz: 0.05, mica: 0.01, pink: 0.86, polish: 0.8, roughness: 0.7, seed: 4 } },
-	// Columns: basalt, near black, honed. Fine grained, a few pale crystals.
-	basalt: { albedo: [ 0.08, 0.08, 0.085 ], preset: { family: 'stone', mode: 'granite', intent: 'black basalt, honed', color: '#2b2d30', color2: '#4a4c50', color3: '#1d1f22', color4: '#141517', grain_mm: 1.6, quartz: 0.04, mica: 0.01, pink: 0.85, polish: 0.6, roughness: 0.7, seed: 8 } },
-	// The basin: a dark green marble with white veins. With still water over
-	// it, a mirror, not a swimming pool.
-	verde: { albedo: [ 0.05, 0.08, 0.07 ], preset: { family: 'stone', mode: 'marble', intent: 'verde antico, dark green marble, polished', color: '#16241e', color2: '#0c1512', vein_color: '#c9d2c6', angle_deg: 60, veins: 0.9, vein_mm: 2.2, grain_mm: 0.5, polish: 1, scatter: 0.2, pores: 0.3, color_variation: 0.12, roughness: 0.7, seed: 9 } },
-	plaster: { albedo: [ 0.7, 0.63, 0.5 ], preset: { family: 'stone', mode: 'plaster', intent: 'trowelled lime plaster, warm ivory, old', color: '#e0d2b4', color2: '#bfae8a', trowel: 1, trowel_mm: 180, pores: 0.9, polish: 0, roughness: 0.92, color_variation: 0.14, seed: 7 } },
-	// The ring beam: gilded.
-	gold: { albedo: [ 0.3, 0.22, 0.08 ], preset: { family: 'metal', metal: 'gold', patina: 0, tarnish: 0.1, hammer_depth: 0.12, roughness: 0.2, scratches: 0.45, seed: 4 } },
-	terry: { albedo: [ 0.75, 0.72, 0.66 ], preset: { family: 'pile', mode: 'terry', color: '#ebe5d8', color2: '#bdb5a4', tuft_mm: 2.4, row_mm: 2, plies: 2, twist_mm: 2.2, fiber_um: 16, tuft_depth: 0.7, roughness: 0.9, sheen: 0.35, color_variation: 0.1 } },
-	// Urns: old hammered bronze.
-	bronze: { albedo: [ 0.2, 0.14, 0.08 ], preset: { family: 'metal', metal: 'bronze' } },
-	// The dado: an ancient mosaic (thermes/mosaic.js), not a preset.
-	mosaic: { albedo: MOSAIC_ALBEDO, make: createMosaic },
-};
 // Marble carries the building, basalt the columns; gold only on the capitals
 // and the dome's ribs.
 const USE = { floor: 'cream', dado: 'mosaic', wall: 'plaster', upper: 'plaster', dome: 'plaster', pool: 'verde', curb: 'marble', columns: 'basalt', bases: 'marble', capitals: 'gold', architrave: 'marble', cornice: 'marble', galleryFloor: 'marble', balustrade: 'marble', colonnettes: 'basalt', galleryBeam: 'marble', piers: 'basalt', pierTrim: 'marble', benches: 'marble', towels: 'terry', urns: 'bronze', plinths: 'marble', fountain: 'bronze' };

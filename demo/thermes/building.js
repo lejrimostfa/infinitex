@@ -226,7 +226,7 @@ function turned( c, profile, nu, { inward = false, keep = null } = {} ) {
 
 // A box without its under side: `c` the middle of its base, `sx` and `sz`
 // two level unit vectors, sizes in metres. Cut in squares of about 0.3 m.
-function box( c, sx, sz, w, h, d, under = false ) {
+export function box( c, sx, sz, w, h, d, under = false ) {
 
 	const at = ( x, y, z ) => c.clone().addScaledVector( sx, x ).addScaledVector( sz, z ).setY( c.y + y );
 	const n = ( l ) => Math.max( 1, Math.round( l / 0.3 ) ), inside = at( 0, h / 2, 0 ), o = { face: inside, away: true };
