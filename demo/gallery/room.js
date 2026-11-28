@@ -1,5 +1,6 @@
 // The gallery of the cascade: the temple's second room, by code.
-// A square hall of marble and basalt under a stepped pyramid.
+// A square hall of coloured marbles under a stepped pyramid of sandstone
+// (the matters are chosen by the page, gallery.js).
 //
 // Axes: y up. x across: the stained glass wall is on -x (west). z along:
 // the door on +z (south), the great window on -z (north).

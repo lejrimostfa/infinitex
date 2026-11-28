@@ -16,11 +16,11 @@ export const PRESETS = {
 	// The basin: a dark green marble with white veins. With still water over
 	// it, a mirror, not a swimming pool.
 	verde: { albedo: [ 0.05, 0.08, 0.07 ], preset: { family: 'stone', mode: 'marble', intent: 'verde antico, dark green marble, polished', color: '#16241e', color2: '#0c1512', vein_color: '#c9d2c6', angle_deg: 60, veins: 0.9, vein_mm: 2.2, grain_mm: 0.5, polish: 1, scatter: 0.2, pores: 0.3, color_variation: 0.12, roughness: 0.7, seed: 9 } },
-	// The gallery's trial dado and columns: a green marble that reads green from across a room.
+	// The gallery's dado and columns: a green marble that reads green from across a room.
 	// Verde antico above is for a pool floor seen through water: on a wall its many white
 	// veins average to grey. Here the ground is greener and the veins fewer and duller.
 	serpentine: { albedo: [ 0.06, 0.13, 0.09 ], preset: { family: 'stone', mode: 'marble', intent: 'serpentine, deep green marble with few pale veins, polished', color: '#1f4a36', color2: '#11301f', vein_color: '#86a892', angle_deg: 60, veins: 0.3, vein_mm: 2.2, grain_mm: 0.5, polish: 1, scatter: 0.2, pores: 0.2, color_variation: 0.2, roughness: 0.7, seed: 9 } },
-	// The gallery's trial roof: a blond sandstone, sawn and left matt. Its beds run level, as the pyramid's steps do.
+	// The gallery's roof, cove and ramp: a blond sandstone, sawn and left matt. Its beds run level, as the pyramid's steps do.
 	sandstone: { albedo: [ 0.62, 0.52, 0.38 ], preset: { family: 'stone', mode: 'sandstone', intent: 'blond sandstone, sawn, matt, faint level bedding', color: '#e2cfa8', color2: '#b98a52', color3: '#d6c6a4', color4: '#6b5b49', angle_deg: 0, grain_mm: 0.3, layer_mm: 60, layers: 0.35, polish: 0, pores: 0.5, roughness: 0.92, color_variation: 0.14, seed: 5 } },
 	plaster: { albedo: [ 0.7, 0.63, 0.5 ], preset: { family: 'stone', mode: 'plaster', intent: 'trowelled lime plaster, warm ivory, old', color: '#e0d2b4', color2: '#bfae8a', trowel: 1, trowel_mm: 180, pores: 0.9, polish: 0, roughness: 0.92, color_variation: 0.14, seed: 7 } },
 	// The ring beam: gilded.

@@ -25,8 +25,8 @@ State on 2026-11-28. This file replaces the plan of 2026-11-27, which described 
 
 | Part | Size | Notes |
 |---|---|---|
-| Hall | 26 m square, walls 14 m | Marble and basalt. |
-| Pyramid | cut off at 36 m | Marble steps 1 m high, a basalt slab on top with a glass slot round it. |
+| Hall | 26 m square, walls 14 m | Cream marble walls over a dado of green serpentine, porphyry pilasters, green columns in the corners, a mosaic frieze level with the gilded capitals. `?matters=grey` shows the first look, grey marble and basalt. |
+| Pyramid | cut off at 36 m | Steps 1 m high of matt blond sandstone, as the cove and the ramp are. A basalt slab on top with a glass slot round it. |
 | Sculpture | 34 m tall, 13.5 m wide at its base | An inverted pyramid of twenty-one pieces, its point 2.2 m over the water. |
 | Basin | 18 m across, 18 cm of water | Four steps, the last one under water. A mirror. |
 | Glass | three windows 5 x 10 m, one 7 x 10.5 m | The low sun throws their image across the hall. |

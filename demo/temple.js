@@ -7,7 +7,8 @@
 //     its light on a small share of each frame
 //   - half way down the corridor the walk is handed to the gallery's world,
 //     and its picture is faded over the baths' in a second
-//   - the bronze doors at the gallery's end stay shut until its light is in
+//   - the bronze doors at the gallery's end stay shut until its light is in. They open by
+//     themselves as the visitor comes near; before that a note at the doors says why they are shut
 //
 //   ?world=gallery   start in the gallery (once it is ready)
 // The rooms' own flags apply to both (?steady, ?gait=, ?notaa, ...).
@@ -48,6 +49,10 @@ const MID = here.length / 2, DOORS = here.doors.at;
 const status = document.createElement( 'div' );
 status.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:3;font:12px ui-monospace,monospace;color:#e8e6e3;background:rgba(16,17,20,.82);padding:6px 9px;border-radius:6px';
 document.body.append( status );
+// At the shut doors: why they are shut. They open by themselves.
+const hint = document.createElement( 'div' );
+hint.style.cssText = 'position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:3;max-width:min(460px,calc(100vw - 32px));text-align:center;font:14px/1.4 system-ui,sans-serif;color:#e8e6e3;background:rgba(16,17,20,.86);border:1px solid #2a2c31;padding:9px 14px;border-radius:8px;display:none;pointer-events:none';
+document.body.append( hint );
 let active = baths, mix = 0, doors = 0;
 
 // The camera of the world that is not walked follows the other's, in its own frame.
@@ -110,6 +115,8 @@ baths.api.live.onFrame = ( dt ) => {
 
 	// The doors open as the visitor comes within 9 m of them, if the gallery is lit. They stay open.
 	const near = s !== null && Math.abs( s - DOORS ) < 9;
+	hint.style.display = near && ! lit ? 'block' : 'none';
+	if ( near && ! lit ) hint.textContent = `These doors open by themselves once the gallery behind them is lit (${ part( gallery ) }).`;
 	if ( lit && ( near || doors > 0 ) ) doors = Math.min( 1, doors + dt / 2.8 );
 	here.doors.set( doors ); there.doors.set( doors );
 
