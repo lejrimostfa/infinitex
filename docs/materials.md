@@ -228,12 +228,16 @@ Limits: the demo film has depth of field and a pre-blurred room environment, so 
 
 Family `stone` (`src/families/stone/`), one mode per graph:
 - `granite` (granite.js): interlocked crystals on an anisotropic Voronoi (crystals.js: each seed its own size, length and angle). Pink K-feldspar and milky plagioclase laths, clusters of smoky quartz and black mica flakes between them. Inside: plagioclase twin stripes, perthite, zoning, cleavage cracks, alteration dust; quartz healed fractures and fluid inclusion trails; mica sheets, each flake a tilted mirror that flashes. `polish` 1 polished (scratches up close), 0 flamed (frosted feldspar, spalled quartz).
-- `marble` (marble.js): grey clouds, feathery wisps along the trend, a branching vein net on a warped Voronoi with halos; calcite crystals with seams, twin lamellae, cleavage and plucked pits. The only mode on the SSS material (`scatter`): index.js now accepts `material` as a function of the uniforms.
+- `marble` (marble.js): grey clouds, feathery wisps along the trend, a branching vein net on a warped Voronoi with halos; calcite crystals with seams, twin lamellae, cleavage and plucked pits. On the SSS material (`scatter`), like agate: index.js accepts `material` as a function of the uniforms.
 - `sandstone` (sediment.js): cross-bedded sets of inclined laminae, iron banding, heavy-mineral seams; rounded grains (quartz, feldspar, lithics) in cement, iron rims, frosted skins.
 - `slate` (sediment.js): cleavage terraces with risers and a tilt per layer, lineation, sericite flakes (sheen and sparkles), rare pyrite cubes (metal) with rust halos.
 - `concrete` (concrete.js): board formwork (joints, wood grain print), mottled paste, air bubbles in two sizes, worn patches with gravel and sand cut flat, cement grains and capillary pores.
 - `brick` (brick.js): running or English bond, recessed tooled mortar, firing colour per brick with flashed ends, chipped arrises, sand, grog, iron specks, silt and pores.
 - `plaster` (plaster.js): trowel strokes (tilt, burnish, lip), drag lines, pinholes, filler grains, gypsum needles.
+- `travertine` (travertine.js): wavy beds from cream to walnut with thin dark laminae; holes stretched 3 to 1 along the beds, more of them in some beds, in two sizes (0.4 and 0.1 `layer_mm`); `fill` plugs a share of them with cement, flush. Sugary calcite crystals, brighter where they line a hole.
+- `limestone` (limestone.js): lime mud with fossils cut by the saw, one per Voronoi cell in the cell's own bent frame: shells as tapered arcs, crinoid ossicles as five-lobed discs with a canal, stems as stacked plates, each with a dark mud skin; the same shapes again at a quarter of the size. Stylolites: toothed sutures with square columns and a clay stain. `dendrites` (dendrites.js, compiled only above 0): manganese trees rooted on joints, drawn by a folded segment (seven levels, one distance test per level).
+- `agate` (agate.js): bands that follow the wall of each cavity (distance to the border of a warped Voronoi, so they turn sharply where two walls meet), in groups of about six, each band sharp on one side and graded on the other, iron stained by `layers`; a quartz centre (`quartz`) of crystals that sparkle, a thin dark rind, chalcedony fibres across the bands. On the SSS material like marble.
+- `labradorite` (labradorite.js): crystals of `grain_mm`, each with its own lamella plane up to 50 degrees off the face. The flash is full when the eye looks down the mirror direction of that plane and gone 35 degrees away; albite twins (`vein_mm`) are mirror images, so the two sets of stripes flash at different angles. Growth zones (`layer_mm`) step the lamella thickness, so the colour (blue, then green, gold). The flash is albedo plus a little emission and metalness (a tinted mirror); needles and cleavage hairlines break it.
 Shared blocks in common.js: fbm with footprint fade, anti-aliased bands and line sets, packed grains, polishing scratches. Wetness and wax come from the surface states.
 
 | Matter | Zoom |
@@ -242,11 +246,17 @@ Shared blocks in common.js: fbm with footprint fade, anti-aliased bands and line
 | Marble (Carrara, polished) | clouds and wisps, twinned calcite grains, veins of fine grains |
 | Sandstone (buff, cross-bedded) | laminae, rounded grains, cement, frosted skins |
 | Slate (split) | cleavage steps, sericite sparkles, pyrite |
+| Travertine (vein cut, unfilled) | beds, stretched holes, sugary calcite |
+| Fossil limestone (honed) | shells, crinoid discs and stems, stylolites, dendrites |
+| Agate (polished) | bands in groups, quartz centre, fibres |
+| Labradorite (polished) | flash by angle, twin stripes, needles |
 | Concrete (board formed, worn) | aggregate, sand, bubbles, cement grains |
 | Brick and mortar | bond, chipped edges, sand and grog, clay |
 | Plaster (trowelled) | trowel passes, pinholes, gypsum needles |
 
 Polish pass: granite crystals use a box metric in each crystal's frame (`square` in crystals.js), so faces are straight and laths angular; feldspar carries mica and apatite inclusions; polished granite and marble get a clear coat lobe (`polish`) that reflects the room. Marble has a third, feathered vein net and a vein tone from grey to dark grey; each calcite grain tilts on its own, so the grain sparkles. Concrete prints the board grain in colour and relief, with fines, pinholes and craze cracks; plaster has sweep arcs and a second crop of pits. Sandstone laminae are straight sets cut by inclined erosion surfaces with a drape, iron per lamina and per set. Grain outlines wobble, so touching grains no longer read as one disc. Pyrite is a striated four-facet pyramid in metal.
+
+Minerals pass (2026-11-29, ideas from the subjects of gokayfem/glsl-studies, no code taken): the four modes above. A faded hole or fossil hands over its mean cover (constants `COVER` in travertine.js and limestone.js, from the shape sizes). Gate at the ten heights, WebGPU: all four pass. For comparison the older sandstone and polished granite presets fail it at 50 cm (shimmer) and sandstone under 2 mm (mean shift), not fixed here. Limits: the labradorite flash is tested against the eye only (plus a little for a mirror ray that points up), not against the real lights of the scene; on a face that mirrors a bright sky the flash is washed out. Agate nodules tile like a mosaic of cavities, never one single slab. The dendrite trees are binary (two branches per level), real ones are less regular. Travertine holes keep the blocky slope of `surfaceGradient` under 4 mm.
 
 Limits: the cube light (sun 2.2, ACES) still lifts white matters, so plaster strokes read mostly by relief. Granite from afar is a dense speckle, closer to a coarse granite than a fine one. Big marble veins can look like thin dark cracks at the 4 cm view. Sandstone laminae seams are evenly spaced lines. Brick sand grains are still a little bright up close.
 

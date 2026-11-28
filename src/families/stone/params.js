@@ -6,6 +6,14 @@
 //   concrete   cement paste, aggregates, bubbles, formwork (concrete.js)
 //   brick      a bond of fired bricks in recessed mortar (brick.js)
 //   plaster    trowelled gypsum, pores, chalky (plaster.js)
+//   travertine  banded spring limestone full of holes (travertine.js)
+//   limestone   lime mud with fossils, sutures, dendrites (limestone.js)
+//   agate       banded chalcedony around quartz centres (agate.js)
+//   labradorite dark feldspar that flashes blue to gold (labradorite.js)
+// The mm sizes mean different things per mode too: grain_mm is the crystal,
+// the fossil or the quartz; layer_mm the bed, the suture spacing, the agate
+// nodule or the labradorite colour zone; vein_mm the vein, the agate band
+// or the labradorite twin.
 // The four colours mean different things per mode (see each file header).
 // Wetness, wax and wear come from the shared surface states.
 
@@ -19,7 +27,7 @@ export const STONE_DEFAULTS = {
 	family: 'stone',
 	intent: 'pink granite, polished',
 	seed: 1,
-	mode: 'granite', // granite | marble | sandstone | slate | concrete | brick | plaster
+	mode: 'granite', // granite | marble | sandstone | slate | concrete | brick | plaster | travertine | limestone | agate | labradorite
 	angle_deg: 0, // bedding, cleavage, vein trend or brick courses
 	color: '#c99a8a', // granite: K-feldspar; marble, slate, concrete, plaster: base; sandstone: grains; brick: brick
 	color2: '#e6e0d6', // granite: plagioclase; marble: cloud; sandstone: iron bands; slate: rust; concrete: coarse aggregate; brick: dark firing
@@ -50,6 +58,10 @@ export const STONE_DEFAULTS = {
 	trowel: 0.6, // plaster: trowel marks
 	trowel_mm: 120, // plaster: size of a stroke
 	pores: 0.4, // pits and voids
+	fill: 0, // travertine: share of the holes plugged with cement
+	fossils: 0.6, // limestone: share of the cells that hold a fossil
+	dendrites: 0, // limestone: manganese trees along the joints (compiled only above 0)
+	schiller: 1, // labradorite: strength of the flash
 	scatter: 0, // light under the surface (marble)
 	roughness: 0.7,
 	sheen: 0,
@@ -71,6 +83,9 @@ export const STONE_SLIDERS = [
 	[ 'chips', 0, 1, 0.01 ],
 	[ 'trowel', 0, 1, 0.01 ],
 	[ 'pores', 0, 1, 0.01 ],
+	[ 'fill', 0, 1, 0.01 ],
+	[ 'fossils', 0, 1, 0.01 ],
+	[ 'schiller', 0, 2, 0.01 ],
 	[ 'scatter', 0, 1, 0.01 ],
 	[ 'roughness', 0.05, 1, 0.01 ],
 	[ 'wetness', 0, 1, 0.02 ],
@@ -79,7 +94,8 @@ export const STONE_SLIDERS = [
 
 const NUM = { seed: 'seed', colorVar: 'color_variation', polish: 'polish', quartz: 'quartz', mica: 'mica', pink: 'pink', veins: 'veins',
 	layers: 'layers', steps: 'steps', bubbles: 'bubbles', aggregate: 'aggregate', formwork: 'formwork', bond: 'bond', chips: 'chips',
-	trowel: 'trowel', pores: 'pores', scatter: 'scatter', roughness: 'roughness', sheen: 'sheen' };
+	trowel: 'trowel', pores: 'pores', fill: 'fill', fossils: 'fossils', dendrites: 'dendrites', schiller: 'schiller',
+	scatter: 'scatter', roughness: 'roughness', sheen: 'sheen' };
 const MM = { grainM: 'grain_mm', veinM: 'vein_mm', layerM: 'layer_mm', boardM: 'board_mm', brickM: 'brick_mm', courseM: 'course_mm',
 	jointM: 'joint_mm', recessM: 'recess_mm', trowelM: 'trowel_mm' };
 const COL = { color: 'color', color2: 'color2', color3: 'color3', color4: 'color4', veinColor: 'vein_color' };

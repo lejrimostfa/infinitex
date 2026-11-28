@@ -2,8 +2,8 @@
 // one file per matter or pair of matters. Each returns colour, a surface
 // slope, a cavity signal and a roughness; this file turns them into the
 // material nodes and lays the shared surface states on top (wetness, wax
-// = gloss, wear). Marble lets light in: index.js gives it the SSS
-// material and the thickness nodes below carry the glow.
+// = gloss, wear). Marble and agate let light in: index.js gives them the
+// SSS material and the thickness nodes below carry the glow.
 
 import { uv, float, vec3, mix, normalView, tangentView, bitangentView } from 'three/tsl';
 import { footprint, composeRoughness, specularAA, perturbNormal } from '../../core/lod.js';
@@ -15,17 +15,26 @@ import { buildSandstone, buildSlate } from './sediment.js';
 import { buildConcrete } from './concrete.js';
 import { buildBrick } from './brick.js';
 import { buildPlaster } from './plaster.js';
+import { buildTravertine } from './travertine.js';
+import { buildLimestone } from './limestone.js';
+import { buildAgate } from './agate.js';
+import { buildLabradorite } from './labradorite.js';
 
 const MODES = {
 	granite: buildGranite, marble: buildMarble, sandstone: buildSandstone, slate: buildSlate,
 	concrete: buildConcrete, brick: buildBrick, plaster: buildPlaster,
+	travertine: buildTravertine, limestone: buildLimestone, agate: buildAgate, labradorite: buildLabradorite,
 };
 
 // How much each matter drinks water (polished stone barely, plaster a lot).
-const POROSITY = { granite: 0.25, marble: 0.2, sandstone: 0.9, slate: 0.35, concrete: 0.8, brick: 0.9, plaster: 1.0 };
+const POROSITY = { granite: 0.25, marble: 0.2, sandstone: 0.9, slate: 0.35, concrete: 0.8, brick: 0.9, plaster: 1.0,
+	travertine: 0.7, limestone: 0.5, agate: 0.05, labradorite: 0.1 };
+// Light enters these (the SSS material), and these take a mirror polish.
+const TRANSLUCENT = { marble: 1, agate: 1 };
+const POLISHED = { granite: 1, marble: 1, limestone: 1, agate: 1, labradorite: 1 };
 
 // index.js reads this to choose the material class.
-export const stoneMaterialKind = ( u ) => ( u.mode === 'marble' ? 'sss' : 'physical' );
+export const stoneMaterialKind = ( u ) => ( TRANSLUCENT[ u.mode ] ? 'sss' : 'physical' );
 
 export function buildStoneNodes( u, opts = {} ) {
 
@@ -42,10 +51,12 @@ export function buildStoneNodes( u, opts = {} ) {
 		colorNode: S.color, normalNode, roughnessNode, metalnessNode: S.metal ?? float( 0 ),
 		sheenNode: S.sheen ?? S.color.mul( u.sheen ), sheenRoughnessNode: float( 0.35 ),
 	};
-	if ( u.mode === 'marble' ) {
+	if ( S.emissive ) nodes.emissiveNode = S.emissive; // labradorite: a little of its flash
+	if ( TRANSLUCENT[ u.mode ] ) {
 
 		// Light enters the calcite, spreads a few mm and comes out warm.
-		const glow = S.color.mul( vec3( 1.0, 0.93, 0.85 ) ).mul( u.scatter );
+		// inner: where the matter is clear (agate, not its rind).
+		const glow = S.color.mul( vec3( 1.0, 0.93, 0.85 ) ).mul( u.scatter ).mul( S.inner ?? 1 );
 		Object.assign( nodes, {
 			thicknessColorNode: glow, thicknessDistortionNode: float( 0.3 ), thicknessAmbientNode: u.scatter.mul( 0.15 ),
 			thicknessPowerNode: float( 3.0 ), thicknessScaleNode: float( 2.0 ), thicknessAttenuationNode: float( 0.9 ),
@@ -55,7 +66,7 @@ export function buildStoneNodes( u, opts = {} ) {
 
 	const porosity = float( POROSITY[ u.mode ] ?? 0.6 ).mul( float( 1 ).sub( u.polish.mul( 0.5 ) ) );
 	applySurface( nodes, u.surface, { cavity: S.cavity, flatNormal: base, porosity } );
-	if ( u.mode === 'granite' || u.mode === 'marble' ) {
+	if ( POLISHED[ u.mode ] ) {
 
 		// A polished stone face is a mirror-flat film over the crystals: a
 		// clear coat lobe that reflects the room, the grains sparkle below.
