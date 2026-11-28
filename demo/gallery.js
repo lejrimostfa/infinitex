@@ -28,6 +28,7 @@ import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { createVertexBake } from '../src/bake/vertexbake.js';
 import { PRESETS, cleaned } from './thermes/matters.js';
+import { createBenches } from './temple/bench.js';
 import { createProbe } from './thermes/probe.js';
 import { createFps, FPS_LENS } from './thermes/fps.js';
 import { lighter } from './thermes/lighter.js';
@@ -87,6 +88,9 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	const { parts, water, glass } = buildGallery( { openCorridor: !! extra } );
 	// With the temple's corridor the room's own passage is walked through: the corridor's plaster goes on to the room, not a dark throat.
 	if ( extra ) { Object.assign( parts, extra.parts ); Object.assign( USE, extra.use, { corridor: 'plasterDamp' } ); scene.add( extra.lenses, extra.doors.group ); }
+	// Two benches on the door's side, either side of it: they face the great window across the water (temple/bench.js).
+	const benches = createBenches( [ - 5.5, 5.5 ].map( ( x ) => ( { at: [ x, 11.5 ], facing: [ 0, - 1 ] } ) ) );
+	Object.assign( parts, benches.parts ); Object.assign( USE, { benchBase: 'basalt', benchSeat: 'leatherCognac' } );
 	if ( params.has( 'clean' ) ) cleaned( USE );
 	const baked = [];
 	for ( const [ name, geometry ] of Object.entries( parts ) ) {
@@ -384,7 +388,7 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		// The lowest flight's side: its balustrade. Under the others one walks freely, round their columns.
 		if ( p.x > RP[ 0 ].x - RAMP_WIDTH / 2 - 0.4 && p.z < RP[ 0 ].z - 1 && p.z > - 10.5 ) p.x = RP[ 0 ].x - RAMP_WIDTH / 2 - 0.4;
 		for ( const [ x, z, r ] of [ ...POSTS, ...RAMP_POSTS.map( ( q ) => [ q[ 0 ], q[ 1 ], 0.65 ] ), [ - X, - Z, 1.5 ], [ X, - Z, 1.5 ], [ X, Z, 1.5 ], [ - X, Z, 1.5 ] ] ) { const dx = p.x - x, dz = p.z - z, d = Math.hypot( dx, dz ); if ( d < r ) { const s = r / Math.max( d, 1e-4 ); p.x = x + dx * s; p.z = z + dz * s; } }
-		return p;
+		return benches.keep( p );
 
 	};
 	// The steps are taken smoothly: the eye does not jump 15 cm at each.
