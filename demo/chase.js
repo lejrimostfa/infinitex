@@ -13,7 +13,8 @@ import * as THREE from 'three/webgpu';
 export function createChase( { camera, controls, dom, radius, ahead, o, isActive } ) {
 
 	let camYaw = 0, camPitch = 0, dist = o.chase, glide = 0, drag = null;
-	const dir = new THREE.Vector3(), eye = new THREE.Vector3();
+	const dir = new THREE.Vector3(), eye = new THREE.Vector3(), was = new THREE.Vector3(); // was: the eye point of the frame before
+	let seen = false; // false until the first frame after boarding
 
 	const own = ( e ) => { if ( ! isActive() ) return false; e.stopImmediatePropagation(); return true; };
 	const onPointerDown = ( e ) => { if ( own( e ) ) drag = { x: e.clientX, y: e.clientY }; };
@@ -43,7 +44,7 @@ export function createChase( { camera, controls, dom, radius, ahead, o, isActive
 
 		// On boarding: behind the vehicle, the first second eases in from
 		// where the orbit camera was.
-		reset() { camYaw = camPitch = 0; dist = o.chase; glide = 1; drag = null; },
+		reset() { camYaw = camPitch = 0; dist = o.chase; glide = 1; drag = null; seen = false; },
 
 		// pos: the vehicle, yaw: its heading, aim: its nose angle (the
 		// camera sits behind and under a nose that points up), moving:
@@ -57,7 +58,16 @@ export function createChase( { camera, controls, dom, radius, ahead, o, isActive
 			const d = h < dist ? Math.max( radius * 1.2, h * 0.85 ) : dist;
 			eye.copy( pos ).addScaledVector( dir, d );
 			glide = Math.max( 0, glide - dt );
-			camera.position.lerp( eye, 1 - Math.exp( - dt / ( glide > 0 ? 0.3 : 0.06 ) ) );
+			// The camera eases to the eye point, which itself moves. A plain
+			// lerp trails it by a length that depends on the frame time, so
+			// uneven frames shake the view in a climb or a sideways move (the
+			// trail is then across the view). Here the easing is solved over
+			// the frame for an eye point that moves in a line: the trail is
+			// speed x tau whatever the frame time.
+			const tau = glide > 0 ? 0.3 : 0.06, keep = Math.exp( - dt / tau ), w = dt > 1e-6 ? ( 1 - keep ) * tau / dt : 1;
+			if ( ! seen ) { was.copy( eye ); seen = true; }
+			camera.position.multiplyScalar( keep ).addScaledVector( was, w - keep ).addScaledVector( eye, 1 - w );
+			was.copy( eye );
 			// The smoothed position cuts across the turn: near a surface (a
 			// coat) that chord goes through it. Keep the camera on the
 			// vehicle's side of the first surface between them.
