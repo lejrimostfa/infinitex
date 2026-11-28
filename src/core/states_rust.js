@@ -10,41 +10,14 @@
 //       lumps of 80 to 200 um, grains of 15 um with dark pores
 // Oxide is a dielectric: metalness drops to 0 where it lies.
 
-import { vec2, vec3, float, floor, mix, smoothstep, step, clamp, mod } from 'three/tsl';
+import { vec2, vec3, float, mix, smoothstep, step } from 'three/tsl';
 import { fadeIn, fadeOn, gate, pick } from './lod.js';
-import { hash3, valueNoise, wrapCoord } from './hash.js';
+import { valueNoise } from './hash.js';
 import { grains, fbm } from '../families/ground/grains.js';
 import { oxideCrust } from '../families/metal/oxide.js';
 import { blobs, over, hero } from './states_shape.js';
+import { streaks } from './states_flow.js';
 import { lay } from './states.js';
-
-// Run-off streaks under the spots of blobs( p, g, share, salt ): same
-// cells, same centres, so each streak starts under its spot.
-function streaks( p, g, share, salt, down ) {
-
-	const dl = down.length();
-	const dn = down.div( dl.max( 1e-4 ) ), nn = vec2( dn.y.negate(), dn.x );
-	const q = wrapCoord( p.div( g ).add( salt ) );
-	const c0 = floor( q );
-	let best = float( 0 );
-	for ( let oy = - 2; oy <= 2; oy ++ ) for ( let ox = - 1; ox <= 1; ox ++ ) {
-
-		const cid = c0.add( vec2( ox, oy ) );
-		const h = hash3( cid ), h2 = hash3( cid.add( 7.1 ) );
-		const v = q.sub( cid.add( 0.5 ).add( h.xy.sub( 0.5 ).mul( 0.7 ) ) );
-		const along = v.dot( dn ), across = v.dot( nn );
-		const L = h.z.mul( 1.2 ).add( 0.8 );
-		const w = h.z.mul( h.z ).mul( 0.14 ).add( 0.06 ).mul( along.max( 0 ).mul( 0.6 ).add( 1 ) );
-		const striae = valueNoise( vec2( across.div( 0.012 ), along.mul( 3 ) ).add( h2.yz.mul( 50 ) ) );
-		const k = float( 1 ).sub( clamp( along.div( L ), 0, 1 ) ).pow( 1.2 ).mul( step( 0, along ) )
-			.mul( smoothstep( w, w.mul( 0.2 ), across.abs() ) ).mul( striae.mul( 0.7 ).add( 0.3 ) ).mul( step( h2.x, share ) );
-		best = best.max( k ).toVar();
-
-	}
-
-	return best.mul( smoothstep( 0.15, 0.6, dl ) );
-
-}
 
 export function buildRustState( nodes, ctx ) {
 
@@ -55,7 +28,7 @@ export function buildRustState( nodes, ctx ) {
 	// Not gated: `down` comes from the tangent frame, which three derives
 	// from screen derivatives on a mesh without tangents, and no derivative
 	// may run inside a branch.
-	const run = streaks( p, g, share, 1.9, down ).mul( bcov.oneMinus() ).toVar();
+	const run = streaks( p, g, share, 1.9, down, { fp } ).mul( bcov.oneMinus() ).toVar();
 	// Blister ring: 0 at the spot edge, out to 0.8 R.
 	const ringD = B.sd.negate().div( B.R.mul( 1.4 ) );
 	const ring = smoothstep( 1.0, 0.2, ringD ).mul( step( 0, ringD ) ).toVar();

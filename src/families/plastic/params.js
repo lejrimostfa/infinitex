@@ -13,6 +13,7 @@
 import { Color } from 'three';
 import { uniform } from 'three/tsl';
 import { SURFACE_DEFAULTS, createSurfaceUniforms, applySurfacePreset } from '../../core/surface.js';
+import { STATES_DEFAULTS, createStatesUniforms, applyStatesPreset } from '../../core/states.js';
 
 export const PLASTIC_DEFAULTS = {
 	schema_version: 1,
@@ -69,6 +70,7 @@ export const PLASTIC_DEFAULTS = {
 	groove_um: 110, // groove pitch
 	sheen: 0,
 	...SURFACE_DEFAULTS,
+	...STATES_DEFAULTS,
 };
 
 export const PLASTIC_SLIDERS = [
@@ -107,7 +109,7 @@ const SCALARS = {
 
 export function createPlasticUniforms() {
 
-	const u = { mode: 'solid', color: uniform( new Color() ), color2: uniform( new Color() ), surface: createSurfaceUniforms() };
+	const u = { mode: 'solid', color: uniform( new Color() ), color2: uniform( new Color() ), surface: createSurfaceUniforms(), states: createStatesUniforms() };
 	for ( const k in SCALARS ) u[ SCALARS[ k ][ 0 ] ] = uniform( PLASTIC_DEFAULTS[ k ] * SCALARS[ k ][ 1 ] );
 	return u;
 
@@ -121,6 +123,7 @@ export function applyPlasticPreset( u, preset ) {
 	u.color.value.set( p.color );
 	u.color2.value.set( p.color2 );
 	applySurfacePreset( u.surface, p );
+	applyStatesPreset( u.states, p );
 	return { preset: p, stats: {}, derived: { stitchW: u.grainM.value } };
 
 }

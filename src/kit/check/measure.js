@@ -7,6 +7,8 @@
 //   contactSheet  the swatch seen from each gate height, one tile each,
 //                 tone mapped (ACES fit, one exposure for the sheet) and
 //                 labelled: a PNG data URL.
+// place( cam, d ): how the camera faces the swatch from d metres. Top
+// down by default; the page's wall mode passes its own.
 
 import * as THREE from 'three/webgpu';
 
@@ -22,7 +24,7 @@ function topDown( cam, d ) {
 
 const median = ( a ) => a.sort( ( x, y ) => x - y )[ a.length >> 1 ];
 
-export async function framePerf( { renderer, scene }, { plane, hide }, dists, frames = 30 ) {
+export async function framePerf( { renderer, scene }, { plane, hide, place = topDown }, dists, frames = 30 ) {
 
 	const rt = new THREE.RenderTarget( 1920, 1080, { type: THREE.HalfFloatType } );
 	const cam = new THREE.PerspectiveCamera( 40, 1920 / 1080, 0.001, 100 );
@@ -44,7 +46,7 @@ export async function framePerf( { renderer, scene }, { plane, hide }, dists, fr
 	const rows = [];
 	for ( const d of dists ) {
 
-		topDown( cam, d );
+		place( cam, d );
 		plane.material = mat;
 		const ms = await time();
 		plane.material = grey;
@@ -66,7 +68,7 @@ export async function framePerf( { renderer, scene }, { plane, hide }, dists, fr
 const aces = ( x ) => Math.min( 1, Math.max( 0, ( x * ( 2.51 * x + 0.03 ) ) / ( x * ( 2.43 * x + 0.59 ) + 0.14 ) ) );
 const srgb = ( x ) => 255 * ( x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow( x, 1 / 2.4 ) - 0.055 );
 
-export async function contactSheet( { renderer, scene }, { swatch, hide }, heights, label, T = 160 ) {
+export async function contactSheet( { renderer, scene }, { swatch, hide, place = topDown }, heights, label, T = 160 ) {
 
 	const cam = new THREE.PerspectiveCamera( 30, 1, 0.001, 100 );
 	const rt = new THREE.RenderTarget( T, T, { type: THREE.HalfFloatType } );
@@ -84,7 +86,7 @@ export async function contactSheet( { renderer, scene }, { swatch, hide }, heigh
 	const tiles = [];
 	for ( let k = 0; k < heights.length; k ++ ) {
 
-		topDown( cam, heights[ k ] );
+		place( cam, heights[ k ] );
 		renderer.setRenderTarget( rt );
 		await renderer.renderAsync( scene, cam );
 		const raw = await renderer.readRenderTargetPixelsAsync( rt, 0, 0, T, T );

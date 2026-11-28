@@ -13,6 +13,7 @@
 import { uv, float, vec3, normalView, tangentView, bitangentView } from 'three/tsl';
 import { footprint, composeRoughness, specularAA, perturbNormal } from '../../core/lod.js';
 import { applySurface } from '../../core/surface.js';
+import { applyStates } from '../../core/states.js';
 import { buildSolid } from './solid.js';
 import { applyLife } from './life.js';
 import { applyAged } from './aged.js';
@@ -52,6 +53,7 @@ export function buildPlasticNodes( u, opts = {} ) {
 	// Plastics drink almost nothing; foam and woven nylon hold water.
 	const porosity = u.mode === 'foam' || u.mode === 'ripstop' ? 0.9 : 0.15;
 	applySurface( nodes, u.surface, { cavity: W.cavity, flatNormal: base, porosity } );
+	applyStates( nodes, u.states, { cavity: W.cavity, flatNormal: base, coords: p, fp } );
 	nodes.debug = { fp, w1: float( 1 ), w2: float( 1 ), w3: float( 1 ), covered: float( 1 ) };
 	return nodes;
 

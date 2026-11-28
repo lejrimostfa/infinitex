@@ -1,5 +1,6 @@
 // The gallery of the cascade: the temple's second room, by code.
-// A square hall of marble and basalt under a stepped pyramid.
+// A square hall of coloured marbles under a stepped pyramid of sandstone
+// (the matters are chosen by the page, gallery.js).
 //
 // Axes: y up. x across: the stained glass wall is on -x (west). z along:
 // the door on +z (south), the great window on -z (north).
@@ -72,13 +73,18 @@ export const floorAt = ( x, z ) => { const k = basinK( x, z ); let y = 0; for ( 
 
 const inside = ( o, s, y, grow = 0 ) => { const d = Math.abs( s - o.c ), w = o.half + grow; return d < w && y > o.sill - ( o.sill > 0 ? grow : 1 ) && ( y < o.spring || ( d / w ) ** 2 + ( ( y - o.spring ) / ( o.rise + grow ) ) ** 2 < 1 ); };
 
-// A wall with its openings left out, cut in squares of `cell`.
-function wall( name, openings, cell = 0.25 ) {
+// A wall with its openings left out, cut in squares of `cell`, from height y0 to y1.
+function wall( name, openings, cell = 0.25, y0 = 0, y1 = ROOM.H ) {
 
-	const w = WALLS[ name ];
-	return surface( Math.round( 2 * w.half / cell ), Math.round( ROOM.H / cell ), ( u, v ) => w.at( ( u * 2 - 1 ) * w.half, v * ROOM.H, 0 ), { face: CENTRE, keep: ( u, v ) => ! openings.some( ( o ) => inside( o, ( u * 2 - 1 ) * w.half, v * ROOM.H, 0.14 ) ) } );
+	const w = WALLS[ name ], h = y1 - y0;
+	return surface( Math.round( 2 * w.half / cell ), Math.max( 1, Math.round( h / cell ) ), ( u, v ) => w.at( ( u * 2 - 1 ) * w.half, y0 + v * h, 0 ), { face: CENTRE, keep: ( u, v ) => ! openings.some( ( o ) => inside( o, ( u * 2 - 1 ) * w.half, y0 + v * h, 0.14 ) ) } );
 
 }
+
+// The frieze: the band of wall level with the capitals, under the cove. A part of its own,
+// so it can take a matter of its own. Its uv runs in metres, v from 3.0: that is where the
+// baths' mosaic (thermes/mosaic.js) has its twisted band and its gold line.
+const FRIEZE = [ 12.0, 12.6 ];
 
 // A moulding run along a wall from s0 to s1: `profile` is [ off the wall, height ].
 function run( name, s0, s1, profile ) {
@@ -202,6 +208,7 @@ export function buildGallery( { openCorridor = false } = {} ) {
 	// Where the ray at angle t from the middle meets the walls.
 	const edge = ( t ) => { const [ x, z ] = rim( t ), s = Math.min( X / Math.max( 1e-6, Math.abs( x ) ), Z / Math.max( 1e-6, Math.abs( z ) ) ); return [ x * s, z * s ]; };
 
+	const WALLED = [ [ 'west', BAYS, 0.25 ], [ 'east', BAYS, 0.25 ], [ 'north', [ APSE ], 0.3 ], [ 'south', [ DOOR ], 0.3 ] ];
 	const pilasters = [], capitals = [], frames = [], linings = [], beams = [];
 	for ( const side of [ 'west', 'east' ] ) {
 
@@ -285,7 +292,8 @@ export function buildGallery( { openCorridor = false } = {} ) {
 		floor: surface( 256, 10, ( u, v ) => { const t = u * 2 * Math.PI, [ x, z ] = rim( t ), [ ex, ez ] = edge( t ); return new THREE.Vector3( x + ( ex - x ) * v, 0, z + ( ez - z ) * v ); }, up ),
 		steps: merge( profile.slice( 0, - 1 ).map( ( a, k ) => turnedRound( a, profile[ k + 1 ] ) ) ),
 		basin: turnedRound( [ STEPS[ STEPS.length - 1 ][ 0 ] - 0.004, - basin.depth ], [ 0, - basin.depth ], 14 ),
-		walls: merge( [ wall( 'west', BAYS ), wall( 'east', BAYS ), wall( 'north', [ APSE ], 0.3 ), wall( 'south', [ DOOR ], 0.3 ) ] ),
+		walls: merge( WALLED.flatMap( ( [ n, o, cell ] ) => [ wall( n, o, cell, 0, FRIEZE[ 0 ] ), wall( n, o, cell, FRIEZE[ 1 ], H ) ] ) ),
+		frieze: merge( WALLED.map( ( [ n, o, cell ] ) => { const g = wall( n, o, cell, ...FRIEZE ), U = g.attributes.uv; for ( let i = 0; i < U.count; i ++ ) U.setY( i, U.getY( i ) + 3.0 ); return g; } ) ),
 		pyramid: merge( steps ), hanger: merge( ring ), ramp: merge( stone ), handrail: merge( rail ), finials: merge( finials ),
 		skirting: merge( [ skirt( 'west', - Z, Z ), skirt( 'east', - Z, Z ), skirt( 'north', - X, X ), skirt( 'south', - X, - DOOR.half - 0.34 ), skirt( 'south', DOOR.half + 0.34, X ) ] ),
 		cove: merge( [ 'west', 'east', 'north', 'south' ].map( ( n ) => run( n, - WALLS[ n ].half, WALLS[ n ].half, COVE ) ) ),
