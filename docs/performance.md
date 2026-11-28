@@ -333,6 +333,27 @@ By family, all views together, on over off: skin and scales 0.22, leather 0.28, 
 - **Screen-space contact shadows** (three's SSSNode) were tried and removed: dots on sunlit faces at half size, dither on rims at full size. The cascades give the contact.
 - **Not measured**: the effects on the All matters page with the fixed method, and any machine other than the M1 Max.
 
+## 11. Relief march on yarn (2026-11-28) **[M]**
+
+Knit, woven and the plait now march the view ray to the yarn (`height` of the family, `core/relief.js`). Measured with `window.__ix.bench()` on the cube wall, GPU timestamps, 1920x1080 full screen, `?norelief` against the default, same run. Other programs used the GPU during the run, so read the ratios, not the milliseconds.
+
+| Matter | Flat, ms (30 cm, 2 cm, 1.5 mm) | Marched, ms | Ratio |
+|---|---|---|---|
+| Jersey | 10.9, 12.5, 12.6 | 21.9, 25.1, 24.7 | 2.0 |
+| Rib | 23.6, 21.5, 25.6 | 34.6, 34.5, 37.8 | 1.5 |
+| Garter | 18.8, 27.9, 25.5 | 31.7, 34.8, 43.1 | 1.5 |
+| Seed | 22.3, 26.9, 30.2 | 33.2, 38.0, 37.4 | 1.4 |
+| Cables | 36.3, 42.3, 46.3 | 47.0, 49.1, 53.0 | 1.2 |
+| Crochet | 23.9, 23.9, 27.6 | 32.1, 43.3, 45.5 | 1.5 |
+
+What was learnt:
+
+- The time follows the largest loop counts, not the steps a ray really takes. A loop of 8 with an early `Break` cost as much as 8 full steps. So the budget is fixed and short: 9 samples (the pixel, 4 steps, 2 bisections with a secant step, 2 toward the light).
+- Few steps draw combs along the yarn edges. A per-pixel offset of the steps (`dither`) turns them into grain one pixel wide. The gate still passes.
+- A sample must be cheap: 6 legs instead of 12 for a knit sample (`topHeightLean`, checked on the CPU against the 12: 0.1 to 0.7 percent of the points differ, at hidden tips).
+- The march starts when the relief is 3 pixels deep (a stitch about 7 pixels wide). Under that the matter costs what it did.
+- Woven and the plait were not benched in a quiet run. Compile time of the textile rows was not measured either.
+
 ## TLDR
 
 On an M1 Max, a game scene entirely in Infinitex (13 materials) costs about 10 ms per frame at 1080p, against 3 ms with classic textures. That is about 100 fps on this machine, 40 on a recent MacBook Air, 25 on a base M1, and nothing playable on a phone as is. In memory, Infinitex has no textures, but its compiled shaders and its JavaScript weigh about 245 MB. That is as much as a set of compressed 2K textures, 3.5 times less than compressed 4K and 14 times less than raw 4K. For a game, keep Infinitex for the near view, bake the distance into textures, skip the faded levels instead of weighting them by zero, and fix the CPU ray of the 3D hair on skinned characters (6 to 22 ms). Skipping the faded levels is done for every family where it pays (sections 9 and 10): about 2 times less on a matter full screen, 20 to 26% on the All matters page.

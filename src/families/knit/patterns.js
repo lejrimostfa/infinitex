@@ -17,8 +17,8 @@
 
 import { vec2, float, floor, smoothstep, step, abs } from 'three/tsl';
 import { fadeIn } from '../../core/lod.js';
-import { valueNoise } from '../../core/hash.js';
-import { topPiece } from './cells.js';
+import { topPiece, topZ } from './cells.js';
+import { wobble } from './stitch.js';
 import { knitItems, purlItems, crochetItems, posmod } from './pieces.js';
 import { cableLevel } from './cable.js';
 import { laceLevel } from './lace.js';
@@ -80,20 +80,35 @@ function crochet( u, f ) {
 const MODES = { rib: knitPurl, garter: knitPurl, seed: knitPurl, crochet, cable: cableLevel, lace: laceLevel };
 
 // Same frame as stitchLevel(): stitch widths, rows that wander a little.
-// No parallax probe: patterns already cost two to three times the legs.
-// w1: fadeIn( stitchW, fp, 4, 12 ) as a variable, from shader.js.
-export function patternLevel( u, uvm, fp, w1 ) {
+// wob: the wobble to use (the relief march takes it once, at the pixel),
+// or null. lean: the six-leg knit candidates (march only).
+function frame( u, uvm, wob, lean ) {
 
 	const g = u.pattern;
-	const p0 = uvm.div( u.stitchW );
-	const wob = vec2( valueNoise( p0.div( 7 ) ), valueNoise( p0.div( 7 ).add( 37.7 ) ) ).sub( 0.5 ).mul( u.irregular.mul( 0.35 ) );
-	let p = p0.add( wob ).toVar();
+	let p = uvm.div( u.stitchW ).add( wob ?? wobble( u, uvm ) ).toVar();
 	const pre = g.mode === 'lace' ? laceLevel.warp( u, p ) : null;
 	if ( pre ) p = pre.p;
 	const col = floor( p.x ).toVar();
 	const row = floor( p.y.div( u.aspect ) ).toVar();
 	const local = vec2( p.x.sub( col ), p.y.sub( row.mul( u.aspect ) ) ).toVar();
-	const P = MODES[ g.mode ]( u, { local, col, row, p, pre }, g );
+	return { g, p, P: MODES[ g.mode ]( u, { local, col, row, p, pre, lean }, g ) };
+
+}
+
+// Height of the topmost piece at uvm (stitch widths), for height.js.
+export function patternTop( u, uvm, wob ) {
+
+	return topZ( u, frame( u, uvm, wob, true ).P.items );
+
+}
+
+// Without the relief march there is no parallax probe: patterns already
+// cost two to three times the legs.
+// w1: fadeIn( stitchW, fp, 4, 12 ) as a variable, from shader.js.
+// marched: the wobble of the relief march when uvm is its hit point.
+export function patternLevel( u, uvm, fp, w1, marched = null ) {
+
+	const { g, p, P } = frame( u, uvm, marched, false );
 	const s = topPiece( u, P.items, fp, w1 );
 
 	// Macro relief: slope by central differences, faded by its period.

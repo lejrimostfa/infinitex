@@ -9,7 +9,7 @@
 //   ?light       the baked light alone, on grey
 //   ?nobake      the sun alone
 //   ?orbit       the kit's orbit controls and walk instead of the first-person walk
-//   ?nofly       no mosquito
+//   ?nofly       no bee
 //   ?notaa       no temporal anti-aliasing
 //   ?soft=0.025  how fast the glass's image blurs below the dome (per metre; 0: sharp)
 //   ?nodir       the baked light ignores the matters' relief (flat, as before)
@@ -20,7 +20,7 @@
 //   ?t=20        start the clock there
 //   ?whale=82    put the whale there on its lap, in seconds (82: the middle of the window)
 // Controls: click to capture the mouse, the mouse looks, WASD or ZQSD walks,
-// the arrows walk and turn, Shift runs. V boards the mosquito (flyer.js).
+// the arrows walk and turn, Shift runs. V boards the bee (flyer.js).
 // window.__ix: renderer, scene, camera, controls, kit, bake, view( name ), ready.
 // Event bus: none of its own, a viewing page. The nav (nav.js) waits for __ix.ready.
 
@@ -47,7 +47,7 @@ import { createStatues } from './thermes/statues.js';
 import { createPane } from './thermes/pane.js';
 import { createFps, POSTS } from './thermes/fps.js';
 import { createMist, createSplash, rippled, streamMaterial } from './thermes/fountain.js';
-import { createMosquito } from './vehicles/mosquito.js';
+import { createBee } from './vehicles/bee.js';
 import { createFlyer } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
 import { createVault, VAULT_ALBEDO } from './thermes/vault.js';
@@ -414,18 +414,18 @@ if ( ! params.has( 'orbit' ) ) {
 
 }
 
-// Speeds of a real mosquito, about 0.1, 0.3 and 0.9 m/s (Shift changes gear):
+// Slow speeds, about 0.1, 0.3 and 0.9 m/s (Shift changes gear):
 // seen from 5 cm behind it, more looks supersonic.
-// A mosquito to fly (V boards it, V again lands): at its scale the mosaic
+// A bee to fly (V boards it, V again lands): at its scale the mosaic
 // and the towels are landscapes. It waits in the air just inside the door.
 let vehicle = null;
 if ( ! params.has( 'nofly' ) ) {
 
-	const mosquito = createMosquito();
-	scene.add( mosquito.group );
-	vehicle = createFlyer( { vehicle: mosquito, camera, controls, dom: renderer.domElement, collider: kit.collider,
-		home: new THREE.Vector3( 0.5, 1.5, 19.6 ), options: { name: 'mosquito', maxSpeed: 0.3, minSpeed: 0.003, near: 1.5, turnRate: 1.6, gears: [ 0.3, 1, 3 ], chase: 0.05, chaseMin: 0.01, chaseMax: 1.5 } } );
-	addFlyHud( vehicle, { label: 'the mosquito' } );
+	const bee = createBee();
+	scene.add( bee.group );
+	vehicle = createFlyer( { vehicle: bee, camera, controls, dom: renderer.domElement, collider: kit.collider,
+		home: new THREE.Vector3( 0.5, 1.5, 19.6 ), options: { name: 'bee', sway: 1, maxSpeed: 0.3, minSpeed: 0.003, near: 1.5, turnRate: 1.6, gears: [ 0.3, 1, 3 ], chase: 0.05, chaseMin: 0.01, chaseMax: 1.5 } } );
+	addFlyHud( vehicle, { label: 'the bee' } );
 	// Back on foot where the flight ended.
 	vehicle.addEventListener( 'vehicleLeft', () => fps?.land() );
 

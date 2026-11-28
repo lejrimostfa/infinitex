@@ -31,7 +31,11 @@ function roundBand( f ) {
 
 }
 
-export function buildBraid( p, fp, u ) {
+// The segment on top at p: which plait, where across it (s), the phase
+// along the winning segment (f), its order and side, and the two round
+// profiles of its height (lh along the segment, band across it). Shared by
+// the level below and by the relief march: no screen derivatives.
+function segment( p, u ) {
 
 	const Wb = u.pitchM, half = Wb.mul( 0.5 );
 	const b = floor( p.x.div( Wb ) );
@@ -54,9 +58,38 @@ export function buildBraid( p, fp, u ) {
 	const z = s.sub( sg.mul( 0.33 ) ).div( 0.7 ).clamp( - 0.97, 0.97 );
 	const lh = sqrt( float( 1 ).sub( z.mul( z ) ) ), ld = z.div( lh ).negate().div( 0.7 ).clamp( - 3, 3 );
 	const band = roundBand( f );
+	return { Wb, half, b, s, f, o, sg, lh, ld, band };
+
+}
+
+// Relief of the plait, metres: a segment stands this high over the creases.
+const reliefM = ( u ) => u.pitchM.mul( 0.12 );
+
+// Height for the relief march (core/relief.js), metres below the top of a
+// segment: the same two round profiles as the slope below (0.6 along, 0.4
+// across). Each segment then hides and shadows the one it dives under.
+export function braidHeight( u ) {
+
+	const Th = reliefM( u );
+	// Lowest point: both profiles at their capped edge (0.24 and 0.28).
+	const H = Th.mul( 1 - 0.6 * 0.24 - 0.4 * 0.28 );
+	const h = ( q ) => {
+
+		const S = segment( q, u );
+		return S.lh.mul( 0.6 ).add( S.band.h.mul( 0.4 ) ).sub( 1 ).mul( Th );
+
+	};
+	// A plait is 30 mm wide and its relief 3 mm: cheap samples, so more of them.
+	return { H, h, steps: 8, shadowSteps: 4, refine: 3, fade: [ 3.0, 8.0 ], secant: true, dither: true, ownNormal: true, ownAO: true, shadow: 0.7 };
+
+}
+
+export function buildBraid( p, fp, u ) {
+
+	const { Wb, half, b, s, f, o, sg, lh, ld, band } = segment( p, u );
 	const g = vec2( sg.mul( K ).add( s.mul( 2 * CV ) ), 1 ).div( half.mul( PD ) ); // grad of the phase
 	const acrossDir = g.normalize(), alongDir = vec2( acrossDir.y, acrossDir.x.negate() );
-	const Th = Wb.mul( 0.12 ); // relief, meters
+	const Th = reliefM( u );
 	const w1 = fadeIn( Wb.mul( 0.3 ), fp, 2.0, 6.0 ).toVar();
 	const sL0 = vec2( ld.div( half ), 0 ).mul( 0.6 ).add( g.mul( band.d.mul( 0.4 ) ) ).mul( Th ).mul( w1 );
 

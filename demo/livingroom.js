@@ -30,7 +30,7 @@ import { planeCoords } from '../src/core/planecoords.js';
 import { createLavaFx } from './lavafx.js';
 import { createBee } from './vehicles/bee.js';
 import { streamMaterials } from './warmup.js';
-import { createFlyer } from './flyer.js';
+import { createFlyer, BEE_FLIGHT } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
 
 const params = new URLSearchParams( location.search );
@@ -217,7 +217,7 @@ if ( ! params.has( 'nofly' ) ) {
 	const bee = createBee();
 	scene.add( bee.group );
 	vehicle = createFlyer( { vehicle: bee, camera, controls, dom: renderer.domElement, collider: kit.collider,
-		home: new THREE.Vector3( 0.78, 0.74, 1.0 ), options: { name: 'bee', maxSpeed: 0.15, minSpeed: 0.003, near: 1.5, turnRate: 2, chase: 0.065, chaseMin: 0.01, chaseMax: 1.5 } } );
+		home: new THREE.Vector3( 0.78, 0.74, 1.0 ), options: { ...BEE_FLIGHT, chase: 0.065, chaseMax: 1.5 } } );
 	vehicle.yaw = Math.atan2( 0.92 - 0.78, 0.85 - 1.0 ); // toward the fruit
 	addFlyHud( vehicle, { label: 'the bee' } );
 
@@ -256,9 +256,19 @@ renderer.setAnimationLoop( () => {
 // first render).
 if ( vehicle ) {
 
-	const parts = [];
-	vehicle.model.group.traverse( ( o ) => { if ( o.isMesh ) parts.push( o ); } );
-	streamMaterials( { renderer, scene, camera, pass: post?.scenePass, meshes: parts, placeholder: new THREE.MeshStandardMaterial( { color: 0x3a3022 } ) } );
+	// The wings (see-through sheets) and the fur (ribbons shaped by their
+	// own shader) mean nothing in the placeholder: they draw nothing until
+	// their material is ready. The draw range does not stop the compile.
+	const parts = [], late = new Set();
+	vehicle.model.group.traverse( ( o ) => {
+
+		if ( ! o.isMesh ) return;
+		parts.push( o );
+		if ( o.material.transparent || o.geometry.isInstancedBufferGeometry ) { late.add( o ); o.geometry.setDrawRange( 0, 0 ); }
+
+	} );
+	const stream = streamMaterials( { renderer, scene, camera, pass: post?.scenePass, meshes: parts, placeholder: new THREE.MeshStandardMaterial( { color: 0x3a3022 } ) } );
+	stream.addEventListener( 'materialReady', ( e ) => { if ( late.has( e.detail.mesh ) ) e.detail.mesh.geometry.setDrawRange( 0, Infinity ); } );
 
 }
 

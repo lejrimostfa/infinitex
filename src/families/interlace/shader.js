@@ -12,11 +12,19 @@ import { DoubleSide } from 'three';
 import { footprint, composeRoughness, specularAA, perturbNormal } from '../../core/lod.js';
 import { applySurface } from '../../core/surface.js';
 import { buildCane } from './cane.js';
-import { buildBraid } from './braid.js';
+import { buildBraid, braidHeight } from './braid.js';
 import { buildMail } from './mail.js';
 
 const MODES = { cane: buildCane, braid: buildBraid, mail: buildMail };
 const POROSITY = { cane: 0.3, braid: 1, mail: 0 };
+
+// Height for the relief march (core/relief.js). The plait only: cane and
+// mail are open structures, drawn blended with holes.
+export function interlaceHeight( u ) {
+
+	return u.mode === 'braid' ? braidHeight( u ) : null;
+
+}
 
 export function buildInterlaceNodes( u, opts = {} ) {
 

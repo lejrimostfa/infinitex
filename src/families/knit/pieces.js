@@ -14,6 +14,7 @@ export const posmod = ( x, n ) => x.sub( floor( x.div( n ) ).mul( n ) );
 // Twelve knit legs around the point, as in stitch.js.
 export function knitItems( u, f, mask, lift, extra = {} ) {
 
+	if ( f.lean ) return knitItemsLean( u, f, mask, lift, extra );
 	const items = [];
 	for ( const [ dc, dr, side ] of CANDIDATES ) {
 
@@ -22,6 +23,33 @@ export function knitItems( u, f, mask, lift, extra = {} ) {
 			q: f.local.sub( vec2( float( dc ), u.aspect.mul( dr ) ) ), cell,
 			sh: side < 0 ? u.left : u.right, R: u.R, arch: u.arch,
 			mask: mask( cell ), lift: lift( cell ), side: side + ( extra.sideOffset ?? 0 ), shear: extra.shear,
+		} );
+
+	}
+
+	return items;
+
+}
+
+// The six knit legs that can reach the point (stitch.js topHeightLean),
+// for the relief march: the own cell, the row under or over it, and the
+// leg that spills from the nearer neighbour column.
+export function knitItemsLean( u, f, mask, lift, extra = {} ) {
+
+	const dr2 = step( u.aspect.mul( 0.59 ), f.local.y ).mul( 2 ).sub( 1 ).toVar();
+	const dc2 = step( 0.5, f.local.x ).mul( 2 ).sub( 1 ).toVar();
+	const sideN = dc2.negate();
+	const spill = { p0: u.right.p0, dir: vec2( u.right.dir.x.mul( sideN ), u.right.dir.y ), len: u.right.len, bow: u.right.bow.mul( sideN ) };
+	const items = [];
+	for ( const [ dc, dr, side, sh ] of [
+		[ 0, 0, - 1, u.left ], [ 0, 0, 1, u.right ], [ 0, dr2, - 1, u.left ], [ 0, dr2, 1, u.right ],
+		[ dc2, 0, sideN, spill ], [ dc2, dr2, sideN, spill ],
+	] ) {
+
+		const cell = vec2( f.col.add( dc ), f.row.add( dr ) );
+		items.push( {
+			q: f.local.sub( vec2( float( dc ), u.aspect.mul( dr ) ) ), cell, sh, R: u.R, arch: u.arch,
+			mask: mask( cell ), lift: lift( cell ), side: float( side ).add( extra.sideOffset ?? 0 ), shear: extra.shear,
 		} );
 
 	}

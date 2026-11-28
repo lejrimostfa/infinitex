@@ -4,12 +4,17 @@
 // (src/camera/stage.js: reversed depth, near 1 um); this adds the
 // environment light, the sun and the floor.
 
+import { reliefLight, setReliefMarch } from '../src/core/relief.js';
 import * as THREE from 'three/webgpu';
 import { createCameraStage } from '../src/camera/index.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { createMannequin } from './mannequin.js';
 import { setLodFallback, setLodBranches } from '../src/core/lod.js';
+
+// ?norelief: yarn drawn flat, to measure what the relief march costs. Set
+// when this module loads: a page may build its materials before the stage.
+setReliefMarch( ! new URLSearchParams( location.search ).has( 'norelief' ) );
 
 // Rescale a geometry's UVs so one UV unit is one meter on the surface.
 export function uvToMeters( geometry, metersU, metersV ) {
@@ -56,6 +61,7 @@ export async function createStage( { forceWebGL } ) {
 
 	const sun = new THREE.DirectionalLight( 0xfff1e0, 2.2 );
 	sun.position.set( 1.5, 2.5, 1.2 );
+	reliefLight.value.copy( sun.position ).normalize(); // the yarn's own shadows follow the sun (core/relief.js)
 	sun.castShadow = true; // each demo fits sun.shadow.camera to its scene
 	sun.shadow.mapSize.set( 4096, 4096 );
 	sun.shadow.bias = - 0.0002;

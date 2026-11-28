@@ -54,7 +54,7 @@ export function cableLevel( u, f, g ) {
 
 		const col = floor( st.xs );
 		const off = posmod( st.panel, 256 ).mul( 16 ).add( 4 + j * 4 );
-		const frame = { local: vec2( st.xs.sub( col ), f.local.y ), col: col.add( off ), row: f.row };
+		const frame = { local: vec2( st.xs.sub( col ), f.local.y ), col: col.add( off ), row: f.row, lean: f.lean };
 		const inStrand = ( c ) => {
 
 			const x = c.x.sub( off );
