@@ -28,7 +28,7 @@ import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { buildCharacter } from './charbuild.js';
 import riveraine from './characters/riveraine.js';
-import { MATTERS } from './roomMatters.js';
+import { MATTERS, BY_MESH } from './roomMatters.js';
 import { planeCoords } from '../src/core/planecoords.js';
 import { createLavaFx } from './lavafx.js';
 import { createBee } from './vehicles/bee.js';
@@ -149,7 +149,7 @@ const room = gltf.scene;
 room.traverse( ( o ) => {
 
 	if ( ! o.isMesh ) return;
-	const k = o.material.name.replace( /^ix_/, '' );
+	const k = BY_MESH[ o.name ] ?? o.material.name.replace( /^ix_/, '' );
 	if ( o.geometry.index && o.geometry.attributes.uv ) o.geometry.computeTangents();
 	if ( k === 'rug' ) COORDS.rug = rugCoords( o.geometry );
 	if ( k === 'lava' ) COORDS.lava = lakeCoords( o );

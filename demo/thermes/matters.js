@@ -32,6 +32,27 @@ export const PRESETS = {
 	mosaic: { albedo: MOSAIC_ALBEDO, make: createMosaic },
 };
 
+// Laid stone (core/laying.js), 2026-11-29:
+//   travertine   the corridor's walls: Roman travertine in courses of blocks 600 by 300 mm, a third
+//                bond, thin lime joints, each block cut from its own place in the stone
+//   creamSlabs   the gallery's floor: the cream marble in square slabs of 800 mm, a fine joint
+const travertine = { family: 'stone', mode: 'travertine', intent: 'travertine ashlar, a third bond, lime joints', color: '#d9c8a6', color2: '#a8845a', color3: '#cdbb98', color4: '#3a2c1e', angle_deg: 0, layer_mm: 14, layers: 0.6, pores: 0.6, fill: 0.3, grain_mm: 0.15, polish: 0.25, roughness: 0.72, color_variation: 0.12, seed: 7,
+	laying: 'bond', lay_bond: 'third', lay_mm: [ 600, 300 ], lay_joint_mm: 5, lay_joint_color: '#b8ad96', lay_recess_mm: 2, lay_round_mm: 3, lay_tone: 0.14, lay_tilt: 0.3 };
+Object.assign( PRESETS, {
+	travertine: { albedo: [ 0.66, 0.58, 0.44 ], preset: travertine },
+	creamSlabs: { albedo: PRESETS.cream.albedo, preset: { ...PRESETS.cream.preset, laying: 'bond', lay_bond: 'stack', lay_mm: [ 800, 800 ], lay_joint_mm: 3, lay_joint_color: '#9c8a6c', lay_recess_mm: 1, lay_round_mm: 1.5, lay_tone: 0.08, lay_tilt: 0.2 } },
+} );
+
+// The gallery's cabinet of minerals (temple/showcase.js): one slab of each, cut and polished.
+Object.assign( PRESETS, {
+	showAgate: { albedo: [ 0.45, 0.47, 0.5 ], preset: { family: 'stone', mode: 'agate', intent: 'blue fortification agate, polished', color: '#4f6688', color2: '#c9ced3', color3: '#a8431f', color4: '#2a2622', layer_mm: 60, vein_mm: 0.8, grain_mm: 1.2, layers: 0.6, quartz: 0.35, scatter: 0.15, polish: 1, roughness: 0.7, seed: 4 } },
+	showLabradorite: { albedo: [ 0.1, 0.12, 0.15 ], preset: { family: 'stone', mode: 'labradorite', intent: 'labradorite, polished', color: '#34373c', color4: '#070707', grain_mm: 40, vein_mm: 0.9, layer_mm: 12, schiller: 1.2, polish: 0.9, roughness: 0.7, micro: 0.4, seed: 5 } },
+	showBismuth: { albedo: [ 0.35, 0.33, 0.38 ], preset: { family: 'stone', mode: 'bismuth', intent: 'bismuth hopper crystals', grain_mm: 30, color: '#b9b6bd', color4: '#1a1820', roughness: 0.12, polish: 0, micro: 0, seed: 4 } },
+	showPyrite: { albedo: [ 0.45, 0.38, 0.2 ], preset: { family: 'stone', mode: 'pyrite', intent: 'intergrown pyrite cubes', grain_mm: 12, color: '#c9b068', color4: '#2a2218', roughness: 0.18, polish: 0, micro: 0, seed: 3 } },
+	showSapphire: { albedo: [ 0.08, 0.1, 0.25 ], preset: { family: 'stone', mode: 'sapphire', intent: 'star sapphire cabochons on velvet', grain_mm: 40, color: '#1b2f78', color2: '#4058a8', color4: '#16121a', scatter: 1, roughness: 0.06, polish: 1, seed: 5 } },
+	showMica: { albedo: [ 0.6, 0.58, 0.53 ], preset: { family: 'stone', mode: 'mica', intent: 'book of muscovite mica', grain_mm: 9, color: '#b8b2a4', color4: '#3a342c', roughness: 0.12, polish: 1, seed: 1 } },
+} );
+
 // The benches' cushions (temple/bench.js): tooled leather, a saddle stitch along each panel of 300 mm.
 // Bottle green in the baths, cognac in the gallery.
 const tooled = { family: 'leather', grain_mm: 1.2, grain_depth: 0.55, crack_amount: 0.04, tooling: 0.85, panel_mm: 300, basket_mm: 9, seam: 1, stitch_mm: 4.5, thread_mm: 0.9, thread_color: '#e2d4ab', roughness: 0.4, gloss: 0.35, wear: 0.3 };
@@ -48,7 +69,8 @@ Object.assign( PRESETS, {
 // corridor (its plumes rise from places the shader picks, not from the lamps).
 //   basaltSalty       the baths' skirting, by the sea tank: salt bloom on the black stone
 //   basaltLimy        the gallery's column bases, at the water's edge: rings and trails of lime
-//   plasterDamp       the corridor, under ground: the tracks damp has washed down the walls
+//   plasterDamp       the tracks damp has washed down a plaster wall (no longer used by the corridor)
+//   travertineDamp    the corridor, under ground: the same tracks down its travertine walls
 //   sandstoneRain     the gallery's pyramid: the tracks of the rain let in by the glass slot at its top (seen from the ramp)
 //   serpentinePrints  the gallery's green columns, at hand height: finger marks, seen by their gloss
 const worn = ( base, marks ) => ( { albedo: PRESETS[ base ].albedo, preset: { ...PRESETS[ base ].preset, ...marks } } );
@@ -56,10 +78,11 @@ Object.assign( PRESETS, {
 	basaltSalty: worn( 'basalt', { salty: 0.55 } ),
 	basaltLimy: worn( 'basalt', { limy: 0.85 } ),
 	plasterDamp: worn( 'plaster', { streaked: 0.6 } ),
+	travertineDamp: worn( 'travertine', { streaked: 0.6 } ),
 	sandstoneRain: worn( 'sandstone', { streaked: 0.6 } ),
 	serpentinePrints: worn( 'serpentine', { fingerprinted: 0.6, fingerprinted_mm: 130 } ),
 } );
 
 // ?clean: each worn copy back to its bare matter (to compare, and to measure what the marks cost).
-export const CLEAN = { basaltSalty: 'basalt', basaltLimy: 'basalt', plasterDamp: 'plaster', sandstoneRain: 'sandstone', serpentinePrints: 'serpentine' };
+export const CLEAN = { basaltSalty: 'basalt', basaltLimy: 'basalt', plasterDamp: 'plaster', travertineDamp: 'travertine', sandstoneRain: 'sandstone', serpentinePrints: 'serpentine' };
 export const cleaned = ( use ) => { for ( const k of Object.keys( use ) ) use[ k ] = CLEAN[ use[ k ] ] ?? use[ k ]; return use; };

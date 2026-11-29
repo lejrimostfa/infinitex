@@ -194,7 +194,7 @@ export function createCorridor( { origin = new THREE.Vector3(), cap = null } = {
 
 	return {
 		parts: { corridorFloor: merge( floor ), corridorRunner: merge( runner ), corridorDado: merge( dado ), corridorWall: merge( wall ), corridorSkirting: merge( skirting ), corridorRail: merge( rail ), corridorImpost: merge( impost ), corridorRibs: merge( ribs ), corridorPortals: portals, corridorBowls: merge( bowls ), ...( blind ? { corridorBlind: blind } : {} ) },
-		use: { corridorFloor: 'cream', corridorRunner: 'verde', corridorDado: 'marble', corridorWall: 'plasterDamp', corridorSkirting: 'basalt', corridorRail: 'marble', corridorImpost: 'marble', corridorRibs: 'basalt', corridorPortals: 'basalt', corridorBowls: 'bronze', corridorBlind: 'basalt' },
+		use: { corridorFloor: 'cream', corridorRunner: 'verde', corridorDado: 'marble', corridorWall: 'travertineDamp', corridorSkirting: 'basalt', corridorRail: 'marble', corridorImpost: 'marble', corridorRibs: 'basalt', corridorPortals: 'basalt', corridorBowls: 'bronze', corridorBlind: 'basalt' },
 		lamps, lenses, length: LENGTH, at,
 		// Where to draw it from once, at load, so its shaders are compiled before a visitor comes: [ place, look at ].
 		warm: [ 1, LENGTH / 2 - 2, LENGTH / 2 + 2, LENGTH - 6 ].map( ( s ) => [ at( s, 0, 1.7 ), at( s + ( s < LENGTH / 2 ? 6 : - 6 ), 0, 1.9 ) ] ),

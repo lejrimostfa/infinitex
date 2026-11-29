@@ -30,6 +30,7 @@ import { createVertexBake } from '../src/bake/vertexbake.js';
 import { fetchBake } from '../src/bake/stored.js';
 import { PRESETS, cleaned } from './thermes/matters.js';
 import { createBenches } from './temple/bench.js';
+import { createShowcase } from './temple/showcase.js';
 import { createProbe } from './thermes/probe.js';
 import { createFps, FPS_LENS } from './thermes/fps.js';
 import { lighter } from './thermes/lighter.js';
@@ -82,7 +83,7 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	// columns in the corners, a mosaic frieze level with the gilded capitals, and above it
 	// everything in one matt blond sandstone: the cove, the pyramid, the ramp and its beams.
 	// The openings keep their frames of white marble. Bronze for the handrail.
-	const USE = { floor: 'cream', steps: 'marble', basin: 'basalt', walls: 'cream', pyramid: 'sandstoneRain', hanger: 'basalt', ramp: 'sandstone', handrail: 'bronze', finials: 'gold', skirting: 'serpentine', cove: 'sandstone', pilasters: 'porphyry', capitals: 'gold', frames: 'marble', linings: 'basalt', beams: 'sandstone', columns: 'serpentinePrints', drums: 'basaltLimy', corridor: 'basalt', frieze: 'mosaic' };
+	const USE = { floor: 'creamSlabs', steps: 'marble', basin: 'basalt', walls: 'cream', pyramid: 'sandstoneRain', hanger: 'basalt', ramp: 'sandstone', handrail: 'bronze', finials: 'gold', skirting: 'serpentine', cove: 'sandstone', pilasters: 'porphyry', capitals: 'gold', frames: 'marble', linings: 'basalt', beams: 'sandstone', columns: 'serpentinePrints', drums: 'basaltLimy', corridor: 'basalt', frieze: 'mosaic' };
 	// ?matters=grey   the room as it was first built: grey marble on nearly every surface, basalt for the rest.
 	const LOOKS = { grey: { walls: 'marble', pyramid: 'marble', ramp: 'marble', handrail: 'basalt', skirting: 'basalt', cove: 'marble', pilasters: 'marble', beams: 'marble', columns: 'basalt', drums: 'basalt', frieze: 'marble' } };
 	Object.assign( USE, LOOKS[ params.get( 'matters' ) ] ?? {} );
@@ -92,10 +93,13 @@ export async function createGallery( { params = new URLSearchParams( location.se
 
 	const { parts, water, glass } = buildGallery( { openCorridor: !! extra } );
 	// With the temple's corridor the room's own passage is walked through: the corridor's plaster goes on to the room, not a dark throat.
-	if ( extra ) { Object.assign( parts, extra.parts ); Object.assign( USE, extra.use, { corridor: 'plasterDamp' } ); scene.add( extra.lenses, extra.doors.group ); }
+	if ( extra ) { Object.assign( parts, extra.parts ); Object.assign( USE, extra.use, { corridor: 'travertineDamp' } ); scene.add( extra.lenses, extra.doors.group ); }
 	// Two benches on the door's side, either side of it: they face the great window across the water (temple/bench.js).
 	const benches = createBenches( [ - 5.5, 5.5 ].map( ( x ) => ( { at: [ x, 11.5 ], facing: [ 0, - 1 ] } ) ) );
 	Object.assign( parts, benches.parts ); Object.assign( USE, { benchBase: 'basalt', benchSeat: 'leatherCognac' } );
+	// A cabinet of minerals under the stained glass (temple/showcase.js).
+	const showcase = createShowcase();
+	Object.assign( parts, showcase.parts ); Object.assign( USE, showcase.use );
 	if ( params.has( 'clean' ) ) cleaned( USE );
 	const baked = [];
 	for ( const [ name, geometry ] of Object.entries( parts ) ) {
@@ -345,6 +349,7 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		side: { pos: [ - 9.5, 1.7, 10.5 ], look: [ 2, 14, - 2 ] },
 		ramp: { pos: [ RAMP[ 11 ][ 0 ] + 0.3, 21.4, - 2 ], look: [ 0, 21, 0 ] },
 		top: { pos: [ RAMP[ 14 ][ 0 ], RAMP[ 14 ][ 1 ] + 1.7, RAMP[ 14 ][ 2 ] ], look: [ 0, 28, 0 ] },
+		cabinet: { pos: [ - 9.4, 1.55, 3.1 ], look: [ - 11.2, 1.0, 0.2 ] }, // the minerals under the stained glass
 	};
 	// The look (src/camera/grade.js). ?nograde: the frame as the lights give it.
 	//   bloom       the stained glass and the slot of sky round the top glow, as glass does against a dim hall
@@ -393,6 +398,7 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		// The lowest flight's side: its balustrade. Under the others one walks freely, round their columns.
 		if ( p.x > RP[ 0 ].x - RAMP_WIDTH / 2 - 0.4 && p.z < RP[ 0 ].z - 1 && p.z > - 10.5 ) p.x = RP[ 0 ].x - RAMP_WIDTH / 2 - 0.4;
 		for ( const [ x, z, r ] of [ ...POSTS, ...RAMP_POSTS.map( ( q ) => [ q[ 0 ], q[ 1 ], 0.65 ] ), [ - X, - Z, 1.5 ], [ X, - Z, 1.5 ], [ X, Z, 1.5 ], [ - X, Z, 1.5 ] ] ) { const dx = p.x - x, dz = p.z - z, d = Math.hypot( dx, dz ); if ( d < r ) { const s = r / Math.max( d, 1e-4 ); p.x = x + dx * s; p.z = z + dz * s; } }
+		showcase.keep( p );
 		return benches.keep( p );
 
 	};

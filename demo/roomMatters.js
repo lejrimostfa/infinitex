@@ -29,5 +29,14 @@ export const MATTERS = {
 	sun: { family: 'molten', mode: 'photosphere', shape: 'disc', scale_mm: 22000, size_mm: 1200, melt_k: 5772, crust_k: 4000, cover: 0.3, contrast: 1, haze: 3, glow: 0.2, speed: 1, seed: 3, relief: 0, micro: 0 },
 };
 
+// Two meshes take another matter than their slot (livingroom.js BY_MESH), 2026-11-29:
+//   parquet   the floor only: the same oiled oak laid in herringbone blocks of 300 by 75 mm
+//   quilted   the armchair's seat and back: its cognac leather quilted in diamonds (core/laying.js)
+Object.assign( MATTERS, {
+	parquet: { ...MATTERS.wood, intent: 'oiled oak, herringbone parquet', laying: 'herringbone', lay_mm: [ 300, 75 ], lay_joint: 'gap', lay_joint_mm: 0.5, lay_round_mm: 0.5, lay_tone: 0.22, lay_tilt: 0.15 },
+	quilted: { ...MATTERS.leather, intent: 'cognac leather armchair, quilted', laying: 'bond', lay_bond: 'stack', lay_mm: [ 90, 90 ], lay_angle_deg: 45, lay_joint: 'stitch', lay_joint_mm: 6, lay_joint_color: '#3a2214', lay_round_mm: 5, lay_dome_mm: 8, lay_shuffle: 0, lay_tone: 0, lay_tilt: 0, lay_stitch_mm: 4, lay_thread_mm: 0.8 },
+} );
+export const BY_MESH = { floor: 'parquet', chair_seat: 'quilted', chair_back: 'quilted' };
+
 // The sweater of the figure at the window.
 export const SWEATER = { family: 'knit', stitch: 'cable', color: '#3d5a46', heather_color: '#2c4434', heather_fraction: 0.2, fuzz_color: '#4e6b56', seed: 6 };

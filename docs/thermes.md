@@ -87,3 +87,12 @@ Generated models and images, in `demo/assets/thermes/` and `demo/assets/gallery/
 - The two rooms are two pages. The corridor does not join them yet.
 - Chamfers and transition bands are on the gallery and round the aquarium, not yet on every edge of the baths.
 - The sculpture's figures are soft from very close: the limit of the generated models.
+
+## New matters in the rooms (2026-11-29)
+
+- The corridor's walls are travertine ashlar: blocks of 600 by 300 mm in a third bond with lime joints (core/laying.js), the damp tracks kept on them (`travertineDamp`, `?clean` gives `travertine`).
+- The gallery's floor is the cream marble laid in square slabs of 800 mm with a fine joint (`creamSlabs`).
+- A cabinet of minerals stands under the gallery's stained glass (temple/showcase.js): six basalt plinths carrying a polished slab each, agate, labradorite, bismuth, pyrite, star sapphire cabochons and mica, leaning toward the room. `gallery.html?view=cabinet` frames it. A walker goes round the plinths.
+- Both rooms' light was baked again for these changes (tests/bake_export.mjs); tests/bake_stored.mjs passes.
+
+The living room (demo/roomMatters.js `BY_MESH`) lays its floor in herringbone oak and quilts the armchair's seat and back in its cognac leather. The paper beach is unchanged: its props are folded for real (geometry and painted shading), so the folds of the paper matter would draw creases that are not there.
