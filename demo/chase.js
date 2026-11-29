@@ -1,5 +1,7 @@
 // The chase camera of the flyer (flyer.js): it follows behind a vehicle.
-// Drag looks around it, the wheel sets the distance. The view swings back
+// Drag looks around it, the wheel sets the distance. While the mouse aims
+// the vehicle (a captured pointer, flyinput.js) a drag does not look: the
+// camera stays behind the vehicle as it turns. The view swings back
 // behind the vehicle while it moves. A surface between the vehicle and
 // the camera pulls the camera in, so it never looks from inside a wall.
 // Pointer and wheel events are taken in the capture phase, only while
@@ -10,14 +12,14 @@ import * as THREE from 'three/webgpu';
 
 // o: chase, chaseMin, chaseMax, chaseLift (radians above the horizon).
 // ahead( from, dir, far ): the flyer's collider ray, vehicle skipped.
-export function createChase( { camera, controls, dom, radius, ahead, o, isActive } ) {
+export function createChase( { camera, controls, dom, radius, ahead, o, isActive, aiming = () => false } ) {
 
 	let camYaw = 0, camPitch = 0, dist = o.chase, glide = 0, drag = null;
 	const dir = new THREE.Vector3(), eye = new THREE.Vector3(), was = new THREE.Vector3(); // was: the eye point of the frame before
 	let seen = false; // false until the first frame after boarding
 
 	const own = ( e ) => { if ( ! isActive() ) return false; e.stopImmediatePropagation(); return true; };
-	const onPointerDown = ( e ) => { if ( own( e ) ) drag = { x: e.clientX, y: e.clientY }; };
+	const onPointerDown = ( e ) => { if ( own( e ) && ! aiming() ) drag = { x: e.clientX, y: e.clientY }; };
 	const onPointerMove = ( e ) => {
 
 		if ( ! drag || ! own( e ) ) return;

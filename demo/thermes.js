@@ -464,7 +464,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 
 		const bee = createBee();
 		scene.add( bee.group );
-		vehicle = createFlyer( { vehicle: bee, camera, controls, dom: renderer.domElement, collider: kit.collider,
+		vehicle = createFlyer( { vehicle: bee, camera, controls, dom: input ?? renderer.domElement, collider: kit.collider, // the mouse layer, as the walk's
 			home: new THREE.Vector3( 0.5, 1.5, 19.6 ), options: { name: 'bee', sway: 1, maxSpeed: 0.3, minSpeed: 0.003, near: 1.5, turnRate: 1.6, gears: [ 0.3, 1, 3 ], chase: 0.05, chaseMin: 0.01, chaseMax: 1.5 } } );
 		addFlyHud( vehicle, { label: 'the bee' } );
 		// Back on foot where the flight ended.

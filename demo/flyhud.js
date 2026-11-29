@@ -44,8 +44,9 @@ export function addFlyHud( flyer, { label = 'the vehicle', key = 'V', fly = 'Fly
 	const fill = () => {
 
 		hint.innerHTML = touch ? `<b>Left</b> move, turn &nbsp; <b>Right</b> nose, sideways &nbsp; <b>▲ ▼</b> up, down &nbsp; speed: <span class="gear">${ flyer.gear }</span><br>Drag the scene to look around`
-			: `<b>Space C</b> up, down &nbsp; <b>${ name.KeyW } S</b> nose down, up &nbsp; <b>${ name.KeyA } D</b> sideways &nbsp; <b>arrows</b> move, turn &nbsp; <b>Shift</b> speed: <span class="gear">${ flyer.gear }</span><br>`
-				+ `Drag to look around, scroll for the distance, <b>${ key }</b> to ${ land.toLowerCase() }`;
+			: `<b>Click</b> then the mouse aims, its buttons fly forward and back (<b>Esc</b> frees it)<br>`
+				+ `<b>${ name.KeyW } S</b> forward, back &nbsp; <b>${ name.KeyA } D</b> sideways &nbsp; <b>Space C</b> up, down &nbsp; <b>Shift</b> speed: <span class="gear">${ flyer.gear }</span><br>`
+				+ `Scroll for the distance, <b>${ key }</b> to ${ land.toLowerCase() }`;
 
 	};
 	fill();
