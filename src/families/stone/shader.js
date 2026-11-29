@@ -19,19 +19,22 @@ import { buildTravertine } from './travertine.js';
 import { buildLimestone } from './limestone.js';
 import { buildAgate } from './agate.js';
 import { buildLabradorite } from './labradorite.js';
+import { buildMica, buildSchist } from './foliated.js';
+import { buildPyrite, buildBismuth, buildSapphire } from './lustre.js';
 
 const MODES = {
 	granite: buildGranite, marble: buildMarble, sandstone: buildSandstone, slate: buildSlate,
 	concrete: buildConcrete, brick: buildBrick, plaster: buildPlaster,
 	travertine: buildTravertine, limestone: buildLimestone, agate: buildAgate, labradorite: buildLabradorite,
+	mica: buildMica, schist: buildSchist, pyrite: buildPyrite, bismuth: buildBismuth, sapphire: buildSapphire,
 };
 
 // How much each matter drinks water (polished stone barely, plaster a lot).
 const POROSITY = { granite: 0.25, marble: 0.2, sandstone: 0.9, slate: 0.35, concrete: 0.8, brick: 0.9, plaster: 1.0,
-	travertine: 0.7, limestone: 0.5, agate: 0.05, labradorite: 0.1 };
+	travertine: 0.7, limestone: 0.5, agate: 0.05, labradorite: 0.1, mica: 0.05, schist: 0.3, pyrite: 0, bismuth: 0, sapphire: 0 };
 // Light enters these (the SSS material), and these take a mirror polish.
 const TRANSLUCENT = { marble: 1, agate: 1 };
-const POLISHED = { granite: 1, marble: 1, limestone: 1, agate: 1, labradorite: 1 };
+const POLISHED = { granite: 1, marble: 1, limestone: 1, agate: 1, labradorite: 1, sapphire: 1 };
 
 // index.js reads this to choose the material class.
 export const stoneMaterialKind = ( u ) => ( TRANSLUCENT[ u.mode ] ? 'sss' : 'physical' );

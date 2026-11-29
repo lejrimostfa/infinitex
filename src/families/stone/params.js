@@ -10,6 +10,8 @@
 //   limestone   lime mud with fossils, sutures, dendrites (limestone.js)
 //   agate       banded chalcedony around quartz centres (agate.js)
 //   labradorite dark feldspar that flashes blue to gold (labradorite.js)
+//   mica, schist                 sheets and foliation (foliated.js)
+//   pyrite, bismuth, sapphire    lustre: brass, oxide film, star (lustre.js)
 // The mm sizes mean different things per mode too: grain_mm is the crystal,
 // the fossil or the quartz; layer_mm the bed, the suture spacing, the agate
 // nodule or the labradorite colour zone; vein_mm the vein, the agate band
@@ -27,7 +29,7 @@ export const STONE_DEFAULTS = {
 	family: 'stone',
 	intent: 'pink granite, polished',
 	seed: 1,
-	mode: 'granite', // granite | marble | sandstone | slate | concrete | brick | plaster | travertine | limestone | agate | labradorite
+	mode: 'granite', // granite | marble | sandstone | slate | concrete | brick | plaster | travertine | limestone | agate | labradorite | mica | schist | pyrite | bismuth | sapphire
 	angle_deg: 0, // bedding, cleavage, vein trend or brick courses
 	color: '#c99a8a', // granite: K-feldspar; marble, slate, concrete, plaster: base; sandstone: grains; brick: brick
 	color2: '#e6e0d6', // granite: plagioclase; marble: cloud; sandstone: iron bands; slate: rust; concrete: coarse aggregate; brick: dark firing
