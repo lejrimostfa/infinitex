@@ -79,8 +79,8 @@ export function buildBlood( nodes, ctx ) {
 
 	// Drops on top, and satellites flung around them.
 	const spray = smoothstep( 0.35, 0.7, fbm( p.div( 0.06 ).add( s.seed.mul( 2.3 ) ), 3 ) ).toVar();
-	const D1 = blobs( p, fp, g, s.bloody.mul( 0.4 ).mul( spray ), 2.2, { rMin: 0.08, rMax: 0.3, wobble: 0.2, jitter: 0.8 } );
-	const D2 = blobs( p, fp, g.mul( 0.3 ), s.bloody.mul( 0.35 ).mul( spray ), 7.7, { rMin: 0.06, rMax: 0.22, wobble: 0.12, jitter: 0.8 } );
+	const D1 = blobs( p, fp, g, s.bloody.mul( 0.4 ).mul( spray ), 2.2, { rMin: 0.08, rMax: 0.3, wobble: 0.2, jitter: 0.8, branch: true } );
+	const D2 = blobs( p, fp, g.mul( 0.3 ), s.bloody.mul( 0.35 ).mul( spray ), 7.7, { rMin: 0.06, rMax: 0.22, wobble: 0.12, jitter: 0.8, branch: true } );
 	const D = over( over( D1, D2 ), hero( p, fp, vec2( 0.1535, 0.1515 ), 0.003, [ 0.2, 0.4, 0.6 ], 0.15 ) );
 	// Thin rim lets the red through; the thick cap is near black.
 	const thin = smoothstep( 0.55, 1.0, D.rho );

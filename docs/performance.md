@@ -354,9 +354,9 @@ What was learnt:
 - The march starts when the relief is 3 pixels deep (a stitch about 7 pixels wide). Under that the matter costs what it did.
 - Woven and the plait were not benched in a quiet run. Compile time of the textile rows was not measured either.
 
-## 12. A cell search at the top level of a graph (2026-11-29) **[M]**
+## 12. A 3 x 3 cell search outside a branch (2026-11-29) **[M]**
 
-Measured while writing the laying layer (`core/laying.js`) on fossil limestone, 1080p, headless, cost above the same preset without it:
+Found while writing the laying layer (`core/laying.js`) on fossil limestone, 1080p, headless, cost above the same preset without it:
 
 | Where `voronoi()` is called | 30 cm | 2 cm | 1.5 mm |
 |---|---|---|---|
@@ -364,9 +364,24 @@ Measured while writing the laying layer (`core/laying.js`) on fossil limestone, 
 | inside a `gate()` that is on for every pixel | 0.1 ms | 1.2 ms | 0.7 ms |
 | replaced by a plain grid (no search) | 0.2 ms | 0.6 ms | 0.4 ms |
 
-Same function, same input, same image. Storing the input or every output in a `.toVar()` changed nothing. The cause was not found: only the measure is. The same move took labradorite from 6.9, 4.5 and 6.4 ms to 2.0, 2.1 and 2.4 ms, and agate from 3.6 to 2.3 ms at 30 cm.
+Same function, same input, same image. What the compiled shader shows (`window.__ixCheck.shader()` on the check page returns it): the two variants are the same size (232 585 and 240 079 characters), a `gate()` is an `if` block inlined in `main`, and every `.toVar()` is a module-level `var<private>` in both. So nothing is computed twice and no variable is more local in one than in the other. The only difference is that the search sits inside an `if` that is always taken. Why the GPU runs that faster was not found.
 
-So: a `voronoi()` or `crystals()` call goes inside a `gate()`, even when its level never fades at the distances that matter. The older families still call some at the top level (the three vein nets of marble, for one). Not changed here.
+First try, dropped: wrap the loop of `voronoi()`, `crystals()` and `blobs()` in an always-on gate for every caller. On the check page (coordinates near the origin) 39 matters kept their image and granite went from 8.3 to 3.8 ms. But `tests/lod_branches.mjs`, which draws every matter in the game scene with the branches on and off, then failed on 45 more matters, mostly in the view at 1 cm: pollen 335 000 pixels of 2 million, bread crumb 138 000. Cells of a few tens of um, metres from the origin, sit at the limit of a float; the code in the branch rounds another way and the whole pattern shifts. Leaving alone the searches that already sit in a gate of their family brought it down to 33, not to zero.
+
+What is in: the branch is an option, `crystals( x, { branch: true } )` and `blobs( ..., { branch: true } )`, asked for only where that test stays green. `voronoi()` is unchanged. On today:
+
+| Matter | Search | Before (ms) | After (ms) |
+|---|---|---|---|
+| Granite (three crystal searches) | crystals | 8.3, 8.4, 11.0 | 3.8, 3.7, 5.0 |
+| Mud (state, two sizes of blobs) | blobs | 12.3, 15.8, 19.0 | 5.5, 6.9, 8.4 |
+| Blood (state) | blobs | 8.3, 15.5, 11.7 | 3.5, 7.5, 6.2 |
+| Rust (state) | blobs | 18.8, 19.6, 23.6 | 14.2, 15.1, 18.7 |
+
+(30 cm, 2 cm, 1.5 mm, best of two runs taken in turn, measured with the first try, which runs the same code for these four.) Tried and left off: aa lava (no gain in the game scene), bread crumb (2.5 ms to win, but its image moves at 1 cm), marble (0.4 ms). So the gain is not a fixed price per search: from nothing to 7 ms.
+
+Rule: before turning `branch` on for a search, run `node tests/lod_branches.mjs --name <matter>`. Cells of a mm or more have been safe; cells under a tenth of a mm have not.
+
+The same test also showed that 26 matters already differed between branches on and off. Fixed here: the ten leather matters (an unused tooling and seam were drawn when the branches were off: their results now carry their own switch), agate seen from 10 m (the nodule gate handed out no wall and the far view turned to quartz: walls and centres now fade to their share), the dendrites of the fossil limestone (no fade matched their gate), the watercolour from 10 m (washes under a pixel were bare paper: they now hand over a mean density). 26 failing matters became 15, none new. Left: the ones that differ at 1 or 6 cm through a search inside a gate (sand, gravel, cracked mud, moss, frosted glass, terrazzo, damascus, meteorite, fossil limestone, pitted steel, lime on a glaze, frost on knit, the pixel art painted metal) and the crazy laying pattern from 10 m.
 
 ## TLDR
 

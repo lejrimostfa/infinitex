@@ -86,8 +86,11 @@ export function buildAgate( p, fp, u ) {
 
 	// Centre: quartz that grew last, and the rind against the host rock.
 	const core = N.mul( hc.z.mul( 0.14 ).add( 0.3 ) ).mul( float( 1.6 ).sub( u.quartz.mul( 1.3 ) ) );
-	const qz = clamp( d.sub( core ).div( fp.max( bw.mul( 0.3 ) ) ).add( 0.5 ), 0, 1 ).mul( step( 0.001, u.quartz ) ).toVar();
-	const rind = thin( d, fbm( p, float( 2e-3 ), fp, 2, 9 ).mul( 5e-4 ).add( 2.5e-4 ), fp ).toVar();
+	// Nodules under a pixel: the walls and centres give way to their share
+	// of the slab (the gate above hands out no wall there).
+	const wN = fadeIn( N, fp, 0.5, 1.5 );
+	const qz = mix( float( 0.04 ), clamp( d.sub( core ).div( fp.max( bw.mul( 0.3 ) ) ).add( 0.5 ), 0, 1 ), wN ).mul( step( 0.001, u.quartz ) ).toVar();
+	const rind = thin( d, fbm( p, float( 2e-3 ), fp, 2, 9 ).mul( 5e-4 ).add( 2.5e-4 ), fp ).mul( wN ).toVar();
 	const gq = wrapCoord( p.div( g ) ).add( s.mul( 5.9 ) ).toVar();
 	const wG = fadeIn( g, fp, 2.0, 6.0 ).toVar();
 	const QZ = gate( fadeOn( g, fp, 2.0 ), { seam: 0, gTone: 1, tilt: [ 0, 0 ] }, () => {

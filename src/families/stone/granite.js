@@ -84,7 +84,7 @@ export function buildGranite( p, fp, u ) {
 	const wq2 = p.div( g.mul( 0.3 ) ).add( s.mul( 2 ) );
 	const warp = vec2( valueNoise( wq2 ), valueNoise( wq2.add( 3.3 ) ) ).sub( 0.5 ).mul( g ).mul( 0.05 );
 	const pw = p.add( warp ).toVar();
-	const C = crystals( pw.div( g ).add( s.mul( 3.1 ) ), { elong: 1.2, size: 0.4, square: 0.8 } );
+	const C = crystals( pw.div( g ).add( s.mul( 3.1 ) ), { elong: 1.2, size: 0.4, square: 0.8, branch: true } );
 	const hc = hash3( C.id1.add( 1.7 ) ).toVar();
 	const micaCl = step( hc.x, u.mica ); // a mica cluster
 	const qCl = step( hc.x, u.mica.add( u.quartz ) ).sub( micaCl ); // a quartz cluster
@@ -94,9 +94,9 @@ export function buildGranite( p, fp, u ) {
 	// stray mica flakes sit in the quartz too.
 	const f = g.mul( 0.33 );
 	const fq = pw.div( f ).add( s.mul( 5.3 ).add( 11 ) );
-	const F = crystals( fq.add( vec2( valueNoise( fq.mul( 1.7 ) ), valueNoise( fq.mul( 1.7 ).add( 5 ) ) ).sub( 0.5 ).mul( 0.4 ) ), { elong: 0.4, size: 0.35, square: 0.5 } );
+	const F = crystals( fq.add( vec2( valueNoise( fq.mul( 1.7 ) ), valueNoise( fq.mul( 1.7 ).add( 5 ) ) ).sub( 0.5 ).mul( 0.4 ) ), { elong: 0.4, size: 0.35, square: 0.5, branch: true } );
 	const hf = hash3( F.id1.add( 2.9 ) ).toVar();
-	const M = crystals( pw.div( g.mul( 0.13 ) ).add( 4.4 ), { elong: 0.8, size: 0.3, square: 0.7 } );
+	const M = crystals( pw.div( g.mul( 0.13 ) ).add( 4.4 ), { elong: 0.8, size: 0.3, square: 0.7, branch: true } );
 	const hm = hash3( M.id1.add( 8.1 ) ).toVar();
 	const micaG = pick( micaCl, step( 0.45, hm.x ), step( hm.x, 0.1 ) ).mul( feld.oneMinus() ).toVar();
 	const qtz = feld.oneMinus().sub( micaG ).toVar();

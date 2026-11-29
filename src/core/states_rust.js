@@ -23,7 +23,7 @@ export function buildRustState( nodes, ctx ) {
 
 	const { p, fp, s, down } = ctx;
 	const g = s.rustM, share = s.rusty.mul( 0.7 );
-	const B = over( blobs( p, fp, g, share, 1.9, { rMin: 0.06, rMax: 0.2, wobble: 0.6 } ), hero( p, fp, vec2( 0.152, 0.1535 ), 0.004, [ 0.5, 0.5, 0.5 ], 0.6 ) );
+	const B = over( blobs( p, fp, g, share, 1.9, { rMin: 0.06, rMax: 0.2, wobble: 0.6, branch: true } ), hero( p, fp, vec2( 0.152, 0.1535 ), 0.004, [ 0.5, 0.5, 0.5 ], 0.6 ) );
 	const bcov = B.cov.toVar(), rho = B.rho.toVar(), rad = B.rad.toVar();
 	// Not gated: `down` comes from the tangent frame, which three derives
 	// from screen derivatives on a mesh without tangents, and no derivative

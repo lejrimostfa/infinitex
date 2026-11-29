@@ -7,11 +7,28 @@
 // the position in the crystal's own frame. square bends the metric toward
 // a box in that frame: straight crystal faces, angular laths.
 
-import { vec2, float, floor, step, cos, sin, sqrt } from 'three/tsl';
-import { pick } from '../../core/lod.js';
+import { vec2, float, floor, step, cos, sin, sqrt, uniform } from 'three/tsl';
+import { pick, gate } from '../../core/lod.js';
 import { hash3 } from '../../core/hash.js';
 
-export function crystals( x, { jitter = 0.9, elong = 0.6, size = 0.35, square = 0 } = {} ) {
+// branch: true runs the search inside a gate() that is always on. At the
+// top level of a graph that is faster for no change of image (granite 8.3
+// to 3.8 ms, docs/performance.md section 12). Not for cells under about a
+// tenth of a mm, and not inside a gate of the caller: there the image of
+// the closest view moves (tests/lod_branches.mjs says so).
+const ON = uniform( 1 );
+
+export function crystals( x, o = {} ) {
+
+	if ( ! o.branch ) return search( x, o );
+	const xv = x.isVarNode ? x : x.toVar();
+	const G = gate( ON.greaterThan( 0.5 ), { id1: [ 0, 0 ], id2: [ 1, 0 ], d1: 0, gap: 1, loc: [ 0, 0 ] }, () => search( xv, o ), [ xv ] );
+	// Vars, as without the branch: callers hand them to their own gates.
+	return { id1: G.id1.toVar(), id2: G.id2.toVar(), d1: G.d1.toVar(), gap: G.gap.toVar(), loc: G.loc.toVar() };
+
+}
+
+function search( x, { jitter = 0.9, elong = 0.6, size = 0.35, square = 0 } = {} ) {
 
 	const cell = floor( x ).toVar();
 	let d1 = float( 1e3 ), d2 = float( 1e3 ), id1 = vec2( 0 ), id2 = vec2( 0 ), loc = vec2( 0 );

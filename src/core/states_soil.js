@@ -103,8 +103,8 @@ export function buildMud( nodes, ctx ) {
 	const zone = smoothstep( 0.3, 0.7, fbm( p.div( 0.08 ).add( s.seed.mul( 1.7 ) ), 2 ) ).mul( 0.6 ).add( 0.4 );
 	const share = s.muddy.mul( zone );
 	// Splashes thrown upward and a little sideways; satellites smaller.
-	const A = over( blobs( p, fp, g, share.mul( 0.8 ), 2.3, { rMin: 0.12, rMax: 0.55, wobble: 0.45, elong: 1.2, angle: 1.35 } ), hero( p, fp, vec2( 0.158, 0.149 ), 0.007, [ 0.7, 0.8, 0.9 ], 0.5 ) );
-	const S = blobs( p, fp, g.mul( 0.22 ), share.mul( 0.7 ), 6.1, { rMin: 0.08, rMax: 0.3, wobble: 0.2, elong: 1.5, angle: 1.35 } );
+	const A = over( blobs( p, fp, g, share.mul( 0.8 ), 2.3, { rMin: 0.12, rMax: 0.55, wobble: 0.45, elong: 1.2, angle: 1.35, branch: true } ), hero( p, fp, vec2( 0.158, 0.149 ), 0.007, [ 0.7, 0.8, 0.9 ], 0.5 ) );
+	const S = blobs( p, fp, g.mul( 0.22 ), share.mul( 0.7 ), 6.1, { rMin: 0.08, rMax: 0.3, wobble: 0.2, elong: 1.5, angle: 1.35, branch: true } );
 	const top = step( S.sd, A.sd );
 	const sd = A.sd.max( S.sd ).toVar();
 	// The edge frays at 0.2 mm: grains and silt left at the splash front.

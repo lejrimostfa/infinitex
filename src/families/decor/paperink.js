@@ -24,7 +24,10 @@ export function buildWatercolor( p, fp, u ) {
 
 	const W = u.sizeM, ew = u.featureM;
 	const cols = [ u.color, u.color2, u.color3 ];
-	const D = gate( fadeOn( W, fp, 0.3 ), { a: 0, b: 0, c: 0 }, () => {
+	// Washes under a pixel hand over their mean density (FAR): without it
+	// the far view was bare paper.
+	const wW = fadeIn( W, fp, 0.3, 1.0 ), FAR = 0.1;
+	const D = gate( fadeOn( W, fp, 0.3 ), { a: FAR, b: FAR, c: FAR }, () => {
 
 		const dens = cols.map( ( _, i ) => {
 
@@ -42,7 +45,7 @@ export function buildWatercolor( p, fp, u ) {
 	const gran = valueNoise( wrapCoord( p.div( 3.5e-4 ) ).add( 1.1 ) ).sub( 0.5 ).mul( 0.5 ).mul( fadeIn( float( 3.5e-4 ), fp, 2.0, 5.0 ) )
 		.add( valueNoise( wrapCoord( p.div( 6e-5 ) ).add( 6.6 ) ).sub( 0.5 ).mul( 0.3 ).mul( fadeIn( float( 6e-5 ), fp, 2.0, 5.0 ) ) ).add( 1 );
 	let tint = vec3( 1 );
-	[ D.a, D.b, D.c ].forEach( ( d, i ) => { tint = tint.mul( mix( vec3( 1 ), cols[ i ], d.mul( gran ).mul( 0.85 ).clamp( 0, 1 ) ) ); } );
+	[ D.a, D.b, D.c ].forEach( ( d, i ) => { tint = tint.mul( mix( vec3( 1 ), cols[ i ], mix( float( FAR ), d, wW ).mul( gran ).mul( 0.85 ).clamp( 0, 1 ) ) ); } );
 	return { tint: clamp( tint, 0, 1 ), cover: float( 0 ) };
 
 }

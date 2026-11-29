@@ -13,7 +13,7 @@
 // Compiled only when the preset has dendrites > 0.
 
 import { vec2, float, floor, fract, cos, sin, step, max, smoothstep } from 'three/tsl';
-import { fadeOn, gate } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { thin } from '../../core/states_shape.js';
 import { dir2, fbm } from './common.js';
@@ -77,6 +77,7 @@ export function dendrites( p, fp, u ) {
 
 	}, [ fp, x, ya, ci, warp ] );
 	const stain = smoothstep( Hm.mul( 0.35 ), 0.0, ya ).mul( valueNoise( wrapCoord( p.div( Hm.mul( 0.4 ) ) ).add( 5.5 ) ) ).mul( 0.3 ).mul( u.dendrites );
-	return { cov: T.cov.max( crack.mul( 0.6 ) ), crack, stain };
+	// The trees fade with the footprint as their gate does (same 0.5 px).
+	return { cov: T.cov.mul( fadeIn( float( 2e-4 ), fp, 0.5, 1.5 ) ).max( crack.mul( 0.6 ) ), crack, stain };
 
 }

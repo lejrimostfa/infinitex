@@ -8,7 +8,7 @@
 //   check.html?volume=1&liquid=wine       a liquid volume in a glass and a bottle
 // <module url>: /src/families/terrazzo/index.js in this repository, or
 // /@fs/<absolute path>/index.js for a family in a game project.
-// window.__ixCheck: { ready, kind, family, gate( heights ), perf( dists ), sheet( heights ) }
+// window.__ixCheck: { ready, kind, family, gate( heights ), perf( dists ), sheet( heights ), shader() }
 // The page reacts to the material's events: materialReady fills the info line.
 
 import * as THREE from 'three/webgpu';
@@ -107,6 +107,8 @@ async function buildFamilyScene() {
 		gate: ( heights ) => run( async () => ( await import( '../../../tests/gate.js' ) ).runGate( ctx, heights ) ),
 		perf: ( dists, frames ) => run( () => framePerf( ctx, { plane: perfPlane, hide: [ cube, floor ], place }, dists, frames ) ),
 		sheet: ( heights, T ) => run( () => contactSheet( ctx, { swatch, hide: [ cube, floor ], place }, heights, name, T ) ),
+		// The compiled shaders of the cube: read them before guessing where a cost comes from.
+		shader: () => run( () => renderer.debug.getShaderAsync( scene, camera, cube ) ),
 		ready: true,
 	};
 

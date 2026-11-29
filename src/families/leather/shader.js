@@ -135,8 +135,21 @@ export function buildLeatherNodes( u, opts = {} ) {
 	const peel = FL.peel.toVar(), lip = FL.lip, sB = FL.sB, backing = FL.backing;
 
 	// Tooling and seam (tooling.js, seam.js), skipped when they are off.
-	const TL = gate( u.tooling.greaterThan( 0.001 ), { slope: [ 0, 0 ], press: 0, dark: 0, s2: 0 }, () => tooling( p, fp, u ), [ p, fp ] );
-	const SM = gate( u.seam.greaterThan( 0.001 ), { cov: 0, hole: 0, tone: 1, slope: [ 0, 0 ], groove: 0 }, () => seam( p, fp, u ), [ p, fp ] );
+	// Each result carries its own switch (kT, kS): with the branches off
+	// (?nobranches) an unused tooling was drawn all the same.
+	const kT = step( 0.001, u.tooling ), kS = step( 0.001, u.seam );
+	const TL = gate( u.tooling.greaterThan( 0.001 ), { slope: [ 0, 0 ], press: 0, dark: 0, s2: 0 }, () => {
+
+		const t = tooling( p, fp, u );
+		return { slope: t.slope.mul( kT ), press: t.press.mul( kT ), dark: t.dark.mul( kT ), s2: t.s2.mul( kT ) };
+
+	}, [ p, fp ] );
+	const SM = gate( u.seam.greaterThan( 0.001 ), { cov: 0, hole: 0, tone: 1, slope: [ 0, 0 ], groove: 0 }, () => {
+
+		const t = seam( p, fp, u );
+		return { cov: t.cov.mul( kS ), hole: t.hole.mul( kS ), tone: mix( float( 1 ), t.tone, kS ), slope: t.slope.mul( kS ), groove: t.groove.mul( kS ) };
+
+	}, [ p, fp ] );
 	const press = TL.press.max( SM.groove.mul( 0.7 ) ).toVar(), thread = SM.cov.toVar();
 	// Pressed leather has its grain ironed flat; the thread lies on top.
 	const grain = sG.add( sP ).add( sF ).add( sN ).mul( float( 1 ).sub( crack ) ).mul( float( 1 ).sub( press.mul( 0.85 ) ) );
