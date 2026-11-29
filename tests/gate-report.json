@@ -7,7 +7,7 @@
   "report": {
     "webgpu": {
       "isWebGPU": true,
-      "frameMs": 14.899999976158142,
+      "frameMs": 15,
       "rows": [
         {
           "d": 0.5,
@@ -123,7 +123,7 @@
     },
     "webgl": {
       "isWebGPU": false,
-      "frameMs": 24.19999998807907,
+      "frameMs": 24.30000001192093,
       "rows": [
         {
           "d": 0.5,

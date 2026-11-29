@@ -222,6 +222,9 @@ export const CUBES_EN = {
 	'Suie': { name: 'Soot', zoom: 'Rising plumes, grey film, carbon aggregates' },
 	'Pluie sur poussière': { name: 'Rain on dust', zoom: 'Tracks washed by the drops, dark deposit on their edges, grime grains' },
 	'Empreintes': { name: 'Fingerprints', zoom: 'Ridges in loops or whorls, beads of sebum' },
+	'Rayures': { name: 'Scratches', zoom: 'Nearly parallel scratches, three widths, a matt haze' },
+	'Piqûres': { name: 'Pitting', zoom: 'Holes in clusters, a halo of deposit, bowls' },
+	'Auréoles': { name: 'Water rings', zoom: 'A brown tide line, a glass ring never closed' },
 	// 18. Painted and decorated
 	'Peinture à l’huile': { name: 'Oil paint', zoom: 'Brush-hair furrows, canvas, crazing, pigments' },
 	'Broderie': { name: 'Embroidery', zoom: 'Straight stitches of glossy thread, twisted plies' },

@@ -20,7 +20,7 @@ import { lay } from './states.js';
 
 // The rings of one generation of drops: the edge, two pauses inside, and
 // the haze. Returns the deposit 0..1.
-function rings( B, fp ) {
+export function rings( B, fp ) {
 
 	const wR = B.R.mul( 0.03 ).max( 1.2e-4 );
 	const edge = thin( B.sd.sub( wR ), wR, fp );

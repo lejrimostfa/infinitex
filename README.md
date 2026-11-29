@@ -112,7 +112,7 @@ The 241 presets of the cube wall (`demo/cubelist.js`) are ready-made starting po
 | Key | What it adds |
 |---|---|
 | `wetness`, `gloss`, `wear` | Shared surface states: soaked and darker, varnished, polished tops and dirty hollows. |
-| `dusty`, `muddy`, `rusty`, `frosted`, `burnt`, `greasy`, `sweaty`, `bloody`, `verdigris`, `salty`, `limy`, `sooty`, `streaked`, `fingerprinted` | More states, 0 to 1, each with its colour and size (`dusty_color`, `rusty_mm`...): see `src/core/states.js`. Run-off, drips, rain tracks and soot plumes follow world down. |
+| `dusty`, `muddy`, `rusty`, `frosted`, `burnt`, `greasy`, `sweaty`, `bloody`, `verdigris`, `salty`, `limy`, `sooty`, `streaked`, `fingerprinted`, `scratched`, `pitted`, `ringed` | More states, 0 to 1, each with its colour and size (`dusty_color`, `rusty_mm`...): see `src/core/states.js`. Run-off, drips, rain tracks and soot plumes follow world down. |
 | `laying`, `lay_mm`, `lay_joint`... | Any matter cut in pieces and laid with joints: `bond` (running, third, stack, english, flemish), `herringbone`, `crazy`, `scales`, `wave`. Mortar, open joint, lead or a stitched seam (quilting). See `src/core/laying.js`. |
 | `pixel: 1` | Pixel art. Texels are a power of two in metres; zoom in and each one splits into four. `pixel_px` sets their size on screen. |
 | `relief: 1` | Real relief up close (parallax occlusion with self shadows) for families with a height (wood, water). Free when far away. |
@@ -206,7 +206,7 @@ flowchart LR
 
 ## The catalogue
 
-26 families, 270 presets. Full descriptions, level by level, with real sizes: [docs/materials.md](docs/materials.md).
+26 families, 273 presets. Full descriptions, level by level, with real sizes: [docs/materials.md](docs/materials.md).
 
 | Family | Examples |
 |---|---|
