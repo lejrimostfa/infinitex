@@ -11,6 +11,7 @@
 //   letterpress  type pressed into paper, ink squeezed to the edges
 //   watercolor, graphite, marbled   hand marks on paper (paperink.js)
 //   drybrush, collage               dry brush strokes, torn paper (paperbrush.js)
+//   sequins, zipper   metal sewn on a woven ground (sewnon.js)
 // The woven ground (embroidery, screenprint, tattoo) is the woven family
 // itself, built from the `ground` sub-preset (woven/params.js keys). The
 // paper of the last five is the fibermat family, from the `paper` sub-preset.

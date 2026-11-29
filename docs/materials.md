@@ -489,6 +489,12 @@ Gate, WebGPU: halftone, letterpress and watercolour pass at the ten heights. Gra
 
 Dry brush and collage (2026-11-29, paperbrush.js, ideas from the print subjects of gokayfem/glsl-studies). `drybrush`: strokes of `size_mm` in rows, bristle streaks of `feature_mm`, paint laid only where the tooth of the paper stands above 1 - pressure (the far tone is the pressure, as for graphite), loaded at the start of a stroke and dry at the end. `collage`: torn pieces of three papers (`size_mm`), a ragged outline at two scales and a white fringe of pulled fibres along the edge of the piece on top (`amount`). Both pass the gate.
 
+Sewn on and steel (2026-11-29, sewnon.js, ideas from the textile studies of gokayfem/glsl-studies, no code taken). Two more layers over the woven ground, which now carry a metalness (`metal` in the layer, mixed by its cover):
+- `sequins`: discs of `size_mm` in rows 0.62 of a disc apart, each row shifted half a disc and lapping over the row below; each disc a metal mirror at its own small tilt with a thread hole and a rim (`color2`), a shadow of the row above.
+- `zipper`: every `size_mm`, two dark tapes (`color3`) with teeth of `feature_mm` on each side in turn, locked in the middle, each a rounded block with a dimple; a stitch line along the tape. Under a pixel the teeth hand over 0.6 of the zip band.
+And `metal` on the fibermat family: steel wool is the wool felt with steel fibres (`metal: 0.9`, no scales).
+Gate, WebGPU: sequins pass except 6.3 % at 1 mm, with roughness 0.35 (as perfect mirrors, 0.12, they drift 18 to 34 % from 12 cm out: tilted mirror discs are not handed over, not solved). The zipper drifts 4 to 7 % from 6 to 50 cm and shimmers at 25 and 50 cm. Steel wool drifts up to 7.8 % (the wool felt it is made from drifts 5.4 % at 1.5 cm on its own; the micro grain is off on the cube, with it the steel drifted 33 %). Not done from this lot: the dropped stitch in knit (the knit graph, lace.js, is the place, and it is not a small change).
+
 ## 19. Science fiction (*in progress*: family written, first review)
 
 Family `scifi` (`src/families/scifi/`), one mode per graph. View-dependent colours use `core/optics.js`: `spectral` (wavelength to RGB), `viewTangent` and `upTangent` (view and room light in the surface frame), `interference` (Michel-Levy colours).

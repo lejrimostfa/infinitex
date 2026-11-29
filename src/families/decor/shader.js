@@ -30,8 +30,9 @@ import { buildHalftone } from './halftone.js';
 import { buildLetterpress } from './letterpress.js';
 import { buildWatercolor, buildGraphite, buildMarbled } from './paperink.js';
 import { buildDrybrush, buildCollage } from './paperbrush.js';
+import { buildSequins, buildZipper } from './sewnon.js';
 
-const LAYERS = { embroidery: buildEmbroidery, screenprint: buildScreenprint, tattoo: buildPrint };
+const LAYERS = { embroidery: buildEmbroidery, screenprint: buildScreenprint, tattoo: buildPrint, sequins: buildSequins, zipper: buildZipper };
 const ON_PAPER = { halftone: buildHalftone, letterpress: buildLetterpress, watercolor: buildWatercolor, graphite: buildGraphite, marbled: buildMarbled, drybrush: buildDrybrush, collage: buildCollage };
 
 export function buildDecorNodes( u, opts = {} ) {
@@ -83,7 +84,7 @@ export function buildDecorNodes( u, opts = {} ) {
 		colorNode: mix( groundColor, layer.colorNode, c ),
 		normalNode: mix( G.normalNode, layer.normalNode, c ).normalize(),
 		roughnessNode: mix( G.roughnessNode, layer.roughnessNode, c ),
-		metalnessNode: float( 0 ),
+		metalnessNode: mix( G.metalnessNode ?? float( 0 ), L.metal ?? float( 0 ), c ), // sequins, zipper teeth
 		sheenNode: mix( G.sheenNode ?? vec3( 0 ), L.sheen ?? vec3( 0 ), c ), sheenRoughnessNode: float( 0.45 ),
 		clearcoatNode: mix( G.clearcoatNode ?? float( 0 ), layer.clearcoatNode, c ),
 		clearcoatRoughnessNode: mix( G.clearcoatRoughnessNode ?? float( 0.2 ), layer.clearcoatRoughnessNode, c ),

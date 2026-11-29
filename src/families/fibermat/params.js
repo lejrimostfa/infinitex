@@ -36,6 +36,7 @@ export const FIBERMAT_DEFAULTS = {
 	patch_mm: 25,
 	print: 0, // share of pieces with printed text lines
 	folds: 0, // how marked the folds are (fold.js)
+	metal: 0, // metalness of the fibres (steel wool)
 	fold_mm: 0, // folds every fold_mm along both axes, 0 = none
 	roughness: 0.85,
 	sheen: 0.4,
@@ -72,7 +73,7 @@ export function createFibermatUniforms() {
 		seed: uniform( 1 ), color: c(), color2: c(), colorVar: uniform( 0.18 ),
 		fiberW: uniform( 25e-6 ), fiberL: uniform( 4e-3 ), curl: uniform( 0.6 ), flatten: uniform( 0.8 ), contrast: uniform( 1 ), density: uniform( 1 ), scales: uniform( 0 ), bonds: uniform( 0 ), knitGhost: uniform( 0 ), knitM: uniform( 2.5e-3 ),
 		formation: uniform( 0.3 ), formationM: uniform( 6e-3 ), lumps: uniform( 0.4 ), lumpsM: uniform( 3e-3 ),
-		fluteM: uniform( 0 ), fluteDepth: uniform( 0.3 ), patches: uniform( 0 ), patchM: uniform( 0.025 ), print: uniform( 0 ), folds: uniform( 0 ), foldM: uniform( 0 ),
+		fluteM: uniform( 0 ), fluteDepth: uniform( 0.3 ), patches: uniform( 0 ), patchM: uniform( 0.025 ), print: uniform( 0 ), folds: uniform( 0 ), foldM: uniform( 0 ), metal: uniform( 0 ),
 		roughness: uniform( 0.85 ), sheenAmt: uniform( 0.4 ),
 		surface: createSurfaceUniforms(),
 		metersPerUV: uniform( 1 ), fuzzOn: false, sheen: uniform( 0.4 ), sheenColor: uniform( new Color( 1, 1, 1 ) ), sheenRoughness: uniform( 0.6 ),
@@ -109,6 +110,7 @@ export function applyFibermatPreset( u, preset ) {
 	u.patchM.value = p.patch_mm * 1e-3;
 	u.print.value = p.print;
 	u.folds.value = p.folds;
+	u.metal.value = p.metal;
 	u.foldM.value = p.fold_mm * 1e-3;
 	u.roughness.value = p.roughness;
 	u.sheenAmt.value = p.sheen;

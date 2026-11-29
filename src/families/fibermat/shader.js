@@ -233,7 +233,7 @@ export function buildFibermatNodes( u, opts = {} ) {
 	const s2 = float( 1 ).sub( wFib ).mul( 0.04 ).mul( u.contrast ).mul( u.flatten.add( 0.3 ) ).add( FO.s2 );
 	const roughnessNode = specularAA( composeRoughness( mix( u.roughness, float( 0.32 ), F.bond ), s2 ), normalNode );
 	const nodes = {
-		colorNode: color, normalNode, roughnessNode, metalnessNode: float( 0 ),
+		colorNode: color, normalNode, roughnessNode, metalnessNode: u.metal, // steel wool
 		sheenNode: meanCol.mul( u.sheenAmt ), sheenRoughnessNode: float( 0.6 ),
 	};
 	const cavity = float( 1 ).sub( l0 ).mul( 0.5 ).mul( u.lumps ).add( float( 1 ).sub( sin( fl ).mul( 0.5 ).add( 0.5 ) ).mul( 0.4 ).mul( wF ) ).add( FO.cavity );
