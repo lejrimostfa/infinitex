@@ -7,6 +7,9 @@
 //   e     distance to the cell border, the centre line of the joint
 //   n     unit direction in which e grows (inward), pattern frame
 //   size  smallest dimension of a piece, for the fades
+//   crown slope of a pillow one meter high on a rectangle, pattern frame:
+//         (1 - x^2)(1 - y^2), smooth across the diagonals. Other shapes
+//         crown from their edge over `reach` (default half of size)
 //   per   joint length per unit area (1/m): times the joint width, the
 //         share of the surface that is joint
 // bond         courses of rectangles: running, third, stack, English
@@ -31,6 +34,14 @@ export function box( l, half, r ) {
 	const axis = vec2( step( q.y, q.x ), step( q.x, q.y ) );
 	const dir = pick( step( 1e-9, out ), g.div( out.max( 1e-9 ) ), axis );
 	return { e, n: dir.mul( l.sign() ).negate() };
+
+}
+
+// Slope of the pillow (1 - x^2)(1 - y^2) on a rectangle, per meter of crown.
+function pillow( l, half ) {
+
+	const c = l.div( half );
+	return vec2( c.x.mul( c.y.mul( c.y ).oneMinus() ).div( half.x ), c.y.mul( c.x.mul( c.x ).oneMinus() ).div( half.y ) ).mul( - 2 );
 
 }
 
@@ -79,8 +90,10 @@ export function bond( P, o ) {
 
 	}
 
-	const B = box( vec2( lx, ly ), vec2( half, H.mul( 0.5 ) ), o.corner );
-	return { id: vec2( idx, row ), loc: vec2( lx, ly ), ang: float( 0 ), e: B.e, n: B.n, size: min( L.mul( 0.5 ), H ), per: float( 1 ).div( H ).add( float( 1 ).div( L ) ) };
+	const hv = vec2( half, H.mul( 0.5 ) ), loc = vec2( lx, ly );
+	const B = box( loc, hv, o.corner );
+	return { id: vec2( idx, row ), loc, ang: float( 0 ), e: B.e, n: B.n, size: min( L.mul( 0.5 ), H ), crown: pillow( loc, hv ),
+		per: float( 1 ).div( H ).add( float( 1 ).div( L ) ) };
 
 }
 
@@ -99,8 +112,10 @@ export function herringbone( P, o ) {
 	const cu = vec2( floor( x ).add( 0.5 ), rb.add( k.mul( 0.5 ) ) );
 	const d = vec2( x, y ).sub( pick( flat, cf, cu ) ).mul( W );
 	const loc = pick( flat, d, vec2( d.y, d.x.negate() ) );
-	const B = box( loc, vec2( k.mul( W ).mul( 0.5 ), W.mul( 0.5 ) ), o.corner );
+	const hv = vec2( k.mul( W ).mul( 0.5 ), W.mul( 0.5 ) );
+	const B = box( loc, hv, o.corner ), cr = pillow( loc, hv );
 	return {
+		crown: pick( flat, cr, vec2( cr.y.negate(), cr.x ) ),
 		id: pick( flat, vec2( m, r ), vec2( floor( x ).add( 0.37 ), rb.add( 0.71 ) ) ), loc, ang: pick( flat, float( 0 ), float( Math.PI / 2 ) ),
 		e: B.e, n: pick( flat, B.n, vec2( B.n.y.negate(), B.n.x ) ), size: W, per: float( 1 ).div( W ).add( float( 1 ).div( k.mul( W ) ) ),
 	};

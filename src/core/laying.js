@@ -8,7 +8,8 @@
 //                  matter and turned with it), under a footprint taken
 //                  before the jump (withFootprint, relief kept)
 //   applyLaying()  after it: joint, rounded arris, crown, tone and tilt of
-//                  each piece, lap shadows
+//                  each piece, lap shadows. A joint is mortar, an open
+//                  gap, a lead came or a seam of stitches (quilting)
 // Patterns are in laying_bond.js (bond, herringbone, crazy) and
 // laying_roof.js (scales, wave). The pattern, the bond and the kind of
 // joint are read when the graph is built; the rest are live uniforms.
@@ -26,6 +27,7 @@ import { uniform, vec2, vec3, float, mix, smoothstep, clamp, step, cos, sin, nor
 import { footprint, fadeIn, perturbNormal } from './lod.js';
 import { hash3, valueNoise, wrapCoord } from './hash.js';
 import { thin } from './states_shape.js';
+import { stitchRow } from './stitch.js';
 import { bond, herringbone, crazy } from './laying_bond.js';
 import { scales, wave } from './laying_roof.js';
 
@@ -34,9 +36,9 @@ export const LAYING_DEFAULTS = {
 	lay_bond: 'running', // bond: running | third | stack | english | flemish
 	lay_mm: [ 215, 65 ], // piece length and height; crazy: mean size; scales: width, exposed height; wave: pitch, row length
 	lay_angle_deg: 0, // turns the whole pattern
-	lay_joint: 'mortar', // mortar | gap | lead | none
+	lay_joint: 'mortar', // mortar | gap | lead | stitch | none
 	lay_joint_mm: 10,
-	lay_joint_color: '#8a8478',
+	lay_joint_color: '#8a8478', // stitch: the thread
 	lay_recess_mm: 3, // how deep the joint sits; lead: how proud
 	lay_round_mm: 1.5, // rounding of the arris and of the corners
 	lay_dome_mm: 0, // crown of each piece (setts, pillowed ashlar)
@@ -47,10 +49,13 @@ export const LAYING_DEFAULTS = {
 	lay_grain_deg: 0, // turns the matter inside every piece
 	lay_thick_mm: 6, // scales: thickness at the tail; wave: height of the wave
 	lay_tail: 0, // scales: 0 square tail, 1 round; wave: 0 corrugated sheet, 1 barrel tiles
+	lay_stitch_mm: 3, // stitch joint: stitch length
+	lay_thread_mm: 0.6, // stitch joint: thread thickness
 };
 
 const NUM = { irregular: 'lay_irregular', tone: 'lay_tone', tilt: 'lay_tilt', shuffle: 'lay_shuffle', tail: 'lay_tail' };
-const MM = { jointM: 'lay_joint_mm', recessM: 'lay_recess_mm', roundM: 'lay_round_mm', domeM: 'lay_dome_mm', thickM: 'lay_thick_mm' };
+const MM = { jointM: 'lay_joint_mm', recessM: 'lay_recess_mm', roundM: 'lay_round_mm', domeM: 'lay_dome_mm', thickM: 'lay_thick_mm',
+	stitchM: 'lay_stitch_mm', threadM: 'lay_thread_mm' };
 const PATTERNS = { bond, herringbone, crazy, scales, wave };
 
 export function createLayingUniforms() {
@@ -88,7 +93,8 @@ export function layout( p, L ) {
 	const fp = footprint( p ).toVar( 'ix_lay_fp' );
 	const ca = cos( L.angle ), sa = sin( L.angle );
 	const P = turn( p, ca, sa.negate() ).toVar();
-	const J = L.joint === 'none' ? float( 0 ) : L.jointM;
+	// A seam takes no room between the pieces: it is a line of thread.
+	const J = L.joint === 'none' || L.joint === 'stitch' ? float( 0 ) : L.jointM;
 	const F0 = PATTERNS[ L.kind ]( P, {
 		L: L.sizeX.add( J ), H: L.sizeY.add( J ), W: ( L.kind === 'herringbone' ? L.sizeY : L.sizeX ).add( J ), E: L.sizeY, S: L.sizeX, k: L.ratio,
 		T: L.thickM, tail: L.tail, kind: L.bond, seed: L.seed, irregular: L.irregular, corner: J.mul( 0.5 ).add( L.roundM ), fp,
@@ -103,7 +109,7 @@ export function layout( p, L ) {
 	const a = L.grain.add( step( 0.5, h2.z ).mul( Math.PI ) );
 	const q = turn( F.loc, cos( a ), sin( a ) ).add( h.xy.mul( 0.6 ) );
 	const coords = mix( p, q, wP.mul( L.shuffle ) ).toVar( 'ix_lay_coords' );
-	return { ...F, J, fp, h, h2, wP, coords, p, toP: ( v ) => turn( v, ca, sa ) };
+	return { ...F, P, J, fp, h, h2, wP, coords, p, toP: ( v ) => turn( v, ca, sa ) };
 
 }
 
@@ -113,22 +119,36 @@ export function applyLaying( nodes, F, L, baseNormal ) {
 	const { fp, J, wP, h, h2 } = F;
 	const base = baseNormal ?? normalView;
 	const half = J.mul( 0.5 );
-	const joint = ( L.joint === 'none' ? float( 0 ) : mix( J.mul( F.per ).min( 1 ), thin( F.e, half, fp ), wP ) ).toVar();
+	// A seam: stitches along the border (core/stitch.js), drawn from both
+	// sides of it. Shorter than two pixels they read as one fainter line.
+	let ST = null;
+	if ( L.joint === 'stitch' ) {
+
+		const rt = L.threadM.mul( 0.5 ), tg = vec2( F.n.y.negate(), F.n.x );
+		const R = stitchRow( F.P.dot( tg ), F.e, fp, L.stitchM, rt, float( 0 ) );
+		const wS = fadeIn( L.stitchM, fp, 2.0, 5.0 );
+		ST = { cov: mix( thin( F.e, rt, fp ).mul( 0.75 ), R.cov, wS ), tone: mix( float( 1 ), R.tone, wS ), slope: tg.mul( R.sl2.x ).add( F.n.mul( R.sl2.y ) ).mul( wS ),
+			far: L.threadM.mul( 0.75 ).mul( F.per ).min( 1 ), pinch: smoothstep( L.jointM.max( 1e-5 ), 0.0, F.e ).mul( wP ) };
+
+	}
+
+	const joint = ( L.joint === 'none' ? float( 0 ) : ST ? mix( ST.far, ST.cov, wP ) : mix( J.mul( F.per ).min( 1 ), thin( F.e, half, fp ), wP ) ).toVar();
 	const a = F.e.sub( half ).max( 0 ); // into the piece from its arris
 
 	// The piece: rounded arris (45 degrees at the edge, flat after
 	// round_mm), a crown, a tilt of its own, the lap of a roof pattern.
-	const R = L.roundM.max( 1e-5 ), am = F.size.mul( 0.5 );
+	const R = L.roundM.max( 1e-5 ), am = F.reach ?? F.size.mul( 0.5 );
 	let slope = F.n.mul( a.div( R ).oneMinus().max( 0 ) ).mul( fadeIn( R.mul( 2 ), fp, 1.0, 3.0 ) );
-	slope = slope.add( F.n.mul( L.domeM.mul( 2 ).div( am ) ).mul( a.div( am ).oneMinus().max( 0 ) ).mul( wP ) );
+	slope = slope.add( ( F.crown ? F.crown.mul( L.domeM ) : F.n.mul( L.domeM.mul( 2 ).div( am ) ).mul( a.div( am ).oneMinus().max( 0 ) ) ).mul( wP ) );
 	slope = slope.add( h2.xy.sub( 0.5 ).mul( L.tilt ).mul( 0.035 ).mul( wP ) );
 	if ( F.slope ) slope = slope.add( F.slope.mul( wP ) );
 	// The coordinates jump at a piece border: two pixels of the family's
 	// screen-derivative relief are wrong there, so its normal is dropped.
 	const spike = clamp( float( 2 ).sub( F.e.div( fp ) ), 0, 1 ).mul( L.shuffle );
 	const pieceNormal = perturbNormal( mix( nodes.normalNode, base, spike ).normalize(), F.toP( slope ), tangentView, bitangentView );
-	// Dirt and shadow gather along the joints.
-	const grime = smoothstep( R.mul( 3 ).add( 1e-3 ), 0.0, a ).mul( 0.18 ).mul( wP );
+	// Dirt and shadow gather along the joints; a seam pinches the cloth
+	// into a fold that light does not reach.
+	const grime = ST ? ST.pinch.mul( 0.4 ) : smoothstep( R.mul( 3 ).add( 1e-3 ), 0.0, a ).mul( 0.18 ).mul( wP );
 	const tone = h.z.sub( 0.5 ).mul( L.tone ).mul( wP ).add( 1 );
 	const pieceColor = nodes.colorNode.mul( tone ).mul( grime.oneMinus() ).mul( float( 1 ).sub( ( F.shade ?? float( 0 ) ).mul( wP ) ) );
 	const pieceRough = nodes.roughnessNode.mul( h2.x.sub( 0.5 ).mul( 0.15 ).mul( wP ).add( 1 ) ).clamp( 0.03, 1 );
@@ -136,7 +156,13 @@ export function applyLaying( nodes, F, L, baseNormal ) {
 	// The joint. t: 0 on its centre line, 1 at the arris.
 	const t = F.e.div( half.max( 1e-6 ) ).min( 1 ), wJ = fadeIn( J, fp, 1.0, 3.0 );
 	let jColor, jRough = float( 1 ), jSlope = vec2( 0 ), jMetal = float( 0 );
-	if ( L.joint === 'lead' ) {
+	if ( ST ) {
+
+		jColor = L.jointColor.mul( ST.tone );
+		jSlope = ST.slope;
+		jRough = float( 0.7 );
+
+	} else if ( L.joint === 'lead' ) {
 
 		// A came: a rounded strip of lead standing proud of the glass.
 		jColor = L.jointColor.mul( valueNoise( wrapCoord( F.p.div( 3e-3 ) ) ).mul( 0.3 ).add( 0.85 ) );

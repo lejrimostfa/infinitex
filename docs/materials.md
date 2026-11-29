@@ -717,10 +717,10 @@ How it works. `layout()` runs before the family: it finds the piece under the pi
 
 | Key | Meaning |
 |---|---|
-| `lay_joint` | `mortar` (sand in lime, tooled hollow, shadowed when deep), `gap` (open, black), `lead` (a rounded came standing proud, metal), `none` |
+| `lay_joint` | `mortar` (sand in lime, tooled hollow, shadowed when deep), `gap` (open, black), `lead` (a rounded came standing proud, metal), `stitch` (a seam: stitches of `lay_stitch_mm` in a thread of `lay_thread_mm`, the cloth pinched over `lay_joint_mm`), `none` |
 | `lay_joint_mm`, `lay_joint_color`, `lay_recess_mm` | width, colour, depth of the joint (lead: how proud) |
 | `lay_round_mm` | rounding of the arris (45 degrees at the edge, flat after that width) and of the corners |
-| `lay_dome_mm` | crown of each piece: setts, pillowed ashlar |
+| `lay_dome_mm` | crown of each piece: setts, pillowed ashlar, the puff of a quilt. A rectangle crowns as a smooth pillow, (1 - x^2)(1 - y^2); other shapes crown from their edge |
 | `lay_tone`, `lay_tilt` | tone change from piece to piece; pieces a little off flush (1 = up to a degree) |
 | `lay_shuffle` | 1: each piece is cut from its own place in the matter. 0: the matter runs on under the joints (a painted panel of tiles) |
 | `lay_angle_deg`, `lay_grain_deg` | turns the whole pattern; turns the matter inside every piece |
@@ -741,10 +741,14 @@ The pattern, the bond and the kind of joint are read when the graph is built. Th
 | Slate roof, fish-scale tiles | slate and terracotta, scales, square and round tails |
 | Barrel tiles, corrugated sheet | terracotta and brushed steel, wave |
 | Leaded glass | blown glass, crazy, lead |
+| Quilted leather, quilted satin | stack bond turned 45 degrees, `stitch`, crowned, `lay_shuffle` 0 |
+| Puffer | ripstop nylon, long channels, `stitch`, crowned 9 mm |
 
 Rules kept. A joint thinner than a pixel is dimmed by its true width (`thin`). A piece near a pixel wide hands over the joint's share of the area (`per` of each pattern times the width) and its coordinates go back to the unbroken surface. A lap edge is a shadow line never thinner than a pixel and its slope starts from zero, so a roof is not a raw step. The two pixels next to a piece border lose the family's screen-derivative relief (the coordinates jump there). Gate on fossil limestone at the ten heights, WebGPU and WebGL2: all five patterns pass. Bare marble fails it at 50 and 25 cm with or without laying (its veins, not fixed here).
 
 Cost at 1080p (headless, shared GPU, above the bare matter): bond 0.1 to 0.7 ms, herringbone 0.3 to 0.7, scales 0.3, wave 0.2 to 0.5, crazy 0.1 to 1.2. The crazy pattern cost 4 to 5.5 ms until its cell search moved into a `gate()` (see `docs/performance.md`, section 12).
+
+Quilting (2026-11-29). The thread is the one of the leather saddle stitch, moved to `core/stitch.js` (`stitchRow`); `leather/seam.js` now calls it and its sheets are identical to the pixel on both backends. A seam is drawn from both sides of the border with no slant, so the two halves meet. Knit and woven use the relief march by default, which the laying layer skips: a quilted knit or weave needs `relief_march: 0` (the satin cube has it).
 
 Limits. The surface states are laid by the family on the pieces only, so the joints stay clean (no dust, no run-off in them). Not combined with pixel art or the relief march. No arch stones (voussoirs): they need the geometry of the arch. Course heights are even; only lengths vary. Roof patterns are relief by normals: no silhouette. `stone` mode `brick` keeps its own bond code (older, with chips and flashed ends); it does not use this layer.
 

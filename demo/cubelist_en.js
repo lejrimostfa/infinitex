@@ -332,6 +332,9 @@ export const CUBES_EN = {
 	'Tuiles canal': { name: 'Barrel tiles', zoom: 'Round cover tiles, valleys in shadow' },
 	'Tôle ondulée': { name: 'Corrugated sheet', zoom: 'An even wave, the brushing of the metal' },
 	'Vitrail au plomb': { name: 'Leaded glass', zoom: 'Rounded cames, blown glass with bubbles' },
+	'Cuir matelassé': { name: 'Quilted leather', zoom: 'Crowned diamonds, twisted thread in the fold' },
+	'Satin matelassé': { name: 'Quilted satin', zoom: 'Smooth pillows, a fine tone on tone seam' },
+	'Doudoune': { name: 'Puffer', zoom: 'Swollen channels, the ripstop grid, seams' },
 };
 
 // Zoom captions whose French name is shared with another cube.
