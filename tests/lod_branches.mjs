@@ -13,7 +13,13 @@
 //   node tests/lod_branches.mjs --compare a b    compare two dumps (two
 //                                                versions of the code)
 // IX_URL sets the page (default http://localhost:5211/game.html).
-// Exit code 1 when more than 0.05% of the pixels of a view differ.
+// Exit code 1 when more than 0.05% of the pixels of a view differ in
+// areas: pixels that differ with their four neighbours. Code inside a
+// branch rounds another way (the Metal compiler fuses operations by
+// context), so a cell edge can move by less than a pixel: a line one pixel
+// wide, no area. Measured on 2026-11-29: 14 matters showed 1 000 to
+// 15 000 such edge pixels at 1 cm and no area, while a real fault (the
+// leather tooling drawn with the branches off) gave 36 000 area pixels.
 
 import { writeFileSync, readFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -185,15 +191,21 @@ for ( let i = 0; i < presets.names.length; i ++ ) {
 			L.view( v );
 			const a = await L.grab( L.off ), b = await L.grab( L.on );
 			let n = 0, max = 0;
-			for ( let i = 0; i < a.length; i += 3 ) { const d = Math.abs( a[ i ] - b[ i ] ) + Math.abs( a[ i + 1 ] - b[ i + 1 ] ) + Math.abs( a[ i + 2 ] - b[ i + 2 ] ); if ( d > TOL ) n ++; if ( d > max ) max = d; }
+			const W = window.__game.renderer.domElement.width, N = a.length / 3, m = new Uint8Array( N );
+			for ( let i = 0; i < a.length; i += 3 ) { const d = Math.abs( a[ i ] - b[ i ] ) + Math.abs( a[ i + 1 ] - b[ i + 1 ] ) + Math.abs( a[ i + 2 ] - b[ i + 2 ] ); if ( d > TOL ) { n ++; m[ i / 3 ] = 1; } if ( d > max ) max = d; }
+			// Areas: pixels that differ with their four neighbours. A cell
+			// edge that moves by less than a pixel (the code in a branch
+			// rounds another way) is a line one pixel wide and has none.
+			let area = 0;
+			for ( let k = W + 1; k < N - W - 1; k ++ ) if ( m[ k ] && m[ k - 1 ] && m[ k + 1 ] && m[ k - W ] && m[ k + W ] ) area ++;
 			const t = { off: [], on: [] };
 			if ( timing ) for ( let k = 0; k < 3; k ++ ) { t.off.push( await L.time( L.off ) ); t.on.push( await L.time( L.on ) ); }
-			return { pixels: n, max, total: a.length / 3, off: Math.min( ...t.off ), on: Math.min( ...t.on ) };
+			return { pixels: n, area, max, total: a.length / 3, off: Math.min( ...t.off ), on: Math.min( ...t.on ) };
 
 		}, { v, timing, TOL } );
-		const fail = r.pixels / r.total > 5e-4;
+		const fail = r.area / r.total > 5e-4;
 		if ( fail ) bad ++;
-		console.log( `  ${ fail ? 'FAIL' : 'ok  ' } ${ v.padEnd( 7 ) } ${ String( r.pixels ).padStart( 7 ) } px differ, max ${ String( r.max ).padStart( 3 ) }` + ( timing ? `   ${ r.off.toFixed( 1 ).padStart( 5 ) } ms -> ${ r.on.toFixed( 1 ).padStart( 5 ) } ms` : '' ) );
+		console.log( `  ${ fail ? 'FAIL' : 'ok  ' } ${ v.padEnd( 7 ) } ${ String( r.pixels ).padStart( 7 ) } px differ, ${ String( r.area ).padStart( 6 ) } in areas, max ${ String( r.max ).padStart( 3 ) }` + ( timing ? `   ${ r.off.toFixed( 1 ).padStart( 5 ) } ms -> ${ r.on.toFixed( 1 ).padStart( 5 ) } ms` : '' ) );
 
 	}
 
