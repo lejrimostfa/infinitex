@@ -111,7 +111,8 @@ export function applyMicro( nodes, family, p, fp, { angle = 0, amount = 1, seed 
 	for ( let k = 0; k < n; k ++ ) {
 
 		const P = finest / Math.pow( 2, k + 0.5 ); // period of this octave (m)
-		const salt = seed * 1.7 + k * 13.1;
+		// The seed may be the material's uniform: then two matters that differ only by their seed share one shader.
+		const salt = seed.isNode ? seed.mul( 1.7 ).add( k * 13.1 ) : seed * 1.7 + k * 13.1;
 		const S = 0.18 * amount; // slope of an octave, about the same at every scale (self-similar)
 		// Gate: the octave runs only while its fade (and, for scratches,
 		// the narrower fade of the scratch) is above zero.

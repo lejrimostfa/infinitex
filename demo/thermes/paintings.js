@@ -18,7 +18,7 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { bumpMap, dot, float, mix, mx_noise_float, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl';
+import { bumpMap, dot, float, mix, mx_noise_float, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { createMaterial } from '../../src/index.js';
 import { HALL, merge, onWall, surface } from './building.js';
 
@@ -83,7 +83,7 @@ export async function createPaintings( { live = false } = {} ) {
 		const m = createMaterial( { family: 'metal', metal: 'gold', patina: 0, tarnish: 0.3, hammer_depth: 0, roughness: 0.3, scratches: 0.3, seed: 9 } ).material;
 		if ( height ) {
 
-			m.normalNode = bumpMap( height, float( depth ) );
+			m.normalNode = bumpMap( height, depth.isNode ? depth : float( depth ) );
 			// Dust and old size in the hollows: darker, duller.
 			const base = m.colorNode ?? vec3( 1.0, 0.76, 0.33 );
 			m.colorNode = base.mul( mix( float( 0.32 ), float( 1 ), smoothstep( float( 0.05 ), float( 0.6 ), height ) ) );
@@ -150,7 +150,8 @@ export async function createPaintings( { live = false } = {} ) {
 		g.computeTangents();
 		const picture = await load( p.image, true );
 		const linen = createMaterial( { family: 'woven', intent: 'painter\'s linen canvas, primed', weave: 'plain', ends_per_cm: 9, picks_per_cm: 9, fill: 0.95, flatten: 0.6, slub: 0.5, irregularity: 0.6, warp_color: '#ffffff', weft_color: '#f4f4f4', color_variation: 0.05, roughness: 0.6, sheen: 0, seed: 3 } ).material;
-		const q = uv().div( vec2( p.w, p.h ) ), paint = texture( picture, q ).rgb;
+		// The size as a uniform: the canvases then share one shader.
+		const q = uv().div( uniform( new THREE.Vector2( p.w, p.h ) ) ), paint = texture( picture, q ).rgb;
 		// How thick the paint lies: loaded strokes are the bright ones, and it varies by the stroke.
 		const stroke = mx_noise_float( vec3( uv().mul( vec2( 9, 26 ) ), 5 ) ).mul( 0.5 ).add( 0.5 );
 		const body = lum( paint ).mul( 0.7 ).add( stroke.mul( 0.3 ) ).toVar();
@@ -177,7 +178,7 @@ export async function createPaintings( { live = false } = {} ) {
 		band.computeTangents();
 		// The frieze repeats along the frame: one tile is 1.5 times as long as the band is wide.
 		const wide = ( PROFILE[ FRIEZE + 1 ][ 0 ] - PROFILE[ FRIEZE ][ 0 ] ) * F * 1.04;
-		const friezeMaterial = carved[ F ] ??= materials[ 'frieze' + F ] = gilt( texture( frieze, vec2( uv().x.div( wide * 3.66 ), uv().y.div( wide ).mul( 0.4 ).add( 0.3 ) ) ).r, 0.035 * F / 0.45 ); // the carved band is the image's middle 40%
+		const friezeMaterial = carved[ F ] ??= materials[ 'frieze' + F ] = ( ( W ) => gilt( texture( frieze, vec2( uv().x.div( W.mul( 3.66 ) ), uv().y.div( W ).mul( 0.4 ).add( 0.3 ) ) ).r, uniform( 0.035 * F / 0.45 ) ) )( uniform( wide ) ); // the carved band is the image's middle 40%
 		// A cartouche over each corner, its shell pointing out along the mitre,
 		// and a larger one upright at the middle of the top rail.
 		const plates = [];

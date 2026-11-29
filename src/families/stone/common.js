@@ -104,7 +104,7 @@ export function grains( p, sizeM, fp, gap = 0.1, seed = 0, jitter = 0.6 ) {
 // random angle, half width wM, shorter than the cell. density 0..1.
 export function scratches( p, fp, cellM, wM, density, seed = 0 ) {
 
-	const q = wrapCoord( p.div( cellM ) ).add( seed * 3.7 );
+	const q = wrapCoord( p.div( cellM ) ).add( seed.isNode ? seed.mul( 3.7 ) : seed * 3.7 );
 	const id = floor( q ), f = fract( q ).sub( 0.5 );
 	const h = hash3( id );
 	const d = dir2( h.x.mul( 6.283 ) );

@@ -180,7 +180,7 @@ export class InfinitexMaterial extends EventTarget {
 		if ( ! preset.pixel && preset.micro !== 0 ) {
 
 			const mp = coords ?? uv();
-			applyMicro( nodes, family, mp, footprint( mp ), { angle: this.uniforms.angle ?? 0, amount: preset.micro ?? 1, seed: this.uniforms.seed?.value ?? 0 } );
+			applyMicro( nodes, family, mp, footprint( mp ), { angle: this.uniforms.angle ?? 0, amount: preset.micro ?? 1, seed: this.uniforms.seed ?? 0 } );
 
 		}
 
