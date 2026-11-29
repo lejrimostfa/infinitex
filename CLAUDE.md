@@ -36,4 +36,6 @@ Not usable yet in three r187, do not build on them: Hi-Z tracing, the coverage c
 - An anti-aliased disc under a pixel covers too much. Multiply it by `keepArea( r, fp )`, a band or ellipse by `keepWidth( w, fp )` (core/lod.js).
 - A point-sampled speck (hash or noise threshold, no AA) shimmers: stop at `0.4, 1.2`.
 - Where the speck fades, add its far mean: (1 - w) x coverage x darkening.
+- `grains()` (ground/grains.js) draws a dot of radius `radius - gap`. With `radius <= gap` nothing is drawn near, only a haze far. For a dot: small gap (0.05), radius = gap + dot radius.
+- A detail's outer gate must also cover its widest speck, or the speck is cut with the gate.
 - Run `node tests/lod_branches.mjs` on the touched modes after any change.

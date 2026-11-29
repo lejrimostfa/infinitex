@@ -19,7 +19,7 @@
 // (core/lod.js) and run only where they show.
 
 import { vec2, vec3, float, mix, smoothstep, step, clamp, mod } from 'three/tsl';
-import { fadeIn, fadeOn, gate, surfaceGradient } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea, surfaceGradient } from '../../core/lod.js';
 import { hash3, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { fbm, band, grains, packed, fibres } from './common.js';
@@ -63,14 +63,18 @@ export function buildMould( p, fp, u ) {
 	// Spore heads: dark spheres on stalks, over the old centre.
 	// Only on a colony, once the heads span 1.5 px.
 	const mask = old.max( cover.mul( 0.3 ) ).toVar();
-	const S = gate( fadeOn( u.featureM, fp, 1.5 ).and( mask.greaterThan( 0 ) ), { head: 0, h: 0, grad: [ 0, 0 ] }, () => {
+	const wHead = fadeIn( u.featureM.mul( 0.6 ), fp, 0.5, 1.5 ).toVar();
+	const S = gate( fadeOn( u.featureM.mul( 0.6 ), fp, 0.5 ).and( mask.greaterThan( 0 ) ), { head: 0, h: 0, grad: [ 0, 0 ] }, () => {
 
-		const G = grains( p, u.featureM, fp, 6.1, { gap: 0.35, radius: 0.3, round: 0.5, crown: 0.8 } );
-		return { head: G.body.mul( step( 0.4, G.id.x ) ).mul( mask ).mul( fadeIn( u.featureM, fp, 1.5, 4.0 ) ), h: G.h, grad: G.grad };
+		// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+		const G = grains( p, u.featureM, fp, 6.1, { gap: 0.05, radius: 0.35, round: 0.5, crown: 0.8 } );
+		return { head: G.body.mul( step( 0.4, G.id.x ) ).mul( mask ).mul( keepArea( u.featureM.mul( 0.3 ), fp ) ).mul( wHead ), h: G.h, grad: G.grad };
 
 	}, [ p, fp, mask ] );
 	const head = S.head;
 	color = mix( color, spore.mul( S.h.mul( 0.5 ).add( 0.5 ) ), head.mul( 0.9 ) );
+	// Far: heads on 60% of cells, pi 0.3^2 each, at a mean shade of 0.75.
+	color = mix( color, spore.mul( 0.75 ), wHead.oneMinus().mul( mask ).mul( 0.17 * 0.9 ) );
 	const slope = H.slope.mul( near ).mul( 0.4 ).add( Bslope.mul( cover.oneMinus() ) ).add( S.grad.mul( 0.6 ).mul( head ) ).mul( u.relief );
 	const s2 = cover.mul( 0.1 ).mul( fadeIn( u.fiberM.mul( 15 ), fp, 1.0, 3.0 ).oneMinus() );
 	return { color, slope, cavity: cover.oneMinus().mul( 0.3 ), rough: mix( u.roughness, float( 0.95 ), cover ), s2, sheen: white.mul( u.sheen ).mul( cover ), sheenRough: float( 0.5 ) };

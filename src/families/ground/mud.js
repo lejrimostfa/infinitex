@@ -16,7 +16,7 @@
 // anti-aliased lines): they always run, so there is no far mean.
 
 import { vec2, vec3, float, mix, smoothstep, step, clamp, mod } from 'three/tsl';
-import { fadeIn, fadeOn, gate } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { grains, fbm, line } from './grains.js';
@@ -62,12 +62,13 @@ function crazing( pw, q4, dry, fp, u ) {
 
 }
 
-// Pinholes left by air bubbles. Fade: period 0.004 g, from 2 px.
+// Pinholes left by air bubbles, 0.0036 g across. Fade: from 0.5 px across.
 function pinholes( p, fp, u ) {
 
 	const g = u.grainM;
-	const pin = grains( p, g.mul( 0.012 ), fp, 2.2, { gap: 0.3, radius: 0.15, round: 0.15 } );
-	const hole = step( 0.9, pin.id.x ).mul( pin.body ).mul( fadeIn( g.mul( 0.004 ), fp, 2.0, 5.0 ) );
+	// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+	const pin = grains( p, g.mul( 0.012 ), fp, 2.2, { gap: 0.05, radius: 0.2, round: 0.15 } );
+	const hole = step( 0.9, pin.id.x ).mul( pin.body ).mul( keepArea( g.mul( 0.0018 ), fp ) ).mul( fadeIn( g.mul( 0.0036 ), fp, 0.5, 1.5 ) );
 	return { hole, slope: pin.grad.mul( - 0.3 ).mul( hole ) };
 
 }

@@ -18,7 +18,7 @@
 // Returns { color, slope, cavity, rough, s2 } for shader.js.
 
 import { vec2, vec3, float, floor, mix, smoothstep, step, clamp, mod, fract } from 'three/tsl';
-import { fadeIn, pick } from '../../core/lod.js';
+import { fadeIn, keepArea, pick } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { rot2, cells, fbm, band, warp2, grains } from './common.js';
 
@@ -74,8 +74,9 @@ export function buildWalnut( p, fp, u ) {
 	const C = cells( p, u.cellM, fp, 3.3, { jitter: 0.9, crown: 0.4 } );
 	const pit = smoothstep( 0.12, 0.04, C.V.toSeed.length() ).mul( step( 0.6, C.id.y ) ).mul( fadeIn( u.cellM.mul( 0.25 ), fp, 2.0, 5.0 ) );
 	color = color.mul( C.id.x.sub( 0.5 ).mul( 0.4 ).mul( C.w ).add( 1 ) ).mul( float( 1 ).sub( C.wall.mul( 0.3 ) ) ).mul( float( 1 ).sub( pit.mul( 0.4 ) ) );
-	const P = grains( p, u.cellM.mul( 6 ), fp, 5.5, { gap: 0.3, radius: 0.15, round: 0.3 } );
-	const pore = step( 0.7, P.id.x ).mul( P.body ).mul( fadeIn( u.cellM.mul( 1.5 ), fp, 2.0, 5.0 ) );
+	// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+	const P = grains( p, u.cellM.mul( 6 ), fp, 5.5, { gap: 0.05, radius: 0.2, round: 0.3 } );
+	const pore = step( 0.7, P.id.x ).mul( P.body ).mul( keepArea( u.cellM.mul( 0.9 ), fp ) ).mul( fadeIn( u.cellM.mul( 1.8 ), fp, 0.5, 1.5 ) );
 	color = color.mul( float( 1 ).sub( pore.mul( 0.55 ) ) );
 
 	const amp = u.relief.mul( g ).mul( 0.9 ); // pit depth, meters

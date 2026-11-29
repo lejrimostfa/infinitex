@@ -14,7 +14,7 @@
 
 import { vec2, float, mix, smoothstep, step, mod } from 'three/tsl';
 import { ixTime } from '../../core/clock.js';
-import { fadeIn, fadeOn, gate } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { arrival, heroSeed, rough, ageMeters } from '../../core/front.js';
@@ -48,10 +48,11 @@ export function buildMelt( p, fp, u, prog ) {
 	// Bubbles: round, 0.2 to 1 mm, in milky clouds where the water froze fast.
 	const cloud = smoothstep( 0.5, 0.75, fbm( p, float( 0.04 ), fp, 3, 3 ) );
 	// The bubbles fade under 1.25 mm per pixel: the gate skips them there.
-	const Bb = gate( fadeOn( 2.5e-3, fp, 2.0 ), { b: 0 }, () => {
+	const Bb = gate( fadeOn( 9e-4, fp, 0.5 ), { b: 0 }, () => {
 
-		const Bu = grains( p, float( 2.5e-3 ), fp, 9.1, { gap: 0.3, radius: 0.18, round: 0.6, crown: 0.9 } );
-		return { b: Bu.body.mul( step( 0.55, Bu.id.x ) ).mul( fadeIn( 2.5e-3, fp, 2.0, 6.0 ) ) };
+		// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+		const Bu = grains( p, float( 2.5e-3 ), fp, 9.1, { gap: 0.05, radius: 0.23, round: 0.6, crown: 0.9 } );
+		return { b: Bu.body.mul( step( 0.55, Bu.id.x ) ).mul( keepArea( float( 4.5e-4 ), fp ) ).mul( fadeIn( 9e-4, fp, 0.5, 1.5 ) ) };
 
 	}, [ p, fp ] );
 	const bub = Bb.b.mul( 0.6 ).add( cloud.mul( 0.2 ) );

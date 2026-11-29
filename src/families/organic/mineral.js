@@ -21,7 +21,7 @@
 // Returns { color, slope, cavity, rough, s2, coat, metal }.
 
 import { vec2, vec3, float, fract, floor, mix, smoothstep, step, sin, atan, mod, clamp } from 'three/tsl';
-import { fadeIn, surfaceGradient } from '../../core/lod.js';
+import { fadeIn, keepArea, surfaceGradient } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { crystals } from '../stone/crystals.js';
@@ -117,8 +117,9 @@ export function buildCoal( p, fp, u ) {
 	const hk = band( fract( ang.mul( 120 / 6.283 ) ).sub( 0.5 ).mul( ro.mul( g ).mul( 6.283 / 120 ) ), g.mul( 0.0015 ), fp )
 		.mul( smoothstep( 0.12, 0.0, V.edge ) ).mul( fadeIn( ro.mul( g ).mul( 6.283 / 120 ), fp, 3.0, 8.0 ) );
 	slope = slope.add( vec2( er.y.negate(), er.x ).mul( hk ).mul( 0.15 ) );
-	const P = grains( p, u.featureM, fp, 5.5, { gap: 0.3, radius: 0.25, round: 0.3, tilt: 1 } );
-	const pyr = P.body.mul( step( 0.97, P.id.x ) ).mul( u.dust ).mul( fadeIn( u.featureM, fp, 1.0, 3.0 ) );
+	// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+	const P = grains( p, u.featureM, fp, 5.5, { gap: 0.05, radius: 0.3, round: 0.3, tilt: 1 } );
+	const pyr = P.body.mul( step( 0.97, P.id.x ) ).mul( u.dust ).mul( keepArea( u.featureM.mul( 0.25 ), fp ) ).mul( fadeIn( u.featureM.mul( 0.5 ), fp, 0.5, 1.5 ) );
 	let color = mix( u.color, u.color2, bright ).mul( k.z.sub( 0.5 ).mul( 0.15 ).mul( wV ).add( 1 ) );
 	color = color.add( edge.mul( 0.04 ) ).mul( float( 1 ).sub( cleat.mul( 0.7 ) ) );
 	color = mix( color, vec3( 0.75, 0.62, 0.3 ), pyr );
