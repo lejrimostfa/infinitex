@@ -219,8 +219,43 @@ function turned( c, profile, nu, { inward = false, keep = null } = {} ) {
 
 	const n = profile.length - 1, at = ( v ) => { const x = Math.min( n - 1e-6, v * n ), k = Math.floor( x ), t = x - k; return [ profile[ k ][ 0 ] + ( profile[ k + 1 ][ 0 ] - profile[ k ][ 0 ] ) * t, profile[ k ][ 1 ] + ( profile[ k + 1 ][ 1 ] - profile[ k ][ 1 ] ) * t ]; };
 	// Each straight piece of the profile is its own strip, so its corners stay sharp.
-	return merge( profile.slice( 0, - 1 ).map( ( _, k ) => surface( nu, 1, ( u, v ) => { const [ r, y ] = at( ( k + v ) / n ); return new THREE.Vector3( c.x + r * Math.sin( u * 2 * Math.PI ), c.y + y, c.z + r * Math.cos( u * 2 * Math.PI ) ); },
-		{ face: new THREE.Vector3( c.x, c.y + ( profile[ k ][ 1 ] + profile[ k + 1 ][ 1 ] ) / 2 + ( profile[ k + 1 ][ 0 ] - profile[ k ][ 0 ] ) * ( inward ? - 30 : 30 ), c.z ), away: ! inward, keep: keep ? ( u ) => keep( u * 2 * Math.PI ) : null } ) ) );
+	const strips = profile.slice( 0, - 1 ).map( ( _, k ) => surface( nu, 1, ( u, v ) => { const [ r, y ] = at( ( k + v ) / n ); return new THREE.Vector3( c.x + r * Math.sin( u * 2 * Math.PI ), c.y + y, c.z + r * Math.cos( u * 2 * Math.PI ) ); },
+		{ face: new THREE.Vector3( c.x, c.y + ( profile[ k ][ 1 ] + profile[ k + 1 ][ 1 ] ) / 2 + ( profile[ k + 1 ][ 0 ] - profile[ k ][ 0 ] ) * ( inward ? - 30 : 30 ), c.z ), away: ! inward, keep: keep ? ( u ) => keep( u * 2 * Math.PI ) : null } ) );
+	if ( ! keep ) return merge( strips );
+	// Where an opening cuts the moulding, close its end with the profile's
+	// own section. Without it the eye looks into the hollow moulding.
+	const kept = Array.from( { length: nu }, ( _, i ) => keep( ( i + 0.5 ) / nu * 2 * Math.PI ) ), caps = [];
+	for ( let i = 0; i < nu; i ++ ) if ( kept[ i ] !== kept[ ( i + nu - 1 ) % nu ] ) caps.push( cap( c, profile, i / nu * 2 * Math.PI, kept[ i ] ? - 1 : 1 ) );
+	return merge( [ ...strips, ...caps ] );
+
+}
+
+// The flat section of a turned profile at angle a, its normal along the
+// direction of growing a (`toward` 1) or against it (- 1). The profile is
+// closed by a straight line from its last point back to its first.
+function cap( c, profile, a, toward ) {
+
+	const s = Math.sin( a ), co = Math.cos( a ), n = new THREE.Vector3( co, 0, - s ).multiplyScalar( toward );
+	const pts = profile.map( ( [ r, y ] ) => new THREE.Vector2( r, y ) );
+	if ( pts[ 0 ].distanceTo( pts[ pts.length - 1 ] ) < 1e-6 ) pts.pop();
+	const r0 = Math.min( ...pts.map( ( p ) => p.x ) ), y0 = Math.min( ...pts.map( ( p ) => p.y ) );
+	const pos = [], nrm = [], uvs = [], index = [];
+	for ( const p of pts ) { pos.push( c.x + p.x * s, c.y + p.y, c.z + p.x * co ); nrm.push( n.x, n.y, n.z ); uvs.push( p.x - r0, p.y - y0 ); }
+	const P = ( k ) => new THREE.Vector3().fromArray( pos, k * 3 );
+	for ( const t of THREE.ShapeUtils.triangulateShape( pts, [] ) ) {
+
+		const p0 = P( t[ 0 ] );
+		if ( P( t[ 1 ] ).sub( p0 ).cross( P( t[ 2 ] ).sub( p0 ) ).dot( n ) < 0 ) t.reverse();
+		index.push( ...t );
+
+	}
+
+	const g = new THREE.BufferGeometry();
+	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+	g.setAttribute( 'normal', new THREE.Float32BufferAttribute( nrm, 3 ) );
+	g.setAttribute( 'uv', new THREE.Float32BufferAttribute( uvs, 2 ) );
+	g.setIndex( index );
+	return g;
 
 }
 
