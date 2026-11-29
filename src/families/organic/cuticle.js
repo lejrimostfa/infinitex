@@ -22,7 +22,7 @@
 // Returns { color, slope, cavity, rough, s2, ... } as every organic mode.
 
 import { vec2, float, floor, fract, mix, smoothstep, step, clamp, sin, positionViewDirection, normalView } from 'three/tsl';
-import { fadeIn, fadeOn, gate } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { fbm, cells, hairs } from './common.js';
@@ -45,17 +45,21 @@ export function buildChitin( p, fp, u ) {
 	color = color.mul( float( 1 ).sub( under.mul( 0.55 ) ) );
 	let slope = vec2( 0, lip.mul( - 1.6 ) );
 	// L1: punctures, and the short hairs that grow from them.
-	// A pit is drawn while its cell spans 3/4 of a pixel, gone under 1/4.
-	// Before, it faded at 2 px: pitted near, smooth far. Once faded, its
+	// A pit is a soft disc of radius 0.2 cell. Its edge widens to a pixel
+	// as it shrinks (anti-aliased) and keepArea holds its true area. It is
+	// drawn while its cell spans 3 px or more, gone under 1 px. Then its
 	// mean darkening stays (pit area 0.126 of a cell, density of them).
+	// Drawn down to 1/4 px without anti-aliasing, the pits turned the bee
+	// into salt and pepper, smeared by TRAA when it moved.
 	const pq = wrapCoord( p.div( u.featureM ) ).add( s.mul( 1.3 ) ).toVar();
-	const wP = fadeIn( u.featureM, fp, 0.25, 0.75 ).toVar();
-	const P = gate( fadeOn( u.featureM, fp, 0.25 ), { pit: 0, slope: [ 0, 0 ] }, () => {
+	const wP = fadeIn( u.featureM, fp, 1.0, 3.0 ).toVar();
+	const P = gate( fadeOn( u.featureM, fp, 1.0 ), { pit: 0, slope: [ 0, 0 ] }, () => {
 
 		const V = voronoi( pq, 0.8 );
 		const r = V.toSeed.length().max( 1e-4 );
 		const on = step( hash3( V.id1.add( 6.1 ) ).x, u.density );
-		const pit = smoothstep( 0.3, 0.1, r ).mul( on ).mul( wP );
+		const hw = fp.div( u.featureM ).mul( 0.5 ).max( 0.1 );
+		const pit = smoothstep( hw.add( 0.2 ), float( 0.2 ).sub( hw ), r ).mul( keepArea( u.featureM.mul( 0.2 ), fp ) ).mul( on ).mul( wP );
 		return { pit, slope: V.toSeed.div( r ).mul( smoothstep( 0.34, 0.2, r ).mul( smoothstep( 0.04, 0.2, r ) ) ).mul( on ).mul( 1.4 ) };
 
 	}, [ pq, fp, wP ] );
