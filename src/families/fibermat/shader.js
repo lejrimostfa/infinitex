@@ -10,6 +10,7 @@
 // 1.5 px only their mean colour is computed. The papier-mache pieces and the
 // fused drops sit in gates on their amount, so the other mats skip them.
 
+import { folds } from './fold.js';
 import { uv, vec2, vec3, float, floor, fract, clamp, smoothstep, step, sqrt, mix, sin, cos, normalView, tangentView, bitangentView } from 'three/tsl';
 import { footprint, fadeIn, fadeOn, gate, gateGpu, composeRoughness, specularAA, perturbNormal } from '../../core/lod.js';
 import { hash1, hash3, valueNoise } from '../../core/hash.js';
@@ -222,17 +223,20 @@ export function buildFibermatNodes( u, opts = {} ) {
 	color = color.mul( mix( float( 1 ), kh.mul( 0.1 ).add( 0.92 ), wK ) );
 
 	const sFib = F.sFib.mul( u.contrast ).add( sKnit );
-	const total = sFib.add( sLump ).add( sFlute ).add( P.sPatch );
+	// Folds compile only when the preset has them (read at build).
+	const FO = u.folds.value > 0 && u.foldM.value > 0 ? folds( p0, fp, u ) : { slope: vec2( 0 ), tone: float( 1 ), s2: float( 0 ), cavity: float( 0 ) };
+	color = color.mul( FO.tone );
+	const total = sFib.add( sLump ).add( sFlute ).add( P.sPatch ).add( FO.slope );
 	const base = ( opts.baseNormal ?? normalView ).toVar( 'ix_base_normal' );
 	const normalNode = perturbNormal( base, total, tangentView, bitangentView ).toVar( 'ix_normal' );
 
-	const s2 = float( 1 ).sub( wFib ).mul( 0.04 ).mul( u.contrast ).mul( u.flatten.add( 0.3 ) );
+	const s2 = float( 1 ).sub( wFib ).mul( 0.04 ).mul( u.contrast ).mul( u.flatten.add( 0.3 ) ).add( FO.s2 );
 	const roughnessNode = specularAA( composeRoughness( mix( u.roughness, float( 0.32 ), F.bond ), s2 ), normalNode );
 	const nodes = {
 		colorNode: color, normalNode, roughnessNode, metalnessNode: float( 0 ),
 		sheenNode: meanCol.mul( u.sheenAmt ), sheenRoughnessNode: float( 0.6 ),
 	};
-	const cavity = float( 1 ).sub( l0 ).mul( 0.5 ).mul( u.lumps ).add( float( 1 ).sub( sin( fl ).mul( 0.5 ).add( 0.5 ) ).mul( 0.4 ).mul( wF ) );
+	const cavity = float( 1 ).sub( l0 ).mul( 0.5 ).mul( u.lumps ).add( float( 1 ).sub( sin( fl ).mul( 0.5 ).add( 0.5 ) ).mul( 0.4 ).mul( wF ) ).add( FO.cavity );
 	applySurface( nodes, u.surface, { cavity, flatNormal: base, porosity: 1 } );
 	nodes.debug = { fp, w1: wFib, w2: wL, w3: P.wP, covered: float( 1 ) };
 	return nodes;

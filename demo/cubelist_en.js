@@ -71,6 +71,7 @@ export const CUBES_EN = {
 	'Feutre synthétique': { name: 'Synthetic felt', zoom: 'Bonded polyester fibres: melted beads at the crossings' },
 	'Laine bouillie': { name: 'Boiled wool', zoom: 'Crushed stitches under coarse fibres' },
 	'Papier': { name: 'Paper', zoom: 'Cellulose ribbons, cloudy formation' },
+	'Lettre pliée': { name: 'Folded letter', zoom: 'Mountain and valley folds, crushed fibres' },
 	'Carton ondulé': { name: 'Corrugated cardboard', zoom: 'Flutes under the liner, kraft fibres' },
 	'Papier mâché': { name: 'Papier-mâché', zoom: 'Torn pieces glued down, printed text' },
 	// 5. Basketry and braiding
@@ -180,6 +181,7 @@ export const CUBES_EN = {
 	'Neige': { name: 'Snow', zoom: 'Rounded grains, hexagonal crystals' },
 	'Givre': { name: 'Frost', zoom: 'Fern-like dendrites, branches at 60 degrees' },
 	'Glace': { name: 'Ice', zoom: 'Trapped bubbles, white cracks, scratches' },
+	'Glace en crêpes': { name: 'Pancake ice', zoom: 'Round plates with raised rims, dark water and slush' },
 	'Sel, sucre': { name: 'Salt, sugar', zoom: 'Salt cubes, growth steps' },
 	// 'Poussière' occurs in rows 13 and 17. Row 13 zoom here, row 17 in ZOOM_EN.
 	'Poussière': { name: 'Dust', zoom: 'Particles, fibres, pollen on black' },
@@ -228,6 +230,7 @@ export const CUBES_EN = {
 	'Rayures': { name: 'Scratches', zoom: 'Nearly parallel scratches, three widths, a matt haze' },
 	'Piqûres': { name: 'Pitting', zoom: 'Holes in clusters, a halo of deposit, bowls' },
 	'Auréoles': { name: 'Water rings', zoom: 'A brown tide line, a glass ring never closed' },
+	'Verglas': { name: 'Verglas', zoom: 'Clear ice over the wood, frozen drops, air bubbles' },
 	// 18. Painted and decorated
 	'Peinture à l’huile': { name: 'Oil paint', zoom: 'Brush-hair furrows, canvas, crazing, pigments' },
 	'Broderie': { name: 'Embroidery', zoom: 'Straight stitches of glossy thread, twisted plies' },
@@ -237,6 +240,8 @@ export const CUBES_EN = {
 	'Aquarelle': { name: 'Watercolour', zoom: 'Pigment at the edge of the wash, backruns' },
 	'Crayon graphite': { name: 'Graphite pencil', zoom: 'Hatching, lead caught on the tooth of the paper' },
 	'Papier marbré': { name: 'Marbled paper', zoom: 'Bands combed into arches, two passes' },
+	'Collage déchiré': { name: 'Torn paper collage', zoom: 'Torn edges, a white fringe of fibres' },
+	'Brosse sèche': { name: 'Dry brush', zoom: 'Bristle streaks, paint on the tooth only' },
 	'Tatouage sur tissu': { name: 'Tattoo on fabric', zoom: 'The ink dyes the fibres, some stay white' },
 	// 19. Science fiction
 	'Peinture à paillettes': { name: 'Metallic flake paint', zoom: 'Tilted aluminium flakes under the clear coat' },

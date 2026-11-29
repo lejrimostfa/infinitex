@@ -20,7 +20,7 @@ export const GROUND_DEFAULTS = {
 	family: 'ground',
 	intent: 'dry beach sand',
 	seed: 1,
-	mode: 'sand', // soil | sand | gravel | mud | snow | frost | ice | crystals | dust
+	mode: 'sand', // soil | sand | gravel | mud | snow | frost | ice | crystals | dust | pancake
 	grain_mm: 0.35, // main element: grain, pebble, crumb, mud plate, frost feather, crystal
 	size_variation: 0.5, // spread of the element sizes
 	color: '#c9b08a', // main tone

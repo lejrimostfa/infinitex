@@ -17,6 +17,7 @@
 //   scratched      scuffs along one way: parallel scratches, haze     (states_scratch.js)
 //   pitted         pitting corrosion: clusters of holes with a halo   (states_pit.js)
 //   ringed         dried water: tide lines, the ring of a glass       (states_ring.js)
+//   glazed         verglas: clear ice from freezing rain, frozen drops (states_glaze.js)
 // The keys are adjectives: plastic, organic and ceramic already use
 // `dust` and `frost` for their own matter.
 //
@@ -46,6 +47,7 @@ import { buildPrints } from './states_print.js';
 import { buildScratched } from './states_scratch.js';
 import { buildPitted } from './states_pit.js';
 import { buildRinged } from './states_ring.js';
+import { buildGlazed } from './states_glaze.js';
 
 export const STATES_DEFAULTS = {
 	dusty: 0, dusty_color: '#8f877c', dusty_um: 40, // mean mote size
@@ -65,15 +67,16 @@ export const STATES_DEFAULTS = {
 	scratched: 0, scratched_mm: 45, scratched_deg: 20, // spacing of the scuffs, the way it rubbed
 	pitted: 0, pitted_color: '#6b3d1c', pitted_mm: 18, // spacing of the clusters of pits
 	ringed: 0, ringed_color: '#7d5f3a', ringed_mm: 65, // width of a glass foot
+	glazed: 0, glazed_mm: 3, // thickness of the ice at its thickest
 };
 
-const KEYS = [ 'dusty', 'muddy', 'burnt', 'rusty', 'frosted', 'bloody', 'sweaty', 'greasy', 'verdigris', 'salty', 'limy', 'sooty', 'streaked', 'fingerprinted', 'scratched', 'pitted', 'ringed' ];
+const KEYS = [ 'dusty', 'muddy', 'burnt', 'rusty', 'frosted', 'bloody', 'sweaty', 'greasy', 'verdigris', 'salty', 'limy', 'sooty', 'streaked', 'fingerprinted', 'scratched', 'pitted', 'ringed', 'glazed' ];
 const COLORS = { dusty_color: 'dustColor', muddy_color: 'mudColor', rusty_color: 'rustColor', frosted_color: 'frostColor', bloody_color: 'bloodColor', greasy_color: 'greaseColor',
 	verdigris_color: 'verdigrisColor', salty_color: 'saltColor', limy_color: 'limeColor', sooty_color: 'sootColor', streaked_color: 'grimeColor', pitted_color: 'pitColor', ringed_color: 'ringColor' };
 const SIZES = { dusty_um: [ 'dustM', 1e-6 ], muddy_mm: [ 'mudM', 1e-3 ], burnt_mm: [ 'burntM', 1e-3 ], rusty_mm: [ 'rustM', 1e-3 ],
 	frosted_um: [ 'frostM', 1e-6 ], bloody_mm: [ 'bloodM', 1e-3 ], sweaty_mm: [ 'sweatM', 1e-3 ], greasy_mm: [ 'greaseM', 1e-3 ],
 	verdigris_mm: [ 'verdigrisM', 1e-3 ], salty_um: [ 'saltM', 1e-6 ], limy_mm: [ 'limeM', 1e-3 ], sooty_mm: [ 'sootM', 1e-3 ], streaked_mm: [ 'streakM', 1e-3 ], fingerprinted_mm: [ 'printM', 1e-3 ],
-	scratched_mm: [ 'scratchM', 1e-3 ], pitted_mm: [ 'pitM', 1e-3 ], ringed_mm: [ 'ringM', 1e-3 ] };
+	scratched_mm: [ 'scratchM', 1e-3 ], pitted_mm: [ 'pitM', 1e-3 ], ringed_mm: [ 'ringM', 1e-3 ], glazed_mm: [ 'glazeM', 1e-3 ] };
 
 // True when a state is on at build time (its amount uniform above 0). A
 // family reads it to choose a build, as woven does around its weave gate.
@@ -102,7 +105,7 @@ export function applyStatesPreset( s, p ) {
 
 const BUILDERS = { dusty: buildDust, muddy: buildMud, burnt: buildBurnt, rusty: buildRustState, frosted: buildFrost, bloody: buildBlood, sweaty: buildSweat, greasy: buildGrease,
 	verdigris: buildVerdigris, salty: buildSalt, limy: buildLime, sooty: buildSoot, streaked: buildStreaked, fingerprinted: buildPrints,
-	scratched: buildScratched, pitted: buildPitted, ringed: buildRinged };
+	scratched: buildScratched, pitted: buildPitted, ringed: buildRinged, glazed: buildGlazed };
 
 // Lays one covering layer L over the nodes:
 //   cov    0..1, where the layer hides the matter

@@ -80,6 +80,8 @@ Limits:
 
 Felt and boiled wool, paper, cardboard and corrugated board, papier-mache.
 
+Folds (2026-11-29, fibermat/fold.js): `folds` and `fold_mm` crease a sheet in a grid, mountain or valley by a hash: the sheet bends over 4 mm toward a valley, a pale line where a mountain fold cracked, a dark one in a valley. The slope flips at the crease, so within a pixel of it the slope is their mean, zero; the lines come in once a pixel wide. Compiled only when both are above 0. Cube: Folded letter.
+
 ## 5. Basketry and braiding
 
 Wicker, raffia, bamboo and tatami are `woven` presets; rope is family `rope`. Family `interlace` (`src/families/interlace/`) draws the open or plaited structures, one mode per graph:
@@ -305,6 +307,8 @@ Family `ground` (`src/families/ground/`), one mode per graph. Shared blocks in `
 
 Limits: salt looks plain white from afar and nothing glitters at far views (it would flicker); the gravel mineral grains up close are a fairly even mosaic; ice depth is a parallax trick, it does not show what is behind; the dust swipe sits at a fixed place on each face (uv 0..1).
 
+Pancake ice (2026-11-29, ground/pancake.js): round plates of `grain_mm` crowded on dark water, each a little tilted on the swell, a raised white collar where they knocked together, frazil needles on top (`crack_mm`), slush in the water. Far, the sea is the mean of plates and water (COVER 0.62). The cube sets `micro: 0`: the granular micro detail of the ground family drifted 5.8 % at 1 mm on the glossy water. Snow already had sun cups and a granular crust (snow.js), so no new snow mode.
+
 ## 14. Organic, plants (*in progress*: family written, first review)
 
 Family `plant` (`src/families/plant/`), one mode per graph:
@@ -401,6 +405,7 @@ Second layer, `core/states.js` (`applyStates`, right after `applySurface`): what
 | `scratched` | `scratched_mm`, `scratched_deg` | scuffs stretched along the rub: a haze that only dulls, then nearly parallel scratches at three widths (70, 24 and 8 um), each tapered, a few crossing at 30 degrees. Pale and matt in the scratch, a groove with one lit side | states_scratch.js |
 | `pitted` | `pitted_mm`, `pitted_color` | pitting corrosion: clusters of round holes (0.3 to 1.2 mm and 0.1 to 0.36 mm), dark bowls with a halo of deposit, a stain around each cluster. Kills the gloss and the metal where it digs | states_pit.js |
 | `ringed` | `ringed_mm`, `ringed_color` | dried water: spills with a brown tide line and fainter lines inside (the rings of states_lime.js), and the ring of a glass, never closed, pale and cloudy on a varnish | states_ring.js |
+| `glazed` | `glazed_mm` | verglas: a coat of clear ice that drowns the small relief and makes the matter look wet; lumps a few cm wide, ridges down a wall where the water ran before it froze, frozen drops (low lenses, from 8 pixels across, else their rim sparkles on the mirror), air bubbles. Roughness 0.04 and a clear coat | states_glaze.js |
 
 Shared shapes in `core/states_shape.js`: `blobs` (splashes, spots, drops, stains: one per cell, 3 x 3 search, ragged or wicked edges, signed distance in meters), `dome` (slope of a liquid cap), `lens` (drop optics), `over`, `hero`. `hero` puts one mark near the middle of a 30 cm face so the deepest zoom of the demo lands on a mark edge; on a real asset it is one mark at that coordinate. Also `thin` (a tide line or ring that is never thinner than a pixel and keeps its light) and `veil` (the cover left to a haze once its grains come into view, so far and near covers match; the grain covers it needs were measured, 0.71 for the packed lumps). What runs down a face is in `core/states_flow.js`: `streaks` (one under each spot of `blobs`) and `runs` (free tracks: rain, lime drips, and soot with the direction reversed).
 
@@ -465,6 +470,8 @@ Marks on paper (2026-11-29, ideas from the print subjects of gokayfem/glsl-studi
 | Marbled paper | combed arches |
 
 Gate, WebGPU: halftone, letterpress and watercolour pass at the ten heights. Graphite and marbled pass from 25 cm down and shimmer at 50 cm (1.74 and 1.63 for a limit of 1.6; the bare paper is at 1.56 there): the picture's edges for the pencil, bands squeezed thin next to a comb tooth for the marbling. Cost: the paper itself is 18 ms at 2 cm at 1080p (its fibres, older code); the marks add 1 to 6 ms (watercolour the most). Limits: the letters are not letters. The halftone picture is the one landscape. No watermark (it needs light from behind) and no fold crease yet.
+
+Dry brush and collage (2026-11-29, paperbrush.js, ideas from the print subjects of gokayfem/glsl-studies). `drybrush`: strokes of `size_mm` in rows, bristle streaks of `feature_mm`, paint laid only where the tooth of the paper stands above 1 - pressure (the far tone is the pressure, as for graphite), loaded at the start of a stroke and dry at the end. `collage`: torn pieces of three papers (`size_mm`), a ragged outline at two scales and a white fringe of pulled fibres along the edge of the piece on top (`amount`). Both pass the gate.
 
 ## 19. Science fiction (*in progress*: family written, first review)
 

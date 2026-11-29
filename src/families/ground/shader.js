@@ -18,14 +18,16 @@ import { buildFrost } from './frost.js';
 import { buildIce } from './ice.js';
 import { buildCrystals } from './crystals.js';
 import { buildDust } from './dust.js';
+import { buildPancake } from './pancake.js';
 
 const MODES = {
 	sand: buildSand, gravel: buildGravel, soil: buildSoil, mud: buildMud, snow: buildSnow,
 	frost: buildFrost, ice: buildIce, crystals: buildCrystals, dust: buildDust,
+	pancake: buildPancake,
 };
 
 // How much each matter drinks water (surface.js wetness).
-const POROSITY = { sand: 0.9, gravel: 0.6, soil: 1, mud: 0.8, snow: 0.3, frost: 0.2, ice: 0, crystals: 0.4, dust: 0.9 };
+const POROSITY = { sand: 0.9, gravel: 0.6, soil: 1, mud: 0.8, snow: 0.3, frost: 0.2, ice: 0, crystals: 0.4, dust: 0.9, pancake: 0.1 };
 
 // The relief large enough to move vertices (preset.displace), as a height
 // in meters along the normal, or null when the mode has none. Sand: its

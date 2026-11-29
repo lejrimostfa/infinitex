@@ -48,6 +48,7 @@ export const CUBES = [
 		{ name: 'Papier', preset: { family: 'fibermat', color: '#f1eee6', color2: '#e9e5da', color_variation: 0.06, fiber_um: 30, fiber_mm: 1.8, curl: 0.25, flatten: 0.25, contrast: 0.35, formation: 0.35, formation_mm: 4, lumps: 0.08, roughness: 0.75, sheen: 0.1 }, zoom: 'Rubans de cellulose, épair nuageux' },
 		{ name: 'Carton ondulé', preset: { family: 'fibermat', color: '#a3794c', color2: '#8f683f', color_variation: 0.2, fiber_um: 35, fiber_mm: 2.5, curl: 0.3, flatten: 0.3, contrast: 0.8, formation: 0.4, lumps: 0.1, flute_mm: 7, flute_depth: 0.5, roughness: 0.85, sheen: 0.1 }, zoom: 'Cannelures sous la couverture, fibres kraft' },
 		{ name: 'Papier mâché', preset: { family: 'fibermat', color: '#e4dccb', color2: '#d8cfbc', color_variation: 0.1, fiber_um: 28, fiber_mm: 1.6, curl: 0.3, flatten: 0.3, contrast: 0.5, formation: 0.3, lumps: 0.35, lumps_mm: 12, patches: 1, patch_mm: 22, print: 0.6, roughness: 0.6, gloss: 0.25 }, zoom: 'Morceaux déchirés collés, texte imprimé' },
+		{ name: 'Lettre pliée', preset: { family: 'fibermat', color: '#f1eee6', color2: '#e9e5da', color_variation: 0.06, fiber_um: 30, fiber_mm: 1.8, curl: 0.25, flatten: 0.25, contrast: 0.35, formation: 0.35, formation_mm: 4, lumps: 0.08, roughness: 0.75, sheen: 0.1, folds: 1, fold_mm: 75, intent: 'a folded letter, opened' }, zoom: 'Plis en montagne et en vallée, fibres écrasées' },
 	] ),
 	g( '5. Vannerie et tressage', [
 		{ name: 'Osier, rotin', preset: { family: 'woven', fray: 0, ends_per_cm: 1.1, picks_per_cm: 1.6, fill: 0.95, flatten: 1, round_shade: 0.85, slub: 0.35, slub_mm: 40, irregularity: 0.5, twist_ratio: 30, twist_deg: 2, fiber_um: 45, warp_color: '#b08d5c', weft_color: '#a3804f', color_variation: 0.25, roughness: 0.55, sheen: 0.1, gloss: 0.15 }, zoom: 'Brins ronds dessus dessous, fibres du bois' },
@@ -166,6 +167,7 @@ export const CUBES = [
 		{ name: 'Glace', preset: { family: 'ground', mode: 'ice', intent: 'clear lake ice', grain_mm: 1.5, color: '#a9c8d8', color2: '#e8f2f8', color3: '#14303e', crack_mm: 1, bubbles: 0.6, cracks: 0.5, scratches: 0.6, roughness: 0.08, seed: 7 }, zoom: 'Bulles piégées, fissures blanches, rayures' },
 		{ name: 'Sel, sucre', preset: { family: 'ground', mode: 'crystals', intent: 'coarse sea salt', grain_mm: 0.9, color: '#eceae6', color2: '#c4ccd4', color3: '#3a3e46', cubic: 1, sparkle: 0.8, roughness: 0.35, seed: 8 }, zoom: 'Cubes de sel, marches de croissance' },
 		{ name: 'Poussière', preset: { family: 'ground', mode: 'dust', intent: 'dust on black lacquer', grain_mm: 0.03, color: '#a8a096', color2: '#d8d2c8', color3: '#121214', cover: 0.6, roots: 0.5, roughness: 0.3, seed: 9 }, zoom: 'Particules, fibres, pollen sur fond noir' },
+		{ name: 'Glace en crêpes', preset: { family: 'ground', mode: 'pancake', intent: 'pancake ice on a cold sea', grain_mm: 80, crack_mm: 2, color: '#c9d3da', color2: '#eef3f6', color3: '#0e1d26', relief: 1, roughness: 0.75, seed: 3, micro: 0 }, zoom: 'Plaques rondes à bord relevé, eau noire et neige fondue' },
 	] ),
 	g( '14. Végétal', [
 		{ name: 'Feuille', preset: { family: 'plant', mode: 'leaf', intent: 'green leaf, upper side', angle_deg: 35, color: '#3e6a23', color2: '#a3b450', color3: '#2a4a1a', color4: '#c9d3b8', size_mm: 18, cell_um: 50, veins: 0.85, stomata: 0.6, scatter: 0.6, roughness: 0.38, sheen: 0.15, seed: 3 }, zoom: 'Cellules en puzzle, stomates : deux cellules de garde' },
@@ -216,6 +218,7 @@ export const CUBES = [
 		{ name: 'Rayures', preset: { family: 'plastic', mode: 'solid', intent: 'scuffs on glossy black plastic', color: '#0c0c0e', roughness: 0.06, fingerprinted: 0, seed: 4, scratched: 1 }, zoom: 'Rayures presque parallèles, trois largeurs, voile mat' },
 		{ name: 'Piqûres', preset: { family: 'metal', mode: 'brushed', metal: 'steel', roughness: 0.18, grain_um: 25, anisotropy: 0.3, seed: 6, pitted: 1, intent: 'pitting corrosion on brushed steel' }, zoom: 'Trous en grappes, halo de dépôt, cuvettes' },
 		{ name: 'Auréoles', preset: { family: 'wood', intent: 'water rings on a varnished table', early_color: '#7a5236', late_color: '#47291a', ring_mm: 3, ring_porous: 0.3, pores: 0.7, pore_um: 140, rays: 0.3, ray_mm: 0.6, knots: 0.15, roughness: 0.45, gloss: 0.85, seed: 2, ringed: 1 }, zoom: 'Ligne de marée brune, rond de verre jamais fermé' },
+		{ name: 'Verglas', preset: { family: 'wood', intent: 'verglas on rough oak', early_color: '#c49a66', late_color: '#8b6038', ring_mm: 3, latewood: 0.4, saw: 1, roughness: 0.75, rays: 0.5, ray_mm: 4, pores: 0.8, pore_um: 250, knots: 0.5, seed: 1, glazed: 1 }, zoom: 'Glace claire sur le bois, gouttes gelées, bulles d’air' },
 	] ),
 	g( '18. Peint et décoré', [
 		{ name: 'Peinture à l’huile', preset: { family: 'decor', mode: 'oil', size_mm: 11, feature_mm: 0.35, amount: 0.5, varnish: 0.5, roughness: 0.55, seed: 1 }, zoom: 'Sillons des poils, toile, craquelures, pigments' },
@@ -227,6 +230,8 @@ export const CUBES = [
 		{ name: 'Aquarelle', preset: { family: 'decor', mode: 'watercolor', intent: 'watercolour washes with backruns', size_mm: 55, feature_mm: 0.5, color: '#2f6f9f', color2: '#c9562c', color3: '#5d8a3a', amount: 0.6, seed: 3 }, zoom: 'Pigment au bord du lavis, auréoles de reprise' },
 		{ name: 'Crayon graphite', preset: { family: 'decor', mode: 'graphite', intent: 'pencil drawing of a landscape', size_mm: 30, feature_mm: 0.5, amount: 0.7, seed: 4 }, zoom: 'Hachures, mine accrochée au grain du papier' },
 		{ name: 'Papier marbré', preset: { family: 'decor', mode: 'marbled', intent: 'combed marbled paper', size_mm: 10, feature_mm: 18, color: '#1f3a6b', color2: '#a8322a', color3: '#d9a441', amount: 0.5, seed: 5 }, zoom: 'Bandes peignées en arcs, deux passes' },
+		{ name: 'Brosse sèche', preset: { family: 'decor', mode: 'drybrush', intent: 'dry brush on rough paper', size_mm: 90, feature_mm: 0.35, color: '#283a5c', color2: '#b0452a', color3: '#d8a23a', seed: 4 }, zoom: 'Traînées des poils, peinture sur le grain seulement' },
+		{ name: 'Collage déchiré', preset: { family: 'decor', mode: 'collage', intent: 'torn paper collage', size_mm: 60, amount: 1, color: '#c94a3a', color2: '#2f6c8f', color3: '#e3c25a', seed: 5 }, zoom: 'Bords déchirés, frange blanche de fibres' },
 	] ),
 	g( '19. Science-fiction', [
 		{ name: 'Peinture à paillettes', preset: { family: 'scifi', mode: 'carpaint', size_mm: 0.4, feature_mm: 0.12, color: '#0a2366', color2: '#7f9fdc', color3: '#020616', amount: 0.55, roughness: 0.3, seed: 1 }, zoom: 'Paillettes d’aluminium inclinées sous le vernis' },

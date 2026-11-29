@@ -29,9 +29,10 @@ import { buildFibermatNodes } from '../fibermat/shader.js';
 import { buildHalftone } from './halftone.js';
 import { buildLetterpress } from './letterpress.js';
 import { buildWatercolor, buildGraphite, buildMarbled } from './paperink.js';
+import { buildDrybrush, buildCollage } from './paperbrush.js';
 
 const LAYERS = { embroidery: buildEmbroidery, screenprint: buildScreenprint, tattoo: buildPrint };
-const ON_PAPER = { halftone: buildHalftone, letterpress: buildLetterpress, watercolor: buildWatercolor, graphite: buildGraphite, marbled: buildMarbled };
+const ON_PAPER = { halftone: buildHalftone, letterpress: buildLetterpress, watercolor: buildWatercolor, graphite: buildGraphite, marbled: buildMarbled, drybrush: buildDrybrush, collage: buildCollage };
 
 export function buildDecorNodes( u, opts = {} ) {
 
