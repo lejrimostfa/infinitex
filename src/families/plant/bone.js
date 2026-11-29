@@ -17,7 +17,7 @@
 // only where they show.
 
 import { vec2, vec3, float, mix, smoothstep, step, clamp, mod, floor, fract, max } from 'three/tsl';
-import { fadeIn, fadeOn, gate, surfaceGradient } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea, keepWidth, surfaceGradient } from '../../core/lod.js';
 import { hash1, hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { dir2, band, lines, fbm, scratches } from './common.js';
@@ -47,18 +47,20 @@ export function buildBone( p, fp, u ) {
 	const fv = F.toSeed.mul( 0.004 );
 	const fr = hf.x.mul( 1.5e-4 ).add( 4e-5 ); // half width across the axis
 	const fe = fv.x.div( fr.mul( 3 ).mul( 0.35 ) ).pow( 2 ).add( fv.y.div( fr ).pow( 2 ) );
-	const foramen = clamp( float( 1 ).sub( fe ).mul( fr ).div( fp ).add( 0.5 ), 0, 1 ).mul( step( hf.y, u.pores.mul( 0.6 ) ) ).mul( fadeIn( fr, fp, 1.0, 3.0 ) );
+	// A foramen is 2 fr wide: full while that spans 3/4 px, gone under
+	// 1/4 px (before: gone at 2 px). keepWidth keeps its true area.
+	const foramen = clamp( float( 1 ).sub( fe ).mul( fr ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepWidth( fr, fp ) ).mul( step( hf.y, u.pores.mul( 0.6 ) ) ).mul( fadeIn( fr, fp, 0.125, 0.375 ) );
 	const foramenRim = smoothstep( 2.2, 1.0, fe ).mul( float( 1 ).sub( foramen ) ).mul( step( hf.y, u.pores.mul( 0.6 ) ) );
 
 	// Osteons (Haversian systems), everywhere on the compact bone. They
-	// and their lacunae run only where the osteons span 2.5 px or the
-	// lacunae 2 px (their widest fades). The lacunae's Voronoi stays out
-	// of the branch: inside it, the lens edges round differently.
+	// run only where the osteons span 2.5 px, the widest canal 1/4 px or
+	// the lacunae 1/4 px (their widest fades). The lacunae's Voronoi stays
+	// out of the branch: inside it, the lens edges round differently.
 	const lc = u.cellM;
 	const oq = wrapCoord( q.div( ost ) ).add( s.mul( 2.1 ) ).toVar();
 	const LV = voronoi( wrapCoord( q.div( lc ) ).add( 3.3 ), 0.7 );
 	const lSeed = LV.toSeed.toVar(), lId = LV.id1;
-	const O = gate( fadeOn( ost, fp, 2.5 ).or( fadeOn( lc.mul( 0.3 ), fp, 2.0 ) ), { tone: 0, cement: 0, lam: 0, canRim: 0, canal: 0, canTone: 0, lac: 0, wO: 0 }, () => {
+	const O = gate( fadeOn( ost, fp, 2.5 ).or( fadeOn( 7.2e-5, fp, 0.25 ) ).or( fadeOn( lc.mul( 0.3 ), fp, 0.25 ) ), { tone: 0, cement: 0, lam: 0, canRim: 0, canal: 0, canTone: 0, lac: 0, wO: 0 }, () => {
 
 		const V = voronoi( oq, 0.85 );
 		const ho = hash3( V.id1.add( 1.1 ) );
@@ -66,7 +68,9 @@ export function buildBone( p, fp, u ) {
 		const or = ov.length(); // in the squeezed frame: rings 3 x longer along the axis
 		const wO = fadeIn( ost, fp, 2.5, 6.0 );
 		const canR = ho.x.mul( 2e-5 ).add( 1.6e-5 );
-		const canal = clamp( canR.sub( or ).div( fp ).add( 0.5 ), 0, 1 ).mul( wO ).mul( fadeIn( canR.mul( 2 ), fp, 2.0, 5.0 ) );
+		// A canal is a dark speck: full while it spans 3/4 px, gone under
+		// 1/4 px, whatever the osteon fade. Before, it went at 4 px wide.
+		const canal = clamp( canR.sub( or ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepArea( canR, fp ) ).mul( fadeIn( canR.mul( 2 ), fp, 0.25, 0.75 ) );
 		const lam = lines( or, float( 6e-6 ), 1.2e-6, fp, 2.0, 5.0 ).mul( wO ).mul( smoothstep( 0.02, 0.12, V.edge ) );
 		const cement = band( V.edge.mul( ost ), 1.5e-6, fp ).mul( wO );
 		// Lacunae: tiny dark lens shapes on the rings.
@@ -74,7 +78,7 @@ export function buildBone( p, fp, u ) {
 		const lv = lSeed.mul( lc ), on = ov.div( or.max( 1e-7 ) );
 		const la = lv.dot( vec2( on.y.negate(), on.x ) ), lr = lv.dot( on );
 		const lac = clamp( float( 1 ).sub( la.div( lc.mul( 0.18 ) ).pow( 2 ).add( lr.div( lc.mul( 0.07 ) ).pow( 2 ) ) ).mul( lc.mul( 0.07 ) ).div( fp ).add( 0.5 ), 0, 1 )
-			.mul( step( hash1( lId ), 0.6 ) ).mul( fadeIn( lc.mul( 0.3 ), fp, 2.0, 5.0 ) ).mul( float( 1 ).sub( canal ) );
+			.mul( keepWidth( lc.mul( 0.07 ), fp ) ).mul( step( hash1( lId ), 0.6 ) ).mul( fadeIn( lc.mul( 0.3 ), fp, 0.25, 0.75 ) ).mul( float( 1 ).sub( canal ) );
 		return {
 			tone: ho.z.sub( 0.5 ).mul( 0.06 ).mul( wO ), cement, lam,
 			// Canal: dark lumen, a pale rim of the newest lamella.

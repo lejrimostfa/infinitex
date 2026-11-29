@@ -107,7 +107,9 @@ export function buildApple( p, fp, u ) {
 	// Cork inside the lenticel: tan, grainy, a darker crater at the heart.
 	const corky = valueNoise( L.toSeed.div( lr.mul( 0.25 ) ).add( lh.xy.mul( 20 ) ) );
 	color = mix( color, vec3( 0.55, 0.46, 0.3 ).mul( corky.mul( 0.4 ).add( 0.8 ) ), dot.mul( 0.5 ) );
-	const crater = smoothstep( lr.mul( 0.45 ), lr.mul( 0.1 ), dl ).mul( fadeIn( g.mul( lr ).mul( 0.3 ), fp, 2.0, 5.0 ) );
+	// The crater fades with the dot (wL). With its own fade it was gone
+	// while the lenticel still spanned 4 px: dark hearts near, none far.
+	const crater = smoothstep( lr.mul( 0.45 ), lr.mul( 0.1 ), dl ).mul( wL );
 	color = mix( color, vec3( 0.3, 0.2, 0.1 ), crater.mul( corky ).mul( 0.7 ) );
 	const dent = vec2( fbm( p, float( 0.03 ), fp, 2, 21 ), fbm( p, float( 0.03 ), fp, 2, 23 ) ).sub( 0.5 ).mul( 0.06 );
 

@@ -45,17 +45,21 @@ export function buildChitin( p, fp, u ) {
 	color = color.mul( float( 1 ).sub( under.mul( 0.55 ) ) );
 	let slope = vec2( 0, lip.mul( - 1.6 ) );
 	// L1: punctures, and the short hairs that grow from them.
+	// A pit is drawn while its cell spans 3/4 of a pixel, gone under 1/4.
+	// Before, it faded at 2 px: pitted near, smooth far. Once faded, its
+	// mean darkening stays (pit area 0.126 of a cell, density of them).
 	const pq = wrapCoord( p.div( u.featureM ) ).add( s.mul( 1.3 ) ).toVar();
-	const P = gate( fadeOn( u.featureM, fp, 2.0 ), { pit: 0, slope: [ 0, 0 ] }, () => {
+	const wP = fadeIn( u.featureM, fp, 0.25, 0.75 ).toVar();
+	const P = gate( fadeOn( u.featureM, fp, 0.25 ), { pit: 0, slope: [ 0, 0 ] }, () => {
 
 		const V = voronoi( pq, 0.8 );
 		const r = V.toSeed.length().max( 1e-4 );
 		const on = step( hash3( V.id1.add( 6.1 ) ).x, u.density );
-		const pit = smoothstep( 0.3, 0.1, r ).mul( on ).mul( fadeIn( u.featureM, fp, 2.0, 5.0 ) );
+		const pit = smoothstep( 0.3, 0.1, r ).mul( on ).mul( wP );
 		return { pit, slope: V.toSeed.div( r ).mul( smoothstep( 0.34, 0.2, r ).mul( smoothstep( 0.04, 0.2, r ) ) ).mul( on ).mul( 1.4 ) };
 
-	}, [ pq, fp ] );
-	color = color.mul( float( 1 ).sub( P.pit.mul( 0.45 ) ) );
+	}, [ pq, fp, wP ] );
+	color = color.mul( float( 1 ).sub( P.pit.add( u.density.mul( 0.126 ).mul( wP.oneMinus() ) ).mul( 0.45 ) ) );
 	slope = slope.add( P.slope.mul( fadeIn( u.featureM, fp, 2.0, 5.0 ) ) );
 	const Hr = hairs( p, u.featureM.mul( 1.4 ), u.fiberM, u.fuzz, fp, 4.7, valueNoise( p.div( u.sizeM ).add( s ) ).sub( 0.5 ).mul( 0.9 ).add( Math.PI / 2 ), 0.45, 1.3 );
 	color = mix( color, u.color3.mul( Hr.t.mul( 0.6 ).add( 0.6 ) ), Hr.cover.mul( 0.85 ) );

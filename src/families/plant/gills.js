@@ -17,7 +17,7 @@
 // The stem flesh sits in a gate() (core/lod.js): it runs only on the stem.
 
 import { vec2, vec3, float, mix, smoothstep, step, clamp, mod, floor, fract, atan, min, max } from 'three/tsl';
-import { fadeIn, fadeOn, gate } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepWidth } from '../../core/lod.js';
 import { hash1, hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { dir2, band, fbm, cells } from './common.js';
@@ -84,7 +84,14 @@ export function buildGills( p, fp, u ) {
 	const sv = fract( sq ).sub( hs.yz.mul( 0.4 ).add( 0.3 ) ).mul( cm.mul( 1.3 ) );
 	const sa = cm.mul( 0.42 ), sb = cm.mul( 0.28 );
 	const se = sv.dot( sd ).div( sa ).pow( 2 ).add( sv.dot( vec2( sd.y.negate(), sd.x ) ).div( sb ).pow( 2 ) );
-	const spore = clamp( float( 1 ).sub( se ).mul( sb ).div( fp ).add( 0.5 ), 0, 1 ).mul( step( hs.x, u.spores.mul( 0.6 ) ) ).mul( fadeIn( sa, fp, 2.0, 5.0 ) ).mul( prof.mul( 2 ).min( 1 ) );
+	// A spore is 2 sa long. Full while that spans 3/4 px, gone under
+	// 1/4 px. Before, spores went at 4 px. keepWidth keeps the true area.
+	// Once faded, their mean (0.22 of a cell, in spores x 0.6 of the
+	// cells) still darkens the gill.
+	const wS = fadeIn( sa, fp, 0.125, 0.375 );
+	const sporeOn = prof.mul( 2 ).min( 1 );
+	const spore = clamp( float( 1 ).sub( se ).mul( sb ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepWidth( sb, fp ) ).mul( step( hs.x, u.spores.mul( 0.6 ) ) ).mul( wS ).mul( sporeOn );
+	const sporeMean = u.spores.mul( 0.6 * 0.22 );
 	const sporeS = sv.mul( - 0.8 ).div( sa ).mul( spore );
 
 	// Colour. Spores darken the gills in radial streaks, more near the stem.
@@ -96,9 +103,10 @@ export function buildGills( p, fp, u ) {
 	const crevice = u.color.mul( 0.12 );
 	let gillC = mix( crevice, face, prof );
 	gillC = mix( gillC, u.color2, edge.mul( 0.8 ) );
-	gillC = mix( gillC, u.color3.mul( 0.6 ), spore.mul( 0.9 ) );
-	// Far: the mean of the gill profile.
-	gillC = mix( mix( crevice, face, 0.8 ), gillC, w );
+	gillC = mix( gillC, u.color3.mul( 0.6 ), spore.add( sporeMean.mul( wS.oneMinus() ).mul( sporeOn ) ).mul( 0.9 ) );
+	// Far: the mean of the gill profile, spores included (sporeOn is
+	// about 0.9 on average over a gill).
+	gillC = mix( mix( mix( crevice, face, 0.8 ), u.color3.mul( 0.6 ), sporeMean.mul( 0.81 ) ), gillC, w );
 
 	// Stem, ring and collar.
 	const stem = smoothstep( stipeR.add( fp ), stipeR, r ).toVar();

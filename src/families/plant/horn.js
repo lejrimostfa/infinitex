@@ -67,7 +67,11 @@ export function buildHorn( p, fp, u ) {
 
 	// Squames and melanin granules.
 	const C = cells( vec2( g.x.mul( 0.6 ), gy ), fp, cm.mul( 0.6 ), cm.mul( 0.02 ), s.mul( 3.9 ), 0.15, 0.06 );
-	const mel = step( 0.8, hash1( floor( wrapCoord( p.div( 1.5e-6 ) ) ) ) ).mul( fadeIn( float( 3e-6 ), fp, 2.0, 5.0 ) ).mul( dark );
+	// Granules fill 1 cell in 5. Drawn in full while a cell spans 1.2 px,
+	// gone under 0.4 px (point sampled, not anti-aliased), then their mean
+	// (0.2) stays. Before, they faded at 4 px with no mean:
+	// the dark streaks lost a tenth of their shade far away.
+	const mel = mix( float( 0.2 ), step( 0.8, hash1( floor( wrapCoord( p.div( 1.5e-6 ) ) ) ) ), fadeIn( float( 1.5e-6 ), fp, 0.4, 1.2 ) ).mul( dark );
 
 	// Colour.
 	let color = u.color.mul( fbm( p, float( 0.03 ), fp, 3, 9 ).sub( 0.5 ).mul( u.colorVar ).add( 1 ) );

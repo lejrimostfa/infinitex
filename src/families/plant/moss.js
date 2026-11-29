@@ -16,7 +16,7 @@
 // past the shoots' fade only the top layer's cover is computed.
 
 import { vec2, vec3, float, mix, smoothstep, step, clamp, mod, fract, floor, atan, sin, cos, max } from 'three/tsl';
-import { fadeIn, fadeOn, gate, surfaceGradient } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepWidth, surfaceGradient } from '../../core/lod.js';
 import { hash1, hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { dir2, band, fbm } from './common.js';
@@ -142,17 +142,20 @@ export function buildMoss( p, fp, u ) {
 	const kc = sm.mul( 4 );
 	const q = wrapCoord( p.div( kc ) ).add( s.mul( 1.7 ) );
 	const hc = hash3( floor( q ).add( 9.9 ) );
-	const has = step( hc.x, u.capsules.mul( 0.5 ) ).mul( fadeIn( kc.mul( 0.15 ), fp, 2.0, 5.0 ) );
+	// A capsule is 0.3 kc long. Full while it spans 3/4 px, gone under
+	// 1/4 px. Before, it went at 4 px long: capsules near, none far.
+	const has = step( hc.x, u.capsules.mul( 0.5 ) ).mul( fadeIn( kc.mul( 0.15 ), fp, 0.125, 0.375 ) );
 	const sd = dir2( hc.y.mul( 6.283 ) );
 	const lv = fract( q ).sub( hc.yz.mul( 0.2 ).add( 0.25 ) ).mul( kc );
 	const along = lv.dot( sd ), across = lv.dot( vec2( sd.y.negate(), sd.x ) );
 	const L = kc.mul( 0.22 );
 	const setaW = sm.mul( 0.05 );
-	const seta = band( across, setaW, fp ).mul( step( 0, along ) ).mul( step( along, L ) ).mul( has );
+	// keepWidth: a sub-pixel seta or capsule tints its pixel by its own area.
+	const seta = band( across, setaW, fp ).mul( keepWidth( setaW, fp ) ).mul( step( 0, along ) ).mul( step( along, L ) ).mul( has );
 	const ca = sm.mul( 0.6 ), cb = sm.mul( 0.26 );
 	const cv = vec2( along.sub( L ).sub( ca ), across );
 	const ce = cv.x.div( ca ).pow( 2 ).add( cv.y.div( cb ).pow( 2 ) );
-	const cap = clamp( float( 1 ).sub( ce ).mul( cb ).div( fp ).add( 0.5 ), 0, 1 ).mul( has );
+	const cap = clamp( float( 1 ).sub( ce ).mul( cb ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepWidth( cb, fp ) ).mul( has );
 	const lid = smoothstep( 0.55, 0.65, cv.x.div( ca ) ).mul( cap );
 	// The seta is a round stalk: lit along one side.
 	const setaC = vec3( 0.34, 0.1, 0.04 ).mul( smoothstep( 1.0, - 0.6, across.div( setaW ) ).mul( 0.8 ).add( 0.4 ) );

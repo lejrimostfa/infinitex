@@ -15,10 +15,39 @@
 // and run only where they show.
 
 import { vec2, float, floor, mix, smoothstep, step, clamp, mod } from 'three/tsl';
-import { fadeIn, fadeOn, gate, surfaceGradient } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea, surfaceGradient } from '../../core/lod.js';
 import { hash1, hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { dir2, band, grains, fbm } from './common.js';
+
+// A bubble is drawn in full while it is 1.5 px across, gone under 0.5 px.
+// Before, it faded from 3 px to 1 px: pitted near, clean far.
+const bubbleFade = ( r, fp ) => fadeIn( r.mul( 2 ), fp, 0.5, 1.5 );
+
+// Share of the bubble area that has faded out at this footprint: the
+// radius r = h^2 (rMax - rMin) + rMin at four values of h, area weighted.
+function bubblesGone( fp, rMin, rMax ) {
+
+	let gone = float( 0 ), all = 0;
+	for ( const h of [ 0.125, 0.375, 0.625, 0.875 ] ) {
+
+		const r = h * h * ( rMax - rMin ) + rMin;
+		gone = gone.add( bubbleFade( float( r ), fp ).oneMinus().mul( r * r ) );
+		all += r * r;
+
+	}
+
+	return gone.div( all );
+
+}
+
+// Mean cover of the bubbles in a cell: pi E[r^2] / cellM^2 per bubble.
+const bubbleCover = ( cellM, rMin, rMax ) => {
+
+	const a = rMax - rMin;
+	return Math.PI * ( a * a / 5 + 2 * a * rMin / 3 + rMin * rMin ) / ( cellM * cellM );
+
+};
 
 // Bubbles on a Voronoi of cellM: a share `amount` of cells hold one.
 // q: p / cellM + seed, taken by the caller before its gate.
@@ -29,7 +58,8 @@ function bubbles( q, fp, cellM, rMin, rMax, amount, seed ) {
 	const r = h.x.pow( 2 ).mul( rMax - rMin ).add( rMin ); // many small, few big
 	const d = V.toSeed.length().mul( cellM );
 	const on = step( h.y, amount );
-	const hole = clamp( r.sub( d ).div( fp ).add( 0.5 ), 0, 1 ).mul( on ).mul( fadeIn( r.mul( 2 ), fp, 1.0, 3.0 ) );
+	// keepArea: a sub-pixel pit darkens its pixel by its own area, no more.
+	const hole = clamp( r.sub( d ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepArea( r, fp ) ).mul( on ).mul( bubbleFade( r, fp ) );
 	const depth = d.div( r ).min( 1 ); // 0 at the bottom, 1 at the rim
 	// Concave: the wall rises away from the centre.
 	const slope = V.toSeed.normalize().mul( depth.pow( 3 ).mul( 1.2 ) ).mul( hole );
@@ -120,12 +150,12 @@ export function buildConcrete( p, fp, u ) {
 
 	// Bubbles: big ones on the form face, many small ones. Each size is
 	// skipped past the fade of its widest bubble (8 mm and 1.4 mm across,
-	// from 1 px); the depth of a missing bubble is never read.
+	// from 0.5 px); the depth of a missing bubble is never read.
 	const bq1 = p.div( 0.018 ).add( 3.3 ).toVar(), bq2 = p.div( 0.004 ).add( 8.8 ).toVar();
-	const BB = gate( fadeOn( 8e-3, fp, 1.0 ), { hole1: 0, depth1: 0, slope1: [ 0, 0 ], hole2: 0, depth2: 0, slope2: [ 0, 0 ] }, () => {
+	const BB = gate( fadeOn( 8e-3, fp, 0.5 ), { hole1: 0, depth1: 0, slope1: [ 0, 0 ], hole2: 0, depth2: 0, slope2: [ 0, 0 ] }, () => {
 
 		const b1 = bubbles( bq1, fp, float( 0.018 ), 6e-4, 4e-3, u.bubbles.mul( 0.35 ), 3.3 );
-		const b2 = gate( fadeOn( 1.4e-3, fp, 1.0 ), { hole: 0, depth: 0, slope: [ 0, 0 ] }, () => bubbles( bq2, fp, float( 0.004 ), 1.5e-4, 7e-4, u.bubbles.mul( 0.45 ), 8.8 ), [ fp, bq2 ] );
+		const b2 = gate( fadeOn( 1.4e-3, fp, 0.5 ), { hole: 0, depth: 0, slope: [ 0, 0 ] }, () => bubbles( bq2, fp, float( 0.004 ), 1.5e-4, 7e-4, u.bubbles.mul( 0.45 ), 8.8 ), [ fp, bq2 ] );
 		return { hole1: b1.hole, depth1: b1.depth, slope1: b1.slope, hole2: b2.hole, depth2: b2.depth, slope2: b2.slope };
 
 	}, [ fp, bq1, bq2 ] );
@@ -133,6 +163,11 @@ export function buildConcrete( p, fp, u ) {
 	const hole = B1.hole.max( B2.hole ).toVar();
 	const shade = mix( B2.depth, B1.depth, step( B2.hole, B1.hole ) ).mul( 0.6 ).add( 0.25 );
 	color = mix( color, color.mul( shade ), hole );
+	// Far mean of the faded bubbles: their cover times the mean shade of a
+	// pit (0.65, so 0.35 darker). The far wall keeps the tone of its pits.
+	const farHole = u.bubbles.mul( 0.35 * bubbleCover( 0.018, 6e-4, 4e-3 ) ).mul( bubblesGone( fp, 6e-4, 4e-3 ) )
+		.add( u.bubbles.mul( 0.45 * bubbleCover( 0.004, 1.5e-4, 7e-4 ) ).mul( bubblesGone( fp, 1.5e-4, 7e-4 ) ) );
+	color = color.mul( float( 1 ).sub( farHole.mul( 0.35 ) ) );
 
 	const h = formH.mul( exposed.oneMinus() ).sub( exposed.mul( 6e-4 ) ).add( Gr.inside.mul( exposed ).mul( 4e-4 ) );
 	const slope = surfaceGradient( h.sub( pinh.mul( 3e-5 ) ).sub( craze.mul( 1e-5 ) ), p ).add( B1.slope ).add( B2.slope ).add( Sd.slope.mul( mix( float( 0.05 ), float( 0.5 ), exposed ) ) ).add( FP.sFines );

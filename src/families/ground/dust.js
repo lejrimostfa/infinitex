@@ -15,27 +15,40 @@
 // runs, so there is no far mean.
 
 import { vec2, vec3, float, mix, smoothstep, step, normalWorld } from 'three/tsl';
-import { fadeIn, fadeOn, gate } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea } from '../../core/lod.js';
 import { valueNoise } from '../../core/hash.js';
 import { grains, fibres, fbm, line } from './grains.js';
 
 // Sparse particles: one layer of grains, kept where the hash says so.
-function specks( p, cellM, fp, share, salt ) {
+// sparse: the grain is drawn in full while its cell spans 3/4 of a pixel,
+// gone under 1/4 (the grit, few and dark: it must not fade out while it
+// still shows). Its blurred edge is then scaled by keepArea, so a
+// sub-pixel grain darkens its pixel by its own area. Else the fade is
+// half a cell from 1 px to 3 px (the motes, a dense haze far away).
+function specks( p, cellM, fp, share, salt, sparse ) {
 
 	const G = grains( p, cellM, fp, salt, { gap: 0.2, radius: 0.32, round: 0.3, crown: 0.6, elong: 1.4, tilt: 0.6 } );
 	const on = step( G.id.x, share );
-	return { G, cover: G.body.mul( on ), w: fadeIn( cellM.mul( 0.5 ), fp, 1.0, 3.0 ) };
+	if ( ! sparse ) return { G, cover: G.body.mul( on ), w: fadeIn( cellM.mul( 0.5 ), fp, 1.0, 3.0 ) };
+	// The grain: an ellipse of radius 0.12 cells, squeezed by 1 + 1.4 id.z.
+	const r = cellM.mul( 0.12 ).div( G.id.z.mul( 1.4 ).add( 1 ).sqrt() );
+	return { G, cover: G.body.mul( keepArea( r, fp ) ).mul( on ), w: fadeIn( cellM, fp, 0.25, 0.75 ) };
 
 }
 
-// A speck layer is skipped where its fade (half a cell, from 1 px) is zero.
-// look( S ) returns its outputs; when skipped, they are `off`.
-const speckGate = ( p, cellM, fp, share, salt, off, look ) => {
+// A speck layer is skipped where its fade is zero. look( S ) returns its
+// outputs; when skipped, they are `off`.
+const speckGate = ( p, cellM, fp, share, salt, off, look, sparse = false ) => {
 
 	const sh = share.isVarNode ? share : share.toVar();
-	return gate( fadeOn( cellM.mul( 0.5 ), fp, 1.0 ), off, () => look( specks( p, cellM, fp, sh, salt ) ), [ p, fp, sh ] );
+	const on = sparse ? fadeOn( cellM, fp, 0.25 ) : fadeOn( cellM.mul( 0.5 ), fp, 1.0 );
+	return gate( on, off, () => look( specks( p, cellM, fp, sh, salt, sparse ) ), [ p, fp, sh ] );
 
 };
+
+// What a faded grit layer leaves: its cover (2.1% of a cell per grain,
+// measured) at the mean tone of its grains (0.76 of the mixed colour).
+const gritGone = ( cellM, fp, share ) => share.mul( 0.021 ).mul( fadeIn( cellM, fp, 0.25, 0.75 ).oneMinus() );
 
 export function buildDust( p, fp, u ) {
 
@@ -75,8 +88,8 @@ export function buildDust( p, fp, u ) {
 		return { col, weight: S.cover.mul( S.w ).mul( mix( float( 1 ), float( 0.6 ), flake ) ), cov: S.cover.mul( S.w ), bump: bump( S, 0.5 ).mul( flake.mul( - 0.7 ).add( 1 ) ) };
 
 	} );
-	const C = speckGate( p, g.mul( 8 ), fp, den.mul( 0.3 ), 11.9, SPECK_OFF, ( S ) => ( { col: tone( S.G ).mul( 0.7 ), cov: S.cover.mul( S.w ), bump: bump( S, 0.6 ) } ) );
-	const K = speckGate( p, g.mul( 25 ), fp, den.mul( 0.25 ), 13.1, SPECK_OFF, ( S ) => ( { col: tone( S.G ).mul( 0.55 ), cov: S.cover.mul( S.w ), bump: bump( S, 0.6 ) } ) );
+	const C = speckGate( p, g.mul( 8 ), fp, den.mul( 0.3 ), 11.9, SPECK_OFF, ( S ) => ( { col: tone( S.G ).mul( 0.7 ), cov: S.cover.mul( S.w ), bump: bump( S, 0.6 ) } ), true );
+	const K = speckGate( p, g.mul( 25 ), fp, den.mul( 0.25 ), 13.1, SPECK_OFF, ( S ) => ( { col: tone( S.G ).mul( 0.55 ), cov: S.cover.mul( S.w ), bump: bump( S, 0.6 ) } ), true );
 	// Haze: what the unresolved motes add, by their mean cover. Its grain
 	// is skipped under 2 px per 2 g.
 	const wM = fadeIn( g.mul( 0.4 ).mul( 0.5 ), fp, 1.0, 3.0 );
@@ -89,6 +102,10 @@ export function buildDust( p, fp, u ) {
 	color = mix( color, F.col, F.weight );
 	color = mix( color, C.col, C.cov );
 	color = mix( color, K.col, K.cov );
+	// Far mean of the faded grit (C and K): it keeps its tone at any distance.
+	const gritTone = mix( u.color, u.color2, 0.5 ).mul( 0.76 );
+	color = mix( color, gritTone.mul( 0.7 ), gritGone( g.mul( 8 ), fp, den.mul( 0.3 ) ) );
+	color = mix( color, gritTone.mul( 0.55 ), gritGone( g.mul( 25 ), fp, den.mul( 0.25 ) ) );
 
 	// Fibres: textile lint (thin, curly, some dyed) and hairs. Lint is
 	// skipped under 1 px per 0.6 g (its own fade wT, wider than the fibre

@@ -17,7 +17,7 @@
 // Returns { color, slope, cavity, rough, s2, coat, coatRough, coatSlope }.
 
 import { vec2, vec3, float, exp, log, smoothstep, mix } from 'three/tsl';
-import { fadeIn, surfaceGradient } from '../../core/lod.js';
+import { fadeIn, keepArea, surfaceGradient } from '../../core/lod.js';
 import { valueNoise } from '../../core/hash.js';
 import { crackleNet } from './crackle.js';
 import { paintMotif } from './motif.js';
@@ -53,6 +53,28 @@ export function coatBubbles( color, p, fp, cellM, density, salt = 3 ) {
 
 }
 
+// A speck or a pinhole is drawn in full while it is 1.5 px across, gone
+// under 0.5 px. Before (bubbles.js fade) it went from 3 px to 1 px: specked
+// near, clean far.
+const dotFade = ( rm, fp ) => fadeIn( rm.mul( 2 ), fp, 0.5, 1.5 );
+
+// Faded area of the dots of a bubble field, in cells^2 per cell: radius
+// rn = h^2 0.3 + 0.08 cells (bubbles.js) at four values of h. Times the
+// share of cells that hold one, it is the cover the far view must keep.
+function dotsGone( cellM, fp ) {
+
+	let gone = float( 0 );
+	for ( const h of [ 0.125, 0.375, 0.625, 0.875 ] ) {
+
+		const rn = h * h * 0.3 + 0.08;
+		gone = gone.add( dotFade( float( rn * cellM ), fp ).oneMinus().mul( rn * rn / 4 ) );
+
+	}
+
+	return gone;
+
+}
+
 // Specks: grains of iron oxide or kiln dust caught in the coat, 0.1 to
 // 0.6 mm, dark brown with a soft halo where they melted in.
 export function specks( color, p, fp, amount ) {
@@ -61,13 +83,17 @@ export function specks( color, p, fp, amount ) {
 	for ( const [ cell, dens, salt ] of [ [ 0.0016, 0.3, 61 ], [ 0.0006, 0.3, 67 ] ] ) {
 
 		const B = bubbleField( p, fp, float( cell ), amount.mul( dens ), salt );
+		const w = dotFade( B.rm, fp ).mul( B.on );
 		// Ragged grain: its edge wobbles with the angle.
 		const rag = valueNoise( B.v.mul( 2.5 ).add( B.h.xy.mul( 50 ) ) ).mul( 0.5 ).add( 0.6 );
 		const core = smoothstep( rag, rag.sub( 0.15 ), B.d ).mul( B.on );
 		const halo = smoothstep( 1.4, 0.7, B.d ).mul( B.on ).mul( 0.35 );
-		c = mix( c, c.mul( vec3( 0.55, 0.4, 0.28 ) ), halo.mul( B.fade ) );
-		c = mix( c, vec3( 0.04, 0.025, 0.015 ), core.mul( 0.9 ).mul( B.fade ) );
-		c = c.mul( float( 1 ).sub( B.fade.oneMinus().mul( amount ).mul( dens ).mul( 0.03 ) ) );
+		c = mix( c, c.mul( vec3( 0.55, 0.4, 0.28 ) ), halo.mul( w ) );
+		c = mix( c, vec3( 0.04, 0.025, 0.015 ), core.mul( 0.9 ).mul( w ) );
+		// Far mean: a speck darkens 2.0 rn^2 (core 1.9 rn^2 near black, halo
+		// 0.65 rn^2 at half), measured. Core and halo are sharp in d, not
+		// blurred by the footprint, so they need no keepArea.
+		c = c.mul( float( 1 ).sub( dotsGone( cell, fp ).mul( amount ).mul( dens ).mul( 2.0 ) ) );
 
 	}
 
@@ -118,12 +144,18 @@ export function buildGlaze( p, fp, u ) {
 
 		// Pits: the lip rounds over, the body shows at the bottom.
 		const P = bubbleField( p, fp, float( 0.0011 ), u.pinholes.mul( 0.22 ), 41 );
+		const w = dotFade( P.rm, fp ).mul( P.on );
+		// keepArea: a sub-pixel pit shades its pixel by its own area, no more.
+		const inside = P.inside.mul( keepArea( P.rm, fp ) );
 		const bottom = smoothstep( 0.75, 0.3, P.d ).mul( P.inside );
-		color = mix( color, u.bodyColor.mul( 0.3 ), bottom.mul( 0.85 ).mul( P.fade ) ).mul( float( 1 ).sub( P.rim.mul( 0.25 ).mul( P.fade ) ) );
-		const pit = capSlope( P.v, P.d ).mul( P.inside ).mul( P.fade ).mul( 0.4 );
+		color = mix( color, u.bodyColor.mul( 0.3 ), bottom.mul( 0.85 ).mul( w ) ).mul( float( 1 ).sub( P.rim.mul( 0.25 ).mul( w ) ) );
+		// Far mean: the bottom covers 0.9 rn^2, the rim about 1.3 rn^2.
+		const gone = dotsGone( 0.0011, fp ).mul( u.pinholes ).mul( 0.22 );
+		color = mix( color, u.bodyColor.mul( 0.3 ), gone.mul( 0.9 * 0.85 ) ).mul( float( 1 ).sub( gone.mul( 1.3 * 0.25 ) ) );
+		const pit = capSlope( P.v, P.d ).mul( inside ).mul( w ).mul( 0.4 );
 		slope = slope.add( pit );
 		coatSlope = coatSlope.add( pit );
-		cavity = cavity.max( P.inside.mul( 0.8 ) );
+		cavity = cavity.max( inside.mul( 0.8 ) );
 		coat = coat.sub( bottom.mul( 0.7 ) );
 
 	}

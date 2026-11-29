@@ -28,3 +28,12 @@ Rules that go with it:
 - A page that does not need Retina density caps the ratio (`maxPixelRatio`) and turns on `fxaa` (target mode). The beach runs at 1.25.
 
 Not usable yet in three r187, do not build on them: Hi-Z tracing, the coverage cascade, pluggable indirect specular, the reflection probe system, DDGI visibility, bent normals. SSR (`SSRNode`) is in three but not wired here yet.
+
+## Sparse specks must not vanish while still visible
+
+- Holes, pores, pits, fossils, freckles: sparse, high-contrast specks. Their mean is a faint tint, so faded early they leave a surface marked near and clean far.
+- Fade them on their cell: `fadeIn( cell, fp, 0.25, 0.75 )` (on a diameter: `0.5, 1.5`). Lower the enclosing `fadeOn` gate the same way.
+- An anti-aliased disc under a pixel covers too much. Multiply it by `keepArea( r, fp )`, a band or ellipse by `keepWidth( w, fp )` (core/lod.js).
+- A point-sampled speck (hash or noise threshold, no AA) shimmers: stop at `0.4, 1.2`.
+- Where the speck fades, add its far mean: (1 - w) x coverage x darkening.
+- Run `node tests/lod_branches.mjs` on the touched modes after any change.
