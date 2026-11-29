@@ -229,6 +229,11 @@ export const CUBES_EN = {
 	'Peinture à l’huile': { name: 'Oil paint', zoom: 'Brush-hair furrows, canvas, crazing, pigments' },
 	'Broderie': { name: 'Embroidery', zoom: 'Straight stitches of glossy thread, twisted plies' },
 	'Sérigraphie': { name: 'Screen print', zoom: 'Cracked ink, screen mesh, fabric beneath' },
+	'Trame offset': { name: 'Offset halftone', zoom: 'Rosette of the four inks, plates out of register' },
+	'Typographie': { name: 'Letterpress', zoom: 'Ink squeezed to the edge, the bite in the paper' },
+	'Aquarelle': { name: 'Watercolour', zoom: 'Pigment at the edge of the wash, backruns' },
+	'Crayon graphite': { name: 'Graphite pencil', zoom: 'Hatching, lead caught on the tooth of the paper' },
+	'Papier marbré': { name: 'Marbled paper', zoom: 'Bands combed into arches, two passes' },
 	'Tatouage sur tissu': { name: 'Tattoo on fabric', zoom: 'The ink dyes the fibres, some stay white' },
 	// 19. Science fiction
 	'Peinture à paillettes': { name: 'Metallic flake paint', zoom: 'Tilted aluminium flakes under the clear coat' },

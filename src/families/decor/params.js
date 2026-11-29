@@ -6,13 +6,19 @@
 //   screenprint  plastisol ink pressed through a screen onto a woven
 //                ground: flat colours, mesh marks, misregistration, cracks
 //   tattoo       a tattoo flash printed on cotton: dye in the fibres
+//   halftone     four screens of dots on paper: the rosette, plates out
+//                of register (halftone.js)
+//   letterpress  type pressed into paper, ink squeezed to the edges
+//   watercolor, graphite, marbled   hand marks on paper (paperink.js)
 // The woven ground (embroidery, screenprint, tattoo) is the woven family
-// itself, built from the `ground` sub-preset (woven/params.js keys).
+// itself, built from the `ground` sub-preset (woven/params.js keys). The
+// paper of the last five is the fibermat family, from the `paper` sub-preset.
 
 import { Color, Vector2 } from 'three';
 import { uniform } from 'three/tsl';
 import { SURFACE_DEFAULTS, createSurfaceUniforms, applySurfacePreset } from '../../core/surface.js';
 import { createWovenUniforms, applyWovenPreset } from '../woven/params.js';
+import { createFibermatUniforms, applyFibermatPreset } from '../fibermat/params.js';
 
 export const DECOR_DEFAULTS = {
 	schema_version: 1,
@@ -35,6 +41,7 @@ export const DECOR_DEFAULTS = {
 	design_center: [ 0.15, 0.15 ], // meters
 	roughness: 0.6,
 	ground: { ends_per_cm: 20, picks_per_cm: 18, warp_color: '#e9e2d2', weft_color: '#e3dccb', fill: 0.9, irregularity: 0.6 },
+	paper: { color: '#f1eee6', color2: '#e9e5da', color_variation: 0.06, fiber_um: 30, fiber_mm: 1.8, curl: 0.25, flatten: 0.25, contrast: 0.35, formation: 0.35, formation_mm: 4, lumps: 0.08, roughness: 0.75, sheen: 0.1 },
 	...SURFACE_DEFAULTS,
 };
 
@@ -61,13 +68,15 @@ export function createDecorUniforms() {
 		designSize: uniform( 0.24 ), designCenter: uniform( new Vector2( 0.15, 0.15 ) ), roughness: uniform( 0.6 ),
 		surface: createSurfaceUniforms(),
 		ground: createWovenUniforms(),
+		paper: createFibermatUniforms(),
 	};
 
 }
 
 export function applyDecorPreset( u, preset ) {
 
-	const p = { ...DECOR_DEFAULTS, ...preset, ground: { ...DECOR_DEFAULTS.ground, ...( preset.ground ?? {} ) } };
+	const p = { ...DECOR_DEFAULTS, ...preset, ground: { ...DECOR_DEFAULTS.ground, ...( preset.ground ?? {} ) },
+		paper: { ...DECOR_DEFAULTS.paper, ...( preset.paper ?? {} ) } };
 	u.mode = p.mode;
 	u.designMap = p.design_map ?? p.tattoo_map;
 	const set = { seed: p.seed, colorVar: p.color_variation, relief: p.relief, amount: p.amount, varnish: p.varnish, roughness: p.roughness };
@@ -81,6 +90,7 @@ export function applyDecorPreset( u, preset ) {
 	u.color3.value.set( p.color3 );
 	applySurfacePreset( u.surface, p );
 	applyWovenPreset( u.ground, { seed: p.seed, wetness: p.wetness, wear: p.wear, ...p.ground } );
+	applyFibermatPreset( u.paper, { seed: p.seed, wetness: p.wetness, wear: p.wear, ...p.paper } );
 	return { preset: p, stats: {}, derived: { stitchW: u.sizeM.value } };
 
 }

@@ -2,12 +2,18 @@
 //   oil (oil.js)           a whole surface: paint over its own canvas
 //   embroidery (embroidery.js), screenprint (screenprint.js), tattoo
 //   (print.js)             a layer over a woven ground
+//   halftone, letterpress (their own files), watercolor, graphite,
+//   marbled (paperink.js)  a dye on paper, the fibermat family, built
+//                          from u.paper
 // The ground is the woven family itself (woven/shader.js), built from
 // u.ground. A layer returns cover (where it hides the ground), its colour,
 // slope, roughness, sheen and cavity, and optionally:
 //   conform      how much of the weave relief and shading shows through
 //   groundShade  a shadow it casts on the ground
 //   tint         a dye that multiplies the ground colour (prints)
+//   dent         with a dye: a slope pressed into the ground (type)
+//   film         with a dye: where an ink film closes the pores, the
+//                roughness goes to filmRough
 // The layer gets the shared surface states before it is laid on the ground
 // (the ground got them from its own build).
 
@@ -19,16 +25,21 @@ import { buildOil } from './oil.js';
 import { buildEmbroidery } from './embroidery.js';
 import { buildScreenprint } from './screenprint.js';
 import { buildPrint } from './print.js';
+import { buildFibermatNodes } from '../fibermat/shader.js';
+import { buildHalftone } from './halftone.js';
+import { buildLetterpress } from './letterpress.js';
+import { buildWatercolor, buildGraphite, buildMarbled } from './paperink.js';
 
 const LAYERS = { embroidery: buildEmbroidery, screenprint: buildScreenprint, tattoo: buildPrint };
+const ON_PAPER = { halftone: buildHalftone, letterpress: buildLetterpress, watercolor: buildWatercolor, graphite: buildGraphite, marbled: buildMarbled };
 
 export function buildDecorNodes( u, opts = {} ) {
 
 	if ( u.mode === 'oil' ) return buildOilNodes( u, opts );
-	const build = LAYERS[ u.mode ];
+	const build = LAYERS[ u.mode ] ?? ON_PAPER[ u.mode ];
 	if ( ! build ) throw new Error( `infinitex decor: unknown mode "${ u.mode }"` );
 
-	const G = buildWovenNodes( u.ground, { coords: opts.coords, baseNormal: opts.baseNormal } );
+	const G = ( ON_PAPER[ u.mode ] ? buildFibermatNodes( u.paper, { coords: opts.coords, baseNormal: opts.baseNormal } ) : buildWovenNodes( u.ground, { coords: opts.coords, baseNormal: opts.baseNormal } ) );
 	delete G.debug;
 	// The woven graph names its own vars (ix_*): ours are dx_*.
 	const p = ( opts.coords ?? uv() ).toVar( 'dx_coords' );
@@ -43,6 +54,8 @@ export function buildDecorNodes( u, opts = {} ) {
 
 		// A dye only: the ground keeps its own relief and lobes.
 		G.colorNode = groundColor;
+		if ( L.dent ) G.normalNode = perturbNormal( G.normalNode, L.dent, tangentView, bitangentView );
+		if ( L.film ) G.roughnessNode = mix( G.roughnessNode, L.filmRough, L.film );
 		G.debug = { fp, w1: float( 1 ), w2: float( 1 ), w3: float( 1 ), covered: float( 1 ) };
 		return G;
 

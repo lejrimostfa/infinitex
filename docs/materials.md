@@ -447,6 +447,23 @@ The woven ground is the woven family itself (`buildWovenNodes` on `u.ground`, pr
 
 Limits: the oil picture and the badge are one fixed design each. Oil craquelure reads as dashed lines at the 3 mm view. Embroidery has no needle holes in the ground.
 
+Marks on paper (2026-11-29, ideas from the print subjects of gokayfem/glsl-studies, no code taken). Five more modes, laid as dyes on the paper of the fibermat family (`paper` sub-preset): the paper keeps its fibres, relief and lobes, the ink multiplies its colour, can press a dent into it and close its pores (`dent`, `film` in decor/shader.js).
+- `halftone` (halftone.js): the landscape of landscape.js printed in four screens of dots (cyan 15, magenta 75, yellow 0, black 45 degrees, `feature_mm` apart). The spot function is cos + cos, so dots grow, join and leave round holes; its threshold is bent so the inked area is the tone. `amount` puts each plate out of register: the tone of a plate is read a little to one side (its screen-space gradient), which fringes every edge. Black takes 85 % of the grey. A screen finer than two pixels hands over its tone.
+- `letterpress` (letterpress.js): paragraphs of type, lines every `size_mm`. Letters are built from the strokes of type (three stems, three bars, a bowl, chosen by a hash): the texture of a text, never a word. Ink squeezed to the edge of each stroke (`amount`), a faint halo outside, a bevelled dent (`relief`). Far, a line is a grey band of the mean cover (2.3 strokes per letter).
+- `watercolor` (paperink.js): three washes with a dark drying edge, backruns (`amount`), pigment grain at 0.35 mm and 60 um. Its six cell searches sit in one gate.
+- `graphite` (paperink.js): the same landscape in pencil, two sets of hatching pressed by the darkness of the picture. Lead is laid where the tooth of the paper stands above 1 - pressure, so the marked share is the pressure and the far tone needs no correction. It shines (roughness 0.36).
+- `marbled` (paperink.js): bands of colour combed twice. A tooth drags colour by lambda / (d + lambda); each pass is a shear, undone exactly in reverse order, then the band is looked up. Band edges are anti-aliased by the bands per pixel; near one band per pixel two neighbours are box filtered.
+
+| Matter | Zoom |
+|---|---|
+| Offset halftone | rosette, dots that join, fringes of the register |
+| Letterpress | squeezed ink, the bite, fibres under the ink |
+| Watercolour | drying edge, backruns, pigment grain |
+| Graphite pencil | hatching, speckle on the tooth |
+| Marbled paper | combed arches |
+
+Gate, WebGPU: halftone, letterpress and watercolour pass at the ten heights. Graphite and marbled pass from 25 cm down and shimmer at 50 cm (1.74 and 1.63 for a limit of 1.6; the bare paper is at 1.56 there): the picture's edges for the pencil, bands squeezed thin next to a comb tooth for the marbling. Cost: the paper itself is 18 ms at 2 cm at 1080p (its fibres, older code); the marks add 1 to 6 ms (watercolour the most). Limits: the letters are not letters. The halftone picture is the one landscape. No watermark (it needs light from behind) and no fold crease yet.
+
 ## 19. Science fiction (*in progress*: family written, first review)
 
 Family `scifi` (`src/families/scifi/`), one mode per graph. View-dependent colours use `core/optics.js`: `spectral` (wavelength to RGB), `viewTangent` and `upTangent` (view and room light in the surface frame), `interference` (Michel-Levy colours).

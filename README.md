@@ -206,7 +206,7 @@ flowchart LR
 
 ## The catalogue
 
-26 families, 273 presets. Full descriptions, level by level, with real sizes: [docs/materials.md](docs/materials.md).
+26 families, 278 presets. Full descriptions, level by level, with real sizes: [docs/materials.md](docs/materials.md).
 
 | Family | Examples |
 |---|---|
