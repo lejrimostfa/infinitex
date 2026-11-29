@@ -18,6 +18,7 @@
 // 'allReady' { total } at the end on the returned EventTarget.
 
 import { Vector2, Object3D } from 'three/webgpu';
+import { opaqueShadows } from '../src/camera/shadows.js';
 
 const _size = new Vector2();
 
@@ -92,17 +93,11 @@ function keepPassState( renderer, pass, lights ) {
 
 }
 
-// The shadow of an opaque matter. three builds it from the material's whole
-// colour graph, for an alpha that only alpha tests and transparent shadows
-// read: one more shader per matter, built synchronously on its first draw
-// (about 20 ms each). An opaque matter without alpha test or mask casts the
-// plain shadow of its geometry instead, one pipeline shared by all (its
-// displacement, a fraction of a millimetre, is not in the shadow).
-function plainShadow( renderer, material ) {
+// The shadow of an opaque matter: without its colour graph (src/camera/shadows.js, opaqueShadows, shared
+// with every page of the camera kit). Set once on the renderer.
+function plainShadow( renderer ) {
 
-	const cache = renderer._cacheShadowNodes;
-	if ( ! cache || material.transparent || material.alphaTest > 0 || material.transmission > 0 || material.maskNode || material.maskShadowNode || material.castShadowNode || material.castShadowPositionNode ) return;
-	cache.set( material, { version: material.version, colorNode: null, depthNode: null, positionNode: null } );
+	opaqueShadows( renderer );
 
 }
 
@@ -184,7 +179,7 @@ export function streamMaterials( { renderer, scene, camera, pass, meshes, placeh
 	function swap( m ) {
 
 		m.material = real.get( m );
-		m.traverse( ( o ) => { if ( o.isMesh && o.castShadow ) plainShadow( renderer, o.material ); } );
+		m.traverse( ( o ) => { if ( o.isMesh && o.castShadow ) plainShadow( renderer ); } );
 		for ( const c of kids.get( m ) ) m.add( c );
 
 	}

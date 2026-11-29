@@ -69,3 +69,39 @@ export function createSunCascades( { light, camera, far = 30, mapSize = 2048, ma
 	};
 
 }
+
+// Shadow passes without the colour graph, for opaque matters. To find what a shadow pass lets
+// through, three takes the alpha of the material's colorNode (Renderer._getShadowNodes). For an
+// infinitex matter that pulls its whole colour graph into each shadow shader: 300 KB of WGSL a
+// matter to give an alpha of 1. Measured on the temple, 2026-11-29: 74 of its 262 fragment programs,
+// 12.7 of its 32 MB of shader code, all compiled on a first visit. An opaque material's alpha
+// changes nothing in a shadow map (only a transparent one, alphaTest or a mask does): such a
+// material now casts with no colour node, as a plain mesh does. The same shadow, a small shader.
+// It keeps the material's positionNode (wind, a swimming fish), so a moving shadow still moves.
+// Uses a private method of three r187: if it is gone, nothing is changed (a warning says so).
+// The cube wall (demo/warmup.js) sets it too: it is the same, once per renderer.
+export function opaqueShadows( renderer ) {
+
+	const own = renderer._getShadowNodes;
+	if ( typeof own !== 'function' ) { console.warn( 'opaqueShadows: Renderer._getShadowNodes not found, shadow shaders keep the colour graph' ); return; }
+	if ( own.ixOpaque ) return;
+	const cache = new WeakMap();
+	const plain = ( m ) => ! m.transparent && ! ( m.alphaTest > 0 ) && ! ( m.transmission > 0 ) && ! m.alphaToCoverage && ! m.map && ! m.maskNode && ! m.maskShadowNode && ! m.castShadowNode && ! m.depthNode;
+	const patched = function ( material ) {
+
+		if ( this.shadowMap.transmitted === true || ! plain( material ) ) return own.call( this, material );
+		let c = cache.get( material );
+		if ( c === undefined || c.version !== material.version ) {
+
+			c = { version: material.version, colorNode: null, depthNode: null, positionNode: material.castShadowPositionNode?.isNode ? material.castShadowPositionNode : material.positionNode?.isNode ? material.positionNode : null };
+			cache.set( material, c );
+
+		}
+
+		return c;
+
+	};
+	patched.ixOpaque = true;
+	renderer._getShadowNodes = patched;
+
+}
