@@ -24,7 +24,7 @@ export const PLANT_DEFAULTS = {
 	family: 'plant',
 	intent: 'green leaf, upper side',
 	seed: 1,
-	mode: 'leaf', // leaf | moss | gills | bone | horn | nacre
+	mode: 'leaf', // leaf | moss | gills | bone | horn | nacre | birch | sunflower | arils
 	angle_deg: 30, // midrib, bone axis, horn grain, nacre growth direction
 	color: '#3e6a23', // leaf: lamina; moss: shoots; gills: gill face; bone: ivory; horn: amber; nacre: base
 	color2: '#9aae4a', // leaf: veins; moss: shoot tips; gills: gill edge; bone: yellow stain; horn: dark streak; nacre: outer shell
@@ -34,6 +34,8 @@ export const PLANT_DEFAULTS = {
 	size_mm: 18, // leaf: secondary vein spacing; moss: shoot size; gills: cap radius; bone: osteon; horn: ridge spacing; nacre: growth line spacing
 	cell_um: 50, // leaf: pavement cells; moss: leaf cells; gills: hymenium; bone: lacunae spacing; horn: squames; nacre: tablets
 	veins: 0.8, // leaf: vein strength
+	venation: 'pinnate', // leaf: pinnate | fan (ginkgo, read at build)
+	beads: 0, // leaf: water beads standing on it (lotus, compiled only above 0)
 	stomata: 0.5, // leaf: stomata density
 	lichen: 0.3, // moss: lichen cover
 	capsules: 0.3, // moss: spore capsules
@@ -79,7 +81,7 @@ export const PLANT_SLIDERS = [
 
 const NUM = { seed: 'seed', colorVar: 'color_variation', veins: 'veins', stomata: 'stomata', lichen: 'lichen', capsules: 'capsules',
 	spores: 'spores', cut: 'cut', pores: 'pores', ridges: 'ridges', bands: 'bands', streaks: 'streaks', shell: 'shell', polish: 'polish',
-	irid: 'iridescence', scatter: 'scatter', roughness: 'roughness', sheen: 'sheen' };
+	irid: 'iridescence', scatter: 'scatter', roughness: 'roughness', sheen: 'sheen', beads: 'beads' };
 const COL = { color: 'color', color2: 'color2', color3: 'color3', color4: 'color4' };
 
 export function createPlantUniforms() {
@@ -96,6 +98,7 @@ export function applyPlantPreset( u, preset ) {
 
 	const p = { ...PLANT_DEFAULTS, ...preset };
 	u.mode = p.mode; // read when the graph is built
+	u.venation = p.venation;
 	for ( const k in NUM ) u[ k ].value = p[ NUM[ k ] ];
 	for ( const k in COL ) u[ k ].value.set( p[ COL[ k ] ] );
 	u.angle.value = p.angle_deg * Math.PI / 180;

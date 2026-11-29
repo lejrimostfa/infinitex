@@ -19,6 +19,7 @@ import { fadeIn, surfaceGradient } from '../../core/lod.js';
 import { hash1, hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { dir2, band, fbm, net, cells } from './common.js';
+import { fanVeins, beads } from './fan.js';
 
 // Pinnate secondary veins on both sides of the midrib. Returns the
 // distance to the nearest secondary (meters) and its half width.
@@ -48,9 +49,11 @@ export function buildLeaf( p, fp, u ) {
 	const tx = c.dot( ax );
 	const ty = c.dot( ay ).add( fbm( vec2( tx.add( 50 ), s ), float( 0.12 ), fp, 2, 3 ).sub( 0.5 ).mul( 0.012 ) );
 
-	// Midrib and secondaries.
+	// Midrib and secondaries; or, for venation 'fan' (ginkgo), veins that
+	// fan out from the base and fork (fan.js), with no net between them.
+	const fan = u.venation === 'fan';
 	const midHW = float( 6e-4 );
-	const mid = band( ty, midHW, fp );
+	const mid = fan ? fanVeins( p, fp, u ) : band( ty, midHW, fp );
 	const midSoft = smoothstep( midHW.mul( 2.2 ).add( fp ), float( 0 ), ty.abs() );
 	const S = secondaries( tx, ty, sp, leafW, s );
 	const wSec = fadeIn( sp, fp, 3.0, 8.0 );
@@ -62,12 +65,12 @@ export function buildLeaf( p, fp, u ) {
 	const N4 = net( p, fp, sp.mul( 0.075 ), 2.4e-5, s.mul( 5.1 ).add( 2 ), 0.4 );
 	const N5 = net( p, fp, sp.mul( 0.028 ), 1.1e-5, s.mul( 7.7 ).add( 3 ), 0.35 );
 	const v5 = N5.line.mul( step( 0.25, hash1( N5.V.id1.add( N5.V.id2 ).mul( 0.61 ) ) ) ); // some veinlets end freely
-	const vein = max( mid, sec ).max( N3.line.mul( 0.7 ) ).max( N4.line.mul( 0.45 ) ).max( v5.mul( 0.28 ) ).mul( u.veins ).toVar();
+	const vein = ( fan ? mid : max( mid, sec ).max( N3.line.mul( 0.7 ) ).max( N4.line.mul( 0.45 ) ).max( v5.mul( 0.28 ) ) ).mul( u.veins ).toVar();
 
 	// Relief: veins sunken, areoles bulge between them.
-	const h = midSoft.mul( - 2.2e-4 ).sub( secSoft.mul( 7e-5 ) ).mul( u.veins );
-	const sNet = N3.dir.mul( N3.g.mul( - 2.2e-5 ) ).add( N4.dir.mul( N4.g.mul( - 8e-6 ) ) ).add( N5.dir.mul( N5.g.mul( - 2.5e-6 ) ) ).mul( u.veins );
-	const puff = N4.V.toSeed.mul( - 0.06 ).mul( N4.w ).add( N5.V.toSeed.mul( - 0.05 ).mul( N5.w ) );
+	const h = fan ? float( 0 ) : midSoft.mul( - 2.2e-4 ).sub( secSoft.mul( 7e-5 ) ).mul( u.veins );
+	const sNet = fan ? vec2( 0 ) : N3.dir.mul( N3.g.mul( - 2.2e-5 ) ).add( N4.dir.mul( N4.g.mul( - 8e-6 ) ) ).add( N5.dir.mul( N5.g.mul( - 2.5e-6 ) ) ).mul( u.veins );
+	const puff = fan ? vec2( 0 ) : N4.V.toSeed.mul( - 0.06 ).mul( N4.w ).add( N5.V.toSeed.mul( - 0.05 ).mul( N5.w ) );
 
 	// Epidermis: jigsaw pavement cells under the cuticle.
 	const cm = u.cellM;
@@ -97,7 +100,7 @@ export function buildLeaf( p, fp, u ) {
 	// Palisade cells under the epidermis: soft green discs, 18 um.
 	const P = voronoi( wrapCoord( p.div( cm.mul( 0.36 ) ) ).add( 6.6 ), 0.8 );
 	const wP = fadeIn( cm.mul( 0.36 ), fp, 2.0, 5.0 );
-	const pal = smoothstep( 0.1, 0.4, P.edge ).sub( 0.5 ).mul( wP );
+	const pal = smoothstep( 0.1, 0.4, P.edge ).sub( 0.3 ).mul( wP ); // 0.3: its mean over a Voronoi net (measured), so zero mean
 
 	// Colour.
 	const big = fbm( p, float( 0.06 ), fp, 3, 5 );
@@ -105,7 +108,9 @@ export function buildLeaf( p, fp, u ) {
 	let lam = u.color.mul( big.sub( 0.5 ).mul( u.colorVar ).mul( 2 ).add( 1 ) );
 	lam = mix( lam, u.color3, mott.mul( 0.35 ) );
 	// Areole hearts a touch darker: more mesophyll under the bulge.
-	lam = lam.mul( float( 1 ).sub( smoothstep( 0.0, 0.4, N4.V.edge ).mul( 0.08 ).mul( N4.w ) ) );
+	// (Not on a fan leaf: it has no areoles. This term has a mean, so it
+	// moves the colour when N4 comes into view: 7 % at 8 mm on the ginkgo.)
+	if ( ! fan ) lam = lam.mul( float( 1 ).sub( smoothstep( 0.0, 0.4, N4.V.edge ).mul( 0.08 ).mul( N4.w ) ) );
 	let color = mix( lam, u.color2, vein.mul( 0.85 ) );
 	color = color.mul( pal.mul( 0.12 ).add( 1 ) ).mul( he.z.sub( 0.5 ).mul( 0.04 ).mul( E.w ).add( 1 ) );
 	const wall = E.wall.mul( float( 1 ).sub( halo ) );
@@ -122,6 +127,8 @@ export function buildLeaf( p, fp, u ) {
 	// Transmitted light: chlorophyll keeps green and some red out of the
 	// blue; thin veins pass more light.
 	const glow = mix( u.color.mul( vec3( 1.3, 1.6, 0.35 ) ), u.color2.mul( vec3( 1.2, 1.3, 0.5 ) ), vein.mul( 0.7 ) );
-	return { color: clamp( color, 0, 1 ), slope, cavity, rough, s2, glow, sheen: u.color4.mul( u.sheen ) };
+	const L = { color: clamp( color, 0, 1 ), slope, cavity, rough, s2, glow, sheen: u.color4.mul( u.sheen ) };
+	// Water beads on a lotus leaf (beads > 0, read at build).
+	return u.beads.value > 0 ? beads( p, fp, u, L ) : L;
 
 }

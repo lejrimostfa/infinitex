@@ -331,6 +331,14 @@ Shared blocks in common.js (plus stone/common.js): warped vein nets with an anal
 
 Limits: moss is painted (no 3D shoots near the camera; `core/hair3d.js` draws strands without leaves). The moss and lichen leaves are flat colour shapes up close, a little graphic. Gills and nacre place their centre (stem, umbo) per 30 cm tile, so they assume cube-like coords. The horn is plain at the 4 mm view (polished keratin has little there). Nacre is pastel and soft at mid zoom; the tablets read as fine speckle at 4 mm.
 
+Plants (2026-11-29, ideas from the plant and leaf studies of gokayfem/glsl-studies, no code taken). Three modes and two leaf options:
+- `birch` (birch.js): chalky white skin, lenticels as dark dashes across the trunk (`size_mm` apart) with a ridge under each, strips that peel (a dark lifted edge, the salmon layer under it), dark fissured patches of old bark, papery bands and chalk.
+- `sunflower` (head.js): seeds on two families of logarithmic spirals, 34 one way and 55 the other, a seed per cell of their lattice; florets in the middle third, striped seeds outside, petals around. A nearest-seed search over the true golden-angle pattern was tried first: it missed seeds (rings of wrong cells) and the far view was 31 % off. The lattice needs no search; its seeds come in from 2.5 pixels a cell (screen derivatives of the lattice) and hand over their mean body (0.64).
+- `arils` (head.js): packed crystals (`crystals( ..., { branch: true } )`) as clear red pulp, faceted, a pale seed showing through, white membrane sheets. On the SSS material.
+- leaf `venation: 'fan'` (fan.js): ginkgo veins fan out from the base and fork (a new vein between every two past each doubling of the radius), no vein net. Leaf `beads` (fan.js): water beads standing on a lotus leaf, silver (air under them), compiled only above 0.
+Found in the leaf on the way: the palisade term had a mean of 0.3, not 0.5 (measured over a Voronoi net), so the leaf darkened by 2.4 % when the palisade came into view; it is now zero-mean. The areole shading has a mean too and is left out on a fan leaf (7 % at 8 mm on the ginkgo); on the pinnate leaf it is unchanged.
+Gate, WebGPU: lotus and arils' mean pass everywhere; ginkgo passes except a shimmer of 1.65 at 1 mm (the leaf cells; the pinnate leaf is at 1.38 there). Birch shimmers 1.70 at 1.5 cm, arils 1.63 at 2 mm, not found. The sunflower keeps its mean (2.2 % or less) and fails the shimmer figure at 25 cm (2.03) and 3 cm, where the swatch is the plain yellow around a head (8.09 for a change near zero).
+
 ## 15. Plastic and synthetics (*in progress*: family written, first review)
 
 Family `plastic` (`src/families/plastic/`), one mode per graph:

@@ -16,15 +16,18 @@ import { buildGills } from './gills.js';
 import { buildBone } from './bone.js';
 import { buildHorn } from './horn.js';
 import { buildNacre } from './nacre.js';
+import { buildBirch } from './birch.js';
+import { buildSunflower, buildArils } from './head.js';
 
-const MODES = { leaf: buildLeaf, moss: buildMoss, gills: buildGills, bone: buildBone, horn: buildHorn, nacre: buildNacre };
+const MODES = { leaf: buildLeaf, moss: buildMoss, gills: buildGills, bone: buildBone, horn: buildHorn, nacre: buildNacre,
+	birch: buildBirch, sunflower: buildSunflower, arils: buildArils };
 
 // How much each matter drinks water.
-const POROSITY = { leaf: 0.15, moss: 1.0, gills: 0.9, bone: 0.6, horn: 0.2, nacre: 0.1 };
+const POROSITY = { leaf: 0.15, moss: 1.0, gills: 0.9, bone: 0.6, horn: 0.2, nacre: 0.1, birch: 0.5, sunflower: 0.6, arils: 0.05 };
 
 // index.js reads this to choose the material class: light crosses a leaf,
 // horn and thin bone.
-const SSS = { leaf: true, horn: true, bone: true };
+const SSS = { leaf: true, horn: true, bone: true, arils: true };
 export const plantMaterialKind = ( u ) => ( SSS[ u.mode ] ? 'sss' : 'physical' );
 
 export function buildPlantNodes( u, opts = {} ) {
