@@ -59,11 +59,15 @@ export function buildTravertine( p, fp, u ) {
 	const a1 = u.pores.mul( 0.7 ), a2 = u.pores.mul( 0.5 );
 	const q1 = wrapCoord( vec2( tx.div( 3.2 ), b ).div( H1 ) ).add( s.mul( 3.1 ) ).toVar();
 	const q2 = wrapCoord( vec2( tx.div( 2.0 ), b ).div( H2 ) ).add( s.mul( 7.7 ) ).toVar();
-	const w1 = fadeIn( H1.mul( 0.5 ), fp, 1.0, 3.0 ).toVar(), w2 = fadeIn( H2.mul( 0.5 ), fp, 1.0, 3.0 ).toVar();
-	const HO = gate( fadeOn( H1.mul( 0.5 ), fp, 1.0 ), { hole1: 0, deep1: 0, plug1: 1, hole2: 0, deep2: 0 }, () => {
+	// A hole is drawn in full while its cell (H1) is over 3/4 of a pixel,
+	// gone under 1/4. Until then it is a dark speck, and TRAA averages it.
+	// So a wall still shows its holes from 5 to 15 m (1080p). Before, they
+	// faded from 3 px to 1 px and were gone at 2.6 m: pitted near, clean far.
+	const w1 = fadeIn( H1, fp, 0.25, 0.75 ).toVar(), w2 = fadeIn( H2, fp, 0.25, 0.75 ).toVar();
+	const HO = gate( fadeOn( H1, fp, 0.25 ), { hole1: 0, deep1: 0, plug1: 1, hole2: 0, deep2: 0 }, () => {
 
 		const A = voids( q1, fp, H1, a1, 3.3 );
-		const B = gate( fadeOn( H2.mul( 0.5 ), fp, 1.0 ), { hole: 0, deep: 0 }, () => {
+		const B = gate( fadeOn( H2, fp, 0.25 ), { hole: 0, deep: 0 }, () => {
 
 			const v = voids( q2, fp, H2, a2, 8.8 );
 			return { hole: v.hole, deep: v.deep };
