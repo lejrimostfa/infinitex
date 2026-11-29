@@ -15,7 +15,9 @@ State on 2026-11-28. This file replaces the plan of 2026-11-27, which described 
 | Pool | 18 m across | A bronze fountain: veils, rings, foam, mist. |
 | Paintings | seven, up to 7 m wide | Linen, impasto, gilded frames, one weak projector each. |
 | Mobile | thirty carved fish, 1.6 to 3.4 m | Crystal, ice, emerald, amber, hung under the dome. |
+| Benches | two, 2.4 m long | Between the pool and the tank's glass, facing it. Bottle green tooled leather, a saddle stitch along each panel, on a basalt plinth (`demo/temple/bench.js`). A baked lamp over each. |
 
+- Marks for a visitor who comes close (the surface states, `demo/thermes/matters.js`): salt on the baths' black skirting, tracks of damp down the corridor's plaster, lime on the gallery's column bases, tracks of rain on its pyramid, finger marks on its green columns. Nothing changes from across a room; `?clean` shows the bare matters.
 - The whale waits out of sight and sets off when the visitor walks up to the glass.
 - What lives in the tank answers it: a shadow on the sand, marine snow dragged along, a bubble trail, fish that dive or rise, kelp laid over.
 - Walk it like a first-person game. V boards a bee.
@@ -31,6 +33,7 @@ State on 2026-11-28. This file replaces the plan of 2026-11-27, which described 
 | Basin | 18 m across, 18 cm of water | Four steps, the last one under water. A mirror. |
 | Glass | three windows 5 x 10 m, one 7 x 10.5 m | The low sun throws their image across the hall. |
 | Ramp | 1.7 m wide, to a belvedere 30 m up | Three flights on the east wall, then a square spiral up the pyramid. |
+| Benches | two, 2.4 m long | On the door's side, facing the great window across the water. Cognac tooled leather on basalt. |
 
 ## Light
 

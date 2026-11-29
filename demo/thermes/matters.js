@@ -32,6 +32,14 @@ export const PRESETS = {
 	mosaic: { albedo: MOSAIC_ALBEDO, make: createMosaic },
 };
 
+// The benches' cushions (temple/bench.js): tooled leather, a saddle stitch along each panel of 300 mm.
+// Bottle green in the baths, cognac in the gallery.
+const tooled = { family: 'leather', grain_mm: 1.2, grain_depth: 0.55, crack_amount: 0.04, tooling: 0.85, panel_mm: 300, basket_mm: 9, seam: 1, stitch_mm: 4.5, thread_mm: 0.9, thread_color: '#e2d4ab', roughness: 0.4, gloss: 0.35, wear: 0.3 };
+Object.assign( PRESETS, {
+	leatherGreen: { albedo: [ 0.07, 0.16, 0.1 ], preset: { ...tooled, intent: 'bottle green tooled leather, saddle stitched', color: '#2a5540', underlayer_color: '#8a8f6a', seed: 3 } },
+	leatherCognac: { albedo: [ 0.4, 0.2, 0.08 ], preset: { ...tooled, intent: 'cognac tooled leather, saddle stitched', color: '#a8612c', underlayer_color: '#c79a66', seed: 5 } },
+} );
+
 // Worn copies: the same matters where water, salt, rain and hands have left their marks (the
 // surface states of core/states.js). They are detail for a visitor who comes close: from across
 // a room nothing changes. Each mark is put where it shows, pale on dark or dark on pale. Tried

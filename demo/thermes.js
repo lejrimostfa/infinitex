@@ -44,6 +44,7 @@ import { addBench, along as pathAt, closeUp } from './bench.js';
 import { createProbe } from './thermes/probe.js';
 import { createStainedGlass } from './thermes/glass.js';
 import { PRESETS, cleaned } from './thermes/matters.js';
+import { createBenches } from './temple/bench.js';
 import { createBeams } from './thermes/beams.js';
 import { createDust } from './thermes/dust.js';
 import { createSceneDepth } from './thermes/occlusion.js';
@@ -164,6 +165,19 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	const spots = [], lamps = [], unbaked = []; // the projectors and what takes reflections but no baked light (thermes/paintings.js)
 	const baked = [];
 	if ( extra ) { Object.assign( parts, extra.parts ); Object.assign( USE, extra.use ); lamps.push( ...extra.lamps ); scene.add( extra.lenses, extra.doors.group ); }
+	// Two benches between the pool and the tank's glass, 6.5 m from it: each faces the glass (temple/bench.js).
+	const benches = createBenches( [ - 16, 16 ].map( ( d ) => { const a = d * Math.PI / 180, out = [ Math.sin( a ), - Math.cos( a ) ]; return { at: [ out[ 0 ] * 15.5, out[ 1 ] * 15.5 ], facing: out }; } ) );
+	Object.assign( parts, benches.parts ); Object.assign( USE, { benchBase: 'basalt', benchSeat: 'leatherGreen' } );
+	// A warm lamp over each, from 5 m up and a little behind the sitter, as the alcoves have: without it the
+	// benches are black shapes against the glass. Baked with the others (the bake's spots, not in the scene).
+	for ( const [ x, z ] of benches.places ) {
+
+		const r = Math.hypot( x, z ), from = new THREE.Vector3( x * ( r - 1.6 ) / r, 5, z * ( r - 1.6 ) / r ), aim = new THREE.Vector3( x, 0.46, z ), d = from.distanceTo( aim );
+		const light = new THREE.SpotLight( 0xffd9a0, 1.1 * d * d, 0, Math.atan( 1.9 / d ), 0.7, 2 );
+		light.position.copy( from ); light.target.position.copy( aim ); light.updateMatrixWorld(); light.target.updateMatrixWorld();
+		lamps.push( light );
+
+	}
 	if ( params.has( 'clean' ) ) cleaned( USE );
 	for ( const [ name, geometry ] of Object.entries( parts ) ) {
 
@@ -431,7 +445,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	if ( ! params.has( 'orbit' ) ) {
 
 		controls.enabled = false;
-		fps = createFps( { camera, controls, dom: input ?? renderer.domElement, keep: extra ? ( p ) => { if ( ! extra.keep( p ) ) stand( p ); return p; } : undefined, feel: params.has( 'steady' ) || matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 0 : + ( params.get( 'gait' ) ?? 1 ) } );
+		fps = createFps( { camera, controls, dom: input ?? renderer.domElement, keep: ( p ) => { if ( ! extra?.keep( p ) ) { stand( p ); benches.keep( p ); } return p; }, feel: params.has( 'steady' ) || matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 0 : + ( params.get( 'gait' ) ?? 1 ) } );
 		view( params.get( 'view' ) ?? 'hall' );
 
 	}
