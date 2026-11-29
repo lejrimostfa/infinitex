@@ -7,6 +7,9 @@
 //   screen    an LCD screen: image far, pixels, RGB subpixels near
 //   crt       a CRT tube: pixel art image, beam lines, slot mask, grains
 //   energy    an emissive energy panel: plasma lines, hex grid
+//   retro     retroreflective sheeting: cube corners (retro.js)
+//   fresnel, lenticular   ridged plastic sheets that bend light (lens.js)
+//   cd, privacy, photoelastic   colour from structure (film.js)
 // Their colour depends on the view (core/optics.js). The same few names
 // serve every mode (size_mm is a flake, a fire patch, a facet, a pixel or
 // a hex cell), so one slider set covers the family.

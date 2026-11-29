@@ -21,10 +21,13 @@ import { buildScreen } from './screen.js';
 import { buildEnergy } from './energy.js';
 import { buildCrt } from './crt.js';
 import { buildRetro } from './retro.js';
+import { buildFresnel, buildLenticular } from './lens.js';
+import { buildCd, buildPrivacy, buildPhotoelastic } from './film.js';
 
 const MODES = {
 	carpaint: buildCarPaint, opal: buildOpal, hologram: buildHologram, foil: buildFoil,
 	lc: buildCrystal, screen: buildScreen, energy: buildEnergy, crt: buildCrt, retro: buildRetro,
+	fresnel: buildFresnel, lenticular: buildLenticular, cd: buildCd, privacy: buildPrivacy, photoelastic: buildPhotoelastic,
 };
 
 export function buildScifiNodes( u, opts = {} ) {
@@ -49,6 +52,7 @@ export function buildScifiNodes( u, opts = {} ) {
 	}
 
 	if ( S.emissive ) nodes.emissiveNode = S.emissive;
+	if ( S.slopeLight ) nodes.slopeLight = S.slopeLight; // faded relief keeps its light (core/slopelight.js)
 	if ( S.irid ) {
 
 		nodes.iridescenceNode = S.irid;
