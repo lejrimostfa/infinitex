@@ -15,7 +15,7 @@
 // run only where they show.
 
 import { vec2, vec3, float, floor, fract, mix, smoothstep, step, clamp, mod, max, min } from 'three/tsl';
-import { fadeIn, fadeOn, gate, surfaceGradient } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea, surfaceGradient } from '../../core/lod.js';
 import { hash1, hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { dir2, band, grains, fbm } from './common.js';
@@ -67,24 +67,36 @@ export function buildBrick( p, fp, u ) {
 
 	}, [ p, fp ] );
 	const sand = SG.sand.toVar(), sandCol = SG.sandCol;
-	const GG = gate( fadeOn( 1.2e-3, fp, 1.5 ), { grog: 0, tone: 0, slope: [ 0, 0 ] }, () => {
+	// Grog and iron specks are drawn in full while their cell spans 3/4 of a
+	// pixel (specks: their mean width), gone under 1/4. Before, they faded
+	// out while still 1.5 px wide or more: specked near, clean far. Each
+	// faded share hands over its far mean below.
+	const wG = fadeIn( float( 1.2e-3 ), fp, 0.25, 0.75 ).toVar(), wS = fadeIn( float( 4e-4 ), fp, 0.25, 0.75 ).toVar();
+	const GG = gate( fadeOn( 1.2e-3, fp, 0.25 ), { grog: 0, tone: 0, slope: [ 0, 0 ] }, () => {
 
 		const gw = p.add( vec2( valueNoise( p.div( 8e-4 ) ), valueNoise( p.div( 8e-4 ).add( 3 ) ) ).sub( 0.5 ).mul( 6e-4 ) );
 		const Gg = grains( gw, float( 1.2e-3 ), fp, 0.3, 7 );
-		const grog = Gg.inside.mul( step( 0.82, Gg.h.y ) ).mul( Gg.w );
+		// The crisp lump, not Gg.inside: that one turns to a flat 0.5 under
+		// 4 px. keepArea on its mean radius (0.23 cells once the gap trims it).
+		const lump = clamp( Gg.m.mul( 1.2e-3 ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepArea( Gg.h.x.mul( 0.12 ).add( 0.3 ).mul( 0.63 * 1.2e-3 ), fp ) );
+		const grog = lump.mul( step( 0.82, Gg.h.y ) ).mul( wG );
 		return { grog, tone: Gg.h.z, slope: Gg.slope.mul( grog ) };
 
-	}, [ p, fp ] );
+	}, [ p, fp, wG ] );
 	const grog = GG.grog;
 	const svq = wrapCoord( p.div( 1.5e-3 ) ).add( 6.1 ).toVar();
-	const speck = gate( fadeOn( 3e-4, fp, 1.5 ), { speck: 0 }, () => {
+	const speck = gate( fadeOn( 4e-4, fp, 0.25 ), { speck: 0 }, () => {
 
 		const SV = voronoi( svq, 0.9 );
-		return { speck: band( SV.toSeed.length().mul( 1.5e-3 ), hash1( SV.id1 ).mul( 2.5e-4 ).add( 8e-5 ), fp ).mul( step( 0.88, hash1( SV.id1.add( 4.4 ) ) ) ).mul( fadeIn( float( 3e-4 ), fp, 1.5, 4.0 ) ) };
+		const rS = hash1( SV.id1 ).mul( 2.5e-4 ).add( 8e-5 );
+		return { speck: band( SV.toSeed.length().mul( 1.5e-3 ), rS, fp ).mul( keepArea( rS, fp ) ).mul( step( 0.88, hash1( SV.id1.add( 4.4 ) ) ) ).mul( wS ) };
 
-	}, [ fp, svq ] ).speck;
+	}, [ fp, svq, wS ] ).speck;
 	bCol = mix( bCol, sandCol.mul( bCol.add( 0.6 ) ), sand.mul( 0.5 ) ); // fired into the face: tinted by the clay
 	bCol = mix( bCol, u.color4.mul( GG.tone.mul( 0.4 ).add( 0.8 ) ), grog.mul( 0.55 ) ).mul( float( 1 ).sub( speck.mul( 0.5 ) ) );
+	// Far means (measured cover): grog 18% of the cells, 0.16 of a cell
+	// each, at its mean tone; specks 12% of the cells, 0.066 each, half dark.
+	bCol = mix( bCol, u.color4, wG.oneMinus().mul( 0.18 * 0.16 * 0.55 ) ).mul( float( 1 ).sub( wS.oneMinus().mul( 0.12 * 0.066 * 0.5 ) ) );
 	// Clay close up: silt glints and pores. Skipped past the silt noise's
 	// fade (0.2 mm, from 1 px); the glints and pores past theirs (40 um,
 	// from 2 px).

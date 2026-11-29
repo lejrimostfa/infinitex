@@ -17,8 +17,8 @@
 // Light comes through the cell: the colour is emitted, the glass on top
 // is a clear coat.
 
-import { vec2, float, clamp, smoothstep, mod, mix, cos, sin, dFdx, dFdy } from 'three/tsl';
-import { fadeIn } from '../../core/lod.js';
+import { vec2, float, clamp, smoothstep, step, mod, mix, cos, sin, dFdx, dFdy } from 'three/tsl';
+import { fadeIn, keepArea, keepWidth } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { interference, viewTangent } from '../../core/optics.js';
@@ -64,9 +64,12 @@ export function buildCrystal( p, fp, u ) {
 	const bh = hash3( B.id1.add( 1.1 ) );
 	const rad = bh.x.mul( 0.04 ).add( 0.015 ).mul( 6e-4 );
 	const d = B.toSeed.length().mul( 6e-4 );
-	const on = smoothstep( 0.75, 0.8, bh.y ).mul( fadeIn( rad.mul( 2 ), fp, 1.5, 4.0 ) );
-	const rim = clamp( rad.mul( 0.3 ).sub( d.sub( rad ).abs() ).div( fp ).add( 0.5 ), 0, 1 ).mul( on );
-	const dot = clamp( rad.mul( 0.25 ).sub( d ).div( fp ).add( 0.5 ), 0, 1 ).mul( on );
+	// Full while a bubble spans 1.5 px, gone under 0.5 px. Before, it went
+	// at 1.5 px: specks near, a clean crystal far. keepWidth (the rim, a
+	// band) and keepArea (the dot) keep their true area under a pixel.
+	const on = smoothstep( 0.75, 0.8, bh.y ).mul( fadeIn( rad.mul( 2 ), fp, 0.5, 1.5 ) );
+	const rim = clamp( rad.mul( 0.3 ).sub( d.sub( rad ).abs() ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepWidth( rad.mul( 0.3 ), fp ) ).mul( on );
+	const dot = clamp( rad.mul( 0.25 ).sub( d ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepArea( rad.mul( 0.25 ), fp ) ).mul( on );
 	light = light.mul( float( 1 ).sub( rim.mul( 0.85 ) ) ).add( dot.mul( 0.6 ) );
 
 	const fine = fbm( p, 0.01, fp, 2, 6 ).sub( 0.5 );

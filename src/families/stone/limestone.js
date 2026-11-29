@@ -100,11 +100,14 @@ export function buildLimestone( p, fp, u ) {
 	const C1 = F.mul( 2.5 ), C2 = F.mul( 0.6 );
 	const a1 = u.fossils.mul( 0.9 ), a2 = u.fossils.mul( 0.6 );
 	const q1 = wrapCoord( p.div( C1 ) ).add( s.mul( 2.3 ) ).toVar(), q2 = wrapCoord( p.div( C2 ) ).add( s.mul( 6.1 ) ).toVar();
-	const w1 = fadeIn( C1.mul( 0.15 ), fp, 1.0, 3.0 ).toVar(), w2 = fadeIn( C2.mul( 0.15 ), fp, 1.0, 3.0 ).toVar();
-	const FO = gate( fadeOn( C1.mul( 0.15 ), fp, 1.0 ), { body1: 0, dark1: 0, tone1: 0.5, body2: 0, dark2: 0, tone2: 0.5 }, () => {
+	// A fossil is drawn in full while 0.3 of its cell spans 3/4 of a pixel,
+	// gone under 1/4. Before, it faded out while still 2 to 7 px wide
+	// (cell under 6.7 px): marked near, clean far. Its far mean is COVER.
+	const w1 = fadeIn( C1.mul( 0.3 ), fp, 0.25, 0.75 ).toVar(), w2 = fadeIn( C2.mul( 0.3 ), fp, 0.25, 0.75 ).toVar();
+	const FO = gate( fadeOn( C1.mul( 0.3 ), fp, 0.25 ), { body1: 0, dark1: 0, tone1: 0.5, body2: 0, dark2: 0, tone2: 0.5 }, () => {
 
 		const A = bioclasts( q1, fp, C1, a1, 1.1 );
-		const B = gate( fadeOn( C2.mul( 0.15 ), fp, 1.0 ), { body: 0, dark: 0, tone: 0.5 }, () => bioclasts( q2, fp, C2, a2, 7.4 ), [ fp, q2 ] );
+		const B = gate( fadeOn( C2.mul( 0.3 ), fp, 0.25 ), { body: 0, dark: 0, tone: 0.5 }, () => bioclasts( q2, fp, C2, a2, 7.4 ), [ fp, q2 ] );
 		return { body1: A.body, dark1: A.dark, tone1: A.tone, body2: B.body, dark2: B.dark, tone2: B.tone };
 
 	}, [ fp, q1, q2 ] );

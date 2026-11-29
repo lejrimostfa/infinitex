@@ -19,7 +19,7 @@
 // Returns { color, slope, cavity, rough, s2, coat } for shader.js.
 
 import { vec2, vec3, float, mix, smoothstep, step, mod } from 'three/tsl';
-import { fadeIn } from '../../core/lod.js';
+import { fadeIn, keepArea } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { rot2, cells, fbm, grains } from './common.js';
@@ -48,8 +48,9 @@ export function buildCitrus( p, fp, u ) {
 	color = color.mul( smoothstep( - 0.6, 1.0, G.h ).mul( 0.3 ).mul( wG ).add( float( 1 ).sub( wG.mul( 0.2 ) ) ) );
 	color = mix( color, color.mul( vec3( 0.62, 0.48, 0.3 ) ), pit.mul( 0.8 ) );
 	// A few dark specks (old oil spots, rind blemishes), 1 to 2 mm.
-	const Sp = grains( p, float( 0.012 ), fp, 9.4, { gap: 0.3, radius: 0.12, round: 0.3 } );
-	color = mix( color, u.color3.mul( 0.6 ), step( 0.85, Sp.id.x ).mul( Sp.body ).mul( 0.6 ) );
+	// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+	const Sp = grains( p, float( 0.012 ), fp, 9.4, { gap: 0.05, radius: 0.17, round: 0.3 } );
+	color = mix( color, u.color3.mul( 0.6 ), step( 0.85, Sp.id.x ).mul( Sp.body ).mul( keepArea( float( 1.44e-3 ), fp ) ).mul( 0.6 ) );
 	color = mix( color, u.color3, scar.mul( 0.6 ) );
 	// Far: the bulges and pits average to a slightly darker peel.
 	color = color.mul( wG.oneMinus().mul( - 0.08 ).add( 1 ) );
@@ -57,8 +58,8 @@ export function buildCitrus( p, fp, u ) {
 	// L2: flavedo cells, stomata, wax specks.
 	const F = cells( p, u.cellM, fp, 7.7, { jitter: 0.8, crown: 0.4 } );
 	color = color.mul( float( 1 ).sub( F.wall.mul( 0.15 ) ) ).mul( F.id.x.sub( 0.5 ).mul( 0.1 ).mul( F.w ).add( 1 ) );
-	const st = grains( p, u.cellM.mul( 5 ), fp, 4.4, { gap: 0.3, radius: 0.18, round: 0.2, elong: 1.2 } );
-	const stoma = step( 0.6, st.id.x ).mul( st.body ).mul( fadeIn( u.cellM, fp, 2.0, 5.0 ) );
+	const st = grains( p, u.cellM.mul( 5 ), fp, 4.4, { gap: 0.05, radius: 0.23, round: 0.2, elong: 1.2 } );
+	const stoma = step( 0.6, st.id.x ).mul( st.body ).mul( keepArea( u.cellM.mul( 0.9 ), fp ) ).mul( fadeIn( u.cellM.mul( 1.8 ), fp, 0.5, 1.5 ) );
 	const slit = smoothstep( 0.06, 0.0, st.v.toSeed.length() ).mul( stoma );
 	color = color.mul( float( 1 ).sub( stoma.mul( 0.15 ) ).sub( slit.mul( 0.5 ) ) );
 
@@ -107,7 +108,9 @@ export function buildApple( p, fp, u ) {
 	// Cork inside the lenticel: tan, grainy, a darker crater at the heart.
 	const corky = valueNoise( L.toSeed.div( lr.mul( 0.25 ) ).add( lh.xy.mul( 20 ) ) );
 	color = mix( color, vec3( 0.55, 0.46, 0.3 ).mul( corky.mul( 0.4 ).add( 0.8 ) ), dot.mul( 0.5 ) );
-	const crater = smoothstep( lr.mul( 0.45 ), lr.mul( 0.1 ), dl ).mul( fadeIn( g.mul( lr ).mul( 0.3 ), fp, 2.0, 5.0 ) );
+	// The crater fades with the dot (wL). With its own fade it was gone
+	// while the lenticel still spanned 4 px: dark hearts near, none far.
+	const crater = smoothstep( lr.mul( 0.45 ), lr.mul( 0.1 ), dl ).mul( wL );
 	color = mix( color, vec3( 0.3, 0.2, 0.1 ), crater.mul( corky ).mul( 0.7 ) );
 	const dent = vec2( fbm( p, float( 0.03 ), fp, 2, 21 ), fbm( p, float( 0.03 ), fp, 2, 23 ) ).sub( 0.5 ).mul( 0.06 );
 

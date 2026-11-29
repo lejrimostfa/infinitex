@@ -20,7 +20,7 @@
 // and cells sit in gate()s (core/lod.js) and run only where they show.
 
 import { vec2, vec3, float, mix, smoothstep, step, clamp, mod, sin } from 'three/tsl';
-import { fadeIn, fadeOn, gate } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { rot2, cells, fbm, band, packed, grains, ridged } from './common.js';
@@ -88,10 +88,14 @@ export function buildCrust( p, fp, u ) {
 
 	}, [ p, fp ] );
 	color = color.mul( M.tint );
-	const { pore, poreSlope } = gate( fadeOn( g.mul( 0.04 ), fp, 2.0 ), { pore: 0, poreSlope: [ 0, 0 ] }, () => {
+	// A pore is 0.048 g wide (radius 0.25 - gap 0.05 of a 0.12 g grain).
+	// Full while it spans 1.5 px, gone under 0.5 px. Before, it faded out
+	// at 2.4 px wide: a pitted crust near, a clean one far.
+	const { pore, poreSlope } = gate( fadeOn( g.mul( 0.048 ), fp, 0.5 ), { pore: 0, poreSlope: [ 0, 0 ] }, () => {
 
 		const G = grains( p, g.mul( 0.12 ), fp, 8.8, { gap: 0.05, radius: 0.25, round: 0.3 } );
-		const pore = step( 0.75, G.id.x ).mul( G.body ).mul( fadeIn( g.mul( 0.04 ), fp, 2.0, 5.0 ) );
+		// keepArea: a sub-pixel pore darkens its pixel by its own area.
+		const pore = step( 0.75, G.id.x ).mul( G.body ).mul( keepArea( g.mul( 0.024 ), fp ) ).mul( fadeIn( g.mul( 0.048 ), fp, 0.5, 1.5 ) );
 		return { pore, poreSlope: G.grad.mul( - 0.4 ).mul( pore ) };
 
 	}, [ p, fp ] );

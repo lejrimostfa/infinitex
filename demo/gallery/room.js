@@ -169,10 +169,21 @@ const FINIAL = lathe( new THREE.Vector3(), [ [ 0.05, 1.27 ], [ 0.11, 1.33 ], [ 0
 
 // The ramp's pieces. A run goes from a to b (Vector3 at deck level on its middle line);
 // `n` is the level unit vector towards the void; widths are measured along it.
+// Each strip faces out of the profile (closed from its last point to its first).
+// Facing the room's centre instead turned every deck above 7 m upside down: black treads.
 function strips( a, b, n, profile, cells = 0.8 ) {
 
 	const m = Math.max( 1, Math.round( a.distanceTo( b ) / cells ) );
-	return profile.slice( 0, - 1 ).map( ( q, k ) => surface( m, 1, ( u, v ) => a.clone().lerp( b, u ).addScaledVector( n, q[ 0 ] + ( profile[ k + 1 ][ 0 ] - q[ 0 ] ) * v ).setY( a.y + ( b.y - a.y ) * u + q[ 1 ] + ( profile[ k + 1 ][ 1 ] - q[ 1 ] ) * v ), { face: CENTRE } ) );
+	let area = 0;
+	profile.forEach( ( q, k ) => { const r = profile[ ( k + 1 ) % profile.length ]; area += q[ 0 ] * r[ 1 ] - r[ 0 ] * q[ 1 ]; } );
+	const turn = area > 0 ? 1 : - 1;
+	return profile.slice( 0, - 1 ).map( ( q, k ) => {
+
+		const r = profile[ k + 1 ], out = [ ( r[ 1 ] - q[ 1 ] ) * turn, ( q[ 0 ] - r[ 0 ] ) * turn ];
+		const face = a.clone().lerp( b, 0.5 ).addScaledVector( n, ( q[ 0 ] + r[ 0 ] ) / 2 + out[ 0 ] * 1e3 ).setY( ( a.y + b.y ) / 2 + ( q[ 1 ] + r[ 1 ] ) / 2 + out[ 1 ] * 1e3 );
+		return surface( m, 1, ( u, v ) => a.clone().lerp( b, u ).addScaledVector( n, q[ 0 ] + ( r[ 0 ] - q[ 0 ] ) * v ).setY( a.y + ( b.y - a.y ) * u + q[ 1 ] + ( r[ 1 ] - q[ 1 ] ) * v ), { face } );
+
+	} );
 
 }
 
@@ -193,7 +204,8 @@ function bracket( p, t, n, s0, s1 ) {
 
 	const curve = ( u ) => { const s = s0 + ( s1 - 0.12 - s0 ) * u; return [ s, - 0.22 - ( 0.95 * Math.pow( 1 - u, 1.7 ) + 0.1 ) * ( 0.85 + 0.15 * Math.cos( u * Math.PI * 2 ) ) ]; };
 	const at = ( s, y, w ) => p.clone().addScaledVector( n, s ).addScaledVector( t, w ).setY( p.y + y ), W = 0.14;
-	return [ - W, W ].map( ( w ) => surface( 10, 1, ( u, v ) => { const c = curve( u ); return at( c[ 0 ], - 0.22 + ( c[ 1 ] + 0.22 ) * v, w ); }, { face: CENTRE } ) ).concat( surface( 10, 1, ( u, v ) => { const c = curve( u ); return at( c[ 0 ], c[ 1 ], ( v * 2 - 1 ) * W ); }, { face: CENTRE } ) );
+	// The two cheeks face out along t, the scroll's edge faces down.
+	return [ - W, W ].map( ( w ) => surface( 10, 1, ( u, v ) => { const c = curve( u ); return at( c[ 0 ], - 0.22 + ( c[ 1 ] + 0.22 ) * v, w ); }, { face: at( ( s0 + s1 ) / 2, - 0.5, w * 1e4 ) } ) ).concat( surface( 10, 1, ( u, v ) => { const c = curve( u ); return at( c[ 0 ], c[ 1 ], ( v * 2 - 1 ) * W ); }, { face: at( s0 + 1e3, - 1e3, 0 ) } ) );
 
 }
 
@@ -248,7 +260,10 @@ export function buildGallery( { openCorridor = false } = {} ) {
 		stone.push( ...deck( V( lanes, y, z ), V( lanes, y, z + d * RW ), WEST, - half - 0.25, half ) );
 		guard( V( lanes - half + 0.11, y, z ), V( lanes - half + 0.11, y, z + d * ( RW - 0.11 ) ) );
 		guard( V( lanes - half + 0.11, y, z + d * ( RW - 0.11 ) ), V( E + h, y, z + d * ( RW - 0.11 ) ) );
-		post( V( lanes - half + 0.11, y, z + d * ( RW - 0.11 ) ) ); post( V( lanes - half + 0.11, y, z ) ); post( V( E - h + 0.11, y, z ) );
+		post( V( lanes - half + 0.11, y, z + d * ( RW - 0.11 ) ) ); post( V( lanes - half + 0.11, y, z ) );
+		// Between the lanes the two flights' rails run 0.32 m apart and meet the landing together: one wide post takes both ends.
+		const p = V( E - h - 0.05, y, z );
+		stone.push( POST.clone().scale( 1.5, 1, 1 ).translate( p.x, p.y, p.z ) ); finials.push( moved( FINIAL, p ) );
 		column( lanes - half + 0.3, z + d * ( RW - 0.3 ), y ); column( lanes - half + 0.3, z + d * 0.2, y );
 
 	}

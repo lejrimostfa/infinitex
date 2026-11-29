@@ -13,7 +13,7 @@
 // shade inside a hole. A faded hole hands over its mean cover (COVER).
 
 import { vec2, float, floor, fract, mix, smoothstep, step, clamp } from 'three/tsl';
-import { fadeIn, fadeOn, gate, surfaceGradient } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea, surfaceGradient } from '../../core/lod.js';
 import { hash1, hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { dir2, band, fbm } from './common.js';
@@ -33,7 +33,8 @@ function voids( q, fp, cellM, amount, seed ) {
 	const m = r.sub( V.toSeed.length().mul( wob ) ).min( V.edge.sub( 0.03 ) );
 	const bed = valueNoise( vec2( V.p1.x.mul( 0.05 ), V.p1.y.mul( 0.33 ) ).add( seed ) );
 	const on = step( h.y, amount.mul( bed.mul( 1.6 ).add( 0.2 ) ) );
-	return { hole: clamp( m.mul( cellM ).div( fp ).add( 0.5 ), 0, 1 ).mul( on ), deep: smoothstep( 0.0, 0.14, m ), plug: h.z };
+	// keepArea: a sub-pixel hole darkens its pixel by its own area, no more.
+	return { hole: clamp( m.mul( cellM ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepArea( r.mul( cellM ), fp ) ).mul( on ), deep: smoothstep( 0.0, 0.14, m ), plug: h.z };
 
 }
 

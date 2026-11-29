@@ -13,7 +13,7 @@
 // (core/lod.js) and run only where they show.
 
 import { vec2, vec3, float, mix, smoothstep, step } from 'three/tsl';
-import { fadeIn, fadeOn, gate } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea } from '../../core/lod.js';
 import { scratchMarks } from '../../core/marks.js';
 import { bubbleField, capSlope } from '../ceramic/bubbles.js';
 import { fbm, fibres, grains, warp2 } from './common.js';
@@ -34,10 +34,11 @@ export function buildAmber( p, fp, u ) {
 	const H = gate( fadeOn( u.fiberM.mul( 2 ), fp, 0.7 ), { fiber: 0 }, () => ( {
 		fiber: fibres( p, u.featureM.mul( 4 ), u.fiberM, u.dust, fp, 9.1, 0.8 ).fiber,
 	} ), [ p, fp ] );
-	const { speck } = gate( fadeOn( u.featureM, fp, 1.0 ), { speck: 0 }, () => {
+	const { speck } = gate( fadeOn( u.featureM.mul( 0.44 ), fp, 0.5 ), { speck: 0 }, () => {
 
-		const G = grains( p, u.featureM, fp, 4.7, { gap: 0.35, radius: 0.22, round: 0.4 } );
-		return { speck: G.body.mul( step( 1 - 0.1, G.id.x ) ).mul( u.dust.mul( 2 ).min( 1 ) ).mul( fadeIn( u.featureM, fp, 1.0, 3.0 ) ) };
+		// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+		const G = grains( p, u.featureM, fp, 4.7, { gap: 0.05, radius: 0.27, round: 0.4 } );
+		return { speck: G.body.mul( step( 1 - 0.1, G.id.x ) ).mul( u.dust.mul( 2 ).min( 1 ) ).mul( keepArea( u.featureM.mul( 0.22 ), fp ) ).mul( fadeIn( u.featureM.mul( 0.44 ), fp, 0.5, 1.5 ) ) };
 
 	}, [ p, fp ] );
 	const debris = H.fiber.max( speck );

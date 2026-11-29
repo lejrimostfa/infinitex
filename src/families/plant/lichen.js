@@ -14,7 +14,7 @@
 // are skipped, and the cups and cortex run only where they show.
 
 import { vec2, vec3, float, mix, smoothstep, step, clamp, mod, fract, floor, atan, cos, sin } from 'three/tsl';
-import { fadeIn, fadeOn, gate } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea, keepWidth } from '../../core/lod.js';
 import { hash1, hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { band, net, cells } from './common.js';
@@ -54,20 +54,26 @@ export function lichen( p, fp, u ) {
 		const sLobe = tang.mul( fl.mul( - 0.8 ) ).mul( wL ).add( dv.mul( smoothstep( 0.8, 1.0, rr ).mul( 0.6 ) ) );
 
 		// Apothecia near the centre, then the cortex cracks and isidia:
-		// they run only where the cups span 2 px (the widest fade).
+		// they run only where the cup cells span 1/4 px (the widest fade).
+		// A cup is drawn in full while its cell spans 3/4 px. Before, cups
+		// faded at 2 px: spotted rosettes near, plain far. Once faded,
+		// their mean colour stays (cups cover 0.07 of the centre).
 		const cm = 0.0026;
+		const wCup = fadeIn( cm, fp, 0.25, 0.75 ).toVar();
+		const cupZone = smoothstep( 0.7, 0.5, rr ).mul( coverV ).toVar();
 		const aq = wrapCoord( p.div( cm ) ).add( 7.7 ).toVar();
 		const ccq = wrapCoord( p.div( 2.5e-4 ) ).add( 3.3 ).toVar();
 		const icq = wrapCoord( p.div( 6e-5 ) ).add( 8.8 ).toVar();
-		const D = gate( fadeOn( cm, fp, 2.0 ), { disc: 0, rim: 0, tint: 0, sCup: [ 0, 0 ], line: 0, sC: [ 0, 0 ], wall: 0, sI: [ 0, 0 ] }, () => {
+		const D = gate( fadeOn( cm, fp, 0.25 ), { disc: 0, rim: 0, tint: 0, sCup: [ 0, 0 ], line: 0, sC: [ 0, 0 ], wall: 0, sI: [ 0, 0 ] }, () => {
 
 			const A = voronoi( aq, 0.6 );
 			const ha = hash3( A.id1.add( 2.6 ) );
 			const ar = ha.x.mul( 0.15 ).add( 0.18 ); // radius in cells
 			const ad = A.toSeed.length();
-			const hasCup = step( ha.y, 0.55 ).mul( smoothstep( 0.7, 0.5, rr ) ).mul( coverV ).mul( fadeIn( cm, fp, 2.0, 5.0 ) );
-			const disc = clamp( ar.mul( 0.78 ).sub( ad ).mul( cm ).div( fp ).add( 0.5 ), 0, 1 ).mul( hasCup );
-			const rim = band( ad.sub( ar.mul( 0.88 ) ).mul( cm ), ar.mul( cm ).mul( 0.12 ), fp ).mul( hasCup );
+			const hasCup = step( ha.y, 0.55 ).mul( cupZone ).mul( wCup );
+			// keepArea: a sub-pixel cup tints its pixel by its own area.
+			const disc = clamp( ar.mul( 0.78 ).sub( ad ).mul( cm ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepArea( ar.mul( 0.78 ).mul( cm ), fp ) ).mul( hasCup );
+			const rim = band( ad.sub( ar.mul( 0.88 ) ).mul( cm ), ar.mul( cm ).mul( 0.12 ), fp ).mul( keepWidth( ar.mul( cm ).mul( 0.12 ), fp ) ).mul( hasCup );
 			const sCup = A.toSeed.normalize().mul( disc.mul( 0.5 ).sub( rim.mul( 0.4 ).mul( ad.sub( ar.mul( 0.88 ) ).sign() ) ) );
 
 			// Cortex cracks and isidia: only where the cracks span 3 px.
@@ -80,7 +86,7 @@ export function lichen( p, fp, u ) {
 			}, [ p, fp, ccq, icq ] );
 			return { disc, rim, tint: ha.z.mul( 0.3 ).add( 0.75 ), sCup, ...K };
 
-		}, [ p, fp, aq, ccq, icq, rr, coverV ] );
+		}, [ p, fp, aq, ccq, icq, rr, coverV, wCup, cupZone ] );
 
 		// Colour: grey green or orange per rosette, paler at the growing rim.
 		const orange = step( 0.65, h.z );
@@ -89,6 +95,7 @@ export function lichen( p, fp, u ) {
 		color = color.mul( float( 1 ).sub( cleft.mul( 0.45 ) ) ).mul( float( 1 ).sub( D.line.mul( 0.35 ) ) ).mul( float( 1 ).sub( D.wall.mul( 0.2 ) ) );
 		const cupCol = mix( u.color4, u.color4.mul( vec3( 1.2, 0.7, 0.3 ) ), orange );
 		color = mix( color, cupCol.mul( D.tint ), D.disc );
+		color = mix( color, cupCol.mul( 0.9 ), wCup.oneMinus().mul( cupZone ).mul( 0.07 ) );
 		color = mix( color, thallus.mul( 1.15 ), D.rim.mul( 0.8 ) );
 		const slope = sLobe.add( D.sCup ).add( D.sI ).add( D.sC );
 		const cavity = cleft.max( D.line.mul( 0.5 ) ).max( D.disc.mul( 0.4 ) );

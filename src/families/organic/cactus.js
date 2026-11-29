@@ -16,7 +16,7 @@
 // so their gates are spatial: a group of spines runs only near its areole.
 
 import { vec2, vec3, float, floor, fract, mix, smoothstep, step, clamp, mod, cos, sin } from 'three/tsl';
-import { fadeIn, fadeOn, gate, pick } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea, pick } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { rot2, cells, fbm, grains } from './common.js';
 
@@ -33,17 +33,18 @@ function spine( l, ang, len, w0, fp ) {
 
 }
 
-// L2 skin: cells, sunken stomata, wax. Widest fade: the cells (period
-// cellM, from 2 px); the stomata and the wax (0.6 and 0.2 cellM, from 2 px)
-// sit in a gate of their own inside. tint multiplies the colour.
+// L2 skin: cells, sunken stomata, wax. Widest fade: the stomata (1.6
+// cellM across, from 0.5 px), in a gate of their own with the wax (0.2
+// cellM, from 2 px). The cells fade from 2 px. tint multiplies the colour.
 function skin( p, fp, u ) {
 
 	const E = cells( p, u.cellM, fp, 4.7, { jitter: 0.85, crown: 0.4 } );
 	const tE = float( 1 ).sub( E.wall.mul( 0.15 ) ).mul( E.id.x.sub( 0.5 ).mul( 0.1 ).mul( E.w ).add( 1 ) );
-	const F = gate( fadeOn( u.cellM.mul( 0.6 ), fp, 2.0 ), { tint: 1, slope: [ 0, 0 ], wW: 0 }, () => {
+	const F = gate( fadeOn( u.cellM.mul( 1.6 ), fp, 0.5 ), { tint: 1, slope: [ 0, 0 ], wW: 0 }, () => {
 
-		const St = grains( p, u.cellM.mul( 4 ), fp, 2.2, { gap: 0.3, radius: 0.2, round: 0.2, elong: 0.8 } );
-		const stoma = step( 0.4, St.id.x ).mul( St.body ).mul( fadeIn( u.cellM.mul( 0.6 ), fp, 2.0, 5.0 ) );
+		// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+		const St = grains( p, u.cellM.mul( 4 ), fp, 2.2, { gap: 0.05, radius: 0.25, round: 0.2, elong: 0.8 } );
+		const stoma = step( 0.4, St.id.x ).mul( St.body ).mul( keepArea( u.cellM.mul( 0.8 ), fp ) ).mul( fadeIn( u.cellM.mul( 1.6 ), fp, 0.5, 1.5 ) );
 		const waxy = valueNoise( p.div( u.cellM.mul( 0.2 ) ) );
 		const wW = fadeIn( u.cellM.mul( 0.2 ), fp, 2.0, 5.0 );
 		return { tint: float( 1 ).sub( stoma.mul( 0.35 ) ).mul( waxy.sub( 0.5 ).mul( 0.15 ).mul( wW ).add( 1 ) ), slope: St.grad.mul( - 0.3 ).mul( stoma ), wW };
@@ -53,7 +54,7 @@ function skin( p, fp, u ) {
 
 }
 
-// Values of skin() once its cells are under 2 px: E.s2 is then 0.05.
+// Values of skin() once its stomata (1.6 cellM) are under 0.5 px: E.s2 is then 0.05.
 const SKIN_OFF = { tint: 1, slope: [ 0, 0 ], s2: 0.05, wW: 0 };
 
 // Spines i0 to i1 - 1 of one areole, laid over the state st (the spine on
@@ -135,7 +136,7 @@ export function buildCactus( p, fp, u ) {
 
 	// L2 skin: cells, sunken stomata, wax. Skipped once the cells are
 	// under 2 px.
-	const K = gate( fadeOn( u.cellM, fp, 2.0 ), SKIN_OFF, () => skin( p, fp, u ), [ p, fp ] );
+	const K = gate( fadeOn( u.cellM.mul( 1.6 ), fp, 0.5 ), SKIN_OFF, () => skin( p, fp, u ), [ p, fp ] );
 	color = color.mul( K.tint );
 
 	// L1: areoles and their spines (this one and its two neighbours). The

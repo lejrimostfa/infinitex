@@ -18,7 +18,7 @@
 // Returns { color, slope, cavity, rough, s2, coat, glow } for shader.js.
 
 import { vec2, vec3, float, floor, fract, mix, smoothstep, step, clamp, mod, atan, sin } from 'three/tsl';
-import { fadeIn } from '../../core/lod.js';
+import { fadeIn, keepArea } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { rot2, fbm, band, grains, warp2 } from './common.js';
@@ -74,10 +74,13 @@ export function buildSeaweed( p, fp, u ) {
 		const t = V.toSeed.div( R );
 		const r2 = t.dot( t );
 		const on = step( h.x, share );
-		const body = clamp( float( 1 ).sub( r2.sqrt() ).mul( R ).mul( sizeM ).div( fp ).add( 0.5 ), 0, 1 ).mul( on );
+		// keepArea: a sub-pixel bubble lights its pixel by its own area.
+		const body = clamp( float( 1 ).sub( r2.sqrt() ).mul( R ).mul( sizeM ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepArea( R.mul( sizeM ), fp ) ).mul( on );
 		const z = float( 1 ).sub( r2 ).max( 0.04 ).sqrt();
 		const grad = t.div( z ).negate().mul( 0.6 ).mul( body );
-		return { body, grad, rim: smoothstep( 0.5, 0.95, r2.sqrt() ).mul( body ), w: fadeIn( sizeM.mul( 0.3 ), fp, 1.0, 3.0 ) };
+		// A bubble is 0.3 to 0.8 cells wide. Full while the cell spans 3 px,
+		// gone under 1 px. Before, it went at 3.3 px: bubbly near, clear far.
+		return { body, grad, rim: smoothstep( 0.5, 0.95, r2.sqrt() ).mul( body ), w: fadeIn( sizeM, fp, 1.0, 3.0 ) };
 
 	};
 

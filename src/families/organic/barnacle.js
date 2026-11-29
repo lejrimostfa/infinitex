@@ -14,7 +14,7 @@
 // the volume. Returns { color, slope, cavity, rough, s2 }.
 
 import { vec2, vec3, float, fract, floor, mix, smoothstep, step, clamp, atan, abs, mod, cos, sin } from 'three/tsl';
-import { fadeIn, pick } from '../../core/lod.js';
+import { fadeIn, keepArea, pick } from '../../core/lod.js';
 import { hash3, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { fbm, band, grains } from './common.js';
@@ -85,8 +85,9 @@ export function buildBarnacle( p, fp, u ) {
 	const oper = mix( u.color.mul( 0.55 ), u.color.mul( 0.75 ), smoothstep( 0.0, 0.3, C.l.y.abs() ) ).mul( float( 1 ).sub( slit.mul( 0.8 ) ) );
 	const open = mix( vec3( 0.02, 0.02, 0.02 ), oper, C.live );
 	shell = mix( shell, open, C.hole );
-	const scarPit = grains( p, F.mul( 0.4 ), fp, 2.9, { gap: 0.3, radius: 0.25, round: 0.4 } );
-	shell = shell.mul( float( 1 ).sub( scarPit.body.mul( step( 0.85, scarPit.id.x ) ).mul( 0.25 ) ) );
+	// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+	const scarPit = grains( p, F.mul( 0.4 ), fp, 2.9, { gap: 0.05, radius: 0.3, round: 0.4 } );
+	shell = shell.mul( float( 1 ).sub( scarPit.body.mul( keepArea( F.mul( 0.1 ), fp ) ).mul( step( 0.85, scarPit.id.x ) ).mul( 0.25 ) ) );
 	let color = mix( hull, vec3( 0.18, 0.24, 0.1 ), slime.mul( 0.7 ) );
 	color = mix( color, shell, body );
 	const across = vec2( C.dir.y.negate(), C.dir.x );

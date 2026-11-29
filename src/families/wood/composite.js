@@ -8,7 +8,7 @@
 // Both return { color, slope, cavity, rough, s2 } for shader.js.
 
 import { vec2, float, floor, fract, mix, smoothstep, step, clamp, sin, mod } from 'three/tsl';
-import { fadeIn, pick, surfaceGradient } from '../../core/lod.js';
+import { fadeIn, keepWidth, pick, surfaceGradient } from '../../core/lod.js';
 import { hash1, hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 
@@ -61,7 +61,14 @@ export function buildCork( p, fp, u ) {
 	let color = mix( u.earlyColor, u.lateColor, hg.x.mul( 0.6 ).add( toast.mul( 0.5 ) ) ).mul( hg.z.mul( 0.2 ).add( 0.9 ) );
 	// Gaps between granules, wide and irregular.
 	const gapW = valueNoise( p.div( g.mul( 0.4 ) ).add( 5.5 ) ).mul( 0.06 ).add( 0.008 );
-	const gap = clamp( gapW.sub( G.edge ).mul( g ).div( fp ).add( 0.5 ), 0, 1 ).mul( fadeIn( g.mul( 0.1 ), fp, 1.0, 3.0 ) ).toVar();
+	// Drawn in full while g / 10 is over 3/4 of a pixel, gone under 1/4.
+	// A line thinner than a pixel spreads over half a pixel each side of it:
+	// keepWidth scales it back to its true width, so near and far means agree.
+	const wG = fadeIn( g.mul( 0.1 ), fp, 0.25, 0.75 ).toVar();
+	const gapM = gapW.mul( g );
+	const gap = clamp( gapM.sub( G.edge.mul( g ) ).div( fp ).add( 0.5 ), 0, 1 ).mul( keepWidth( gapM, fp ) ).mul( wG ).toVar();
+	// Far mean: gaps cover a share edge < gapW of a granule, 3.7 x 0.038 (hexagon perimeter, mean gapW).
+	const gapFar = wG.oneMinus().mul( 0.14 );
 	// Cork cells: a honeycomb of thin walls, cut open.
 	const C = voronoi( wrapCoord( p.div( u.cellM ) ).add( G.id1.mul( 0.37 ) ), 0.6 ); // mod: hashes stay exact
 	const wC = fadeIn( u.cellM, fp, 2.0, 6.0 );
@@ -71,13 +78,18 @@ export function buildCork( p, fp, u ) {
 	const lq = vec2( p.x.div( g.mul( 0.3 ) ), p.y.div( g.mul( 0.12 ) ) ).add( s.mul( 9 ) );
 	const lh = hash3( floor( lq ) );
 	const ll = fract( lq ).sub( 0.5 ).sub( lh.xy.sub( 0.5 ).mul( 0.4 ) );
-	const lent = smoothstep( 0.3, 0.2, vec2( ll.x, ll.y.mul( 1.6 ) ).length() ).mul( step( 0.7, lh.z ) ).mul( fadeIn( g.mul( 0.1 ), fp, 1.0, 3.0 ) );
+	// Full while g / 10 is over 1.2 px, gone under 0.4 px: the dash is not
+	// anti-aliased, so it stops a bit earlier than the gaps. Far, its mean:
+	// 30 % of the cells hold an ellipse of pi x 0.25 x 0.156 = 0.123 cell.
+	const wL = fadeIn( g.mul( 0.1 ), fp, 0.4, 1.2 ).toVar();
+	const lent = smoothstep( 0.3, 0.2, vec2( ll.x, ll.y.mul( 1.6 ) ).length() ).mul( step( 0.7, lh.z ) ).mul( wL );
+	const lentFar = wL.oneMinus().mul( 0.3 * 0.123 );
 	color = color.mul( float( 1 ).sub( cw.mul( 0.18 ) ) ).mul( lumen.mul( 0.06 ).add( 1 ) );
-	color = mix( color, u.lateColor.mul( 0.45 ), lent.mul( 0.8 ) ).mul( float( 1 ).sub( gap.mul( 0.75 ) ) );
+	color = mix( color, u.lateColor.mul( 0.45 ), lent.add( lentFar ).mul( 0.8 ) ).mul( float( 1 ).sub( gap.add( gapFar ).mul( 0.75 ) ) );
 	// Granules domed, gaps deep, cells slightly concave.
 	const height = smoothstep( 0.0, 0.3, G.edge ).mul( 1.5e-4 ).sub( gap.mul( 3e-4 ) ).sub( lent.mul( 6e-5 ) );
 	const slope = surfaceGradient( height, p ).add( G.dir.mul( smoothstep( 0.3, 0.0, G.edge ) ).mul( - 0.3 ).mul( fadeIn( g, fp, 2.0, 6.0 ) ) )
 		.add( C.toSeed.mul( 0.25 ).mul( lumen ) ); // concave: rises away from the centre
-	return { color, slope, cavity: gap.max( lent ).max( cw.mul( 0.3 ) ), rough: u.roughness, s2: wC.oneMinus().mul( 0.02 ) };
+	return { color, slope, cavity: gap.add( gapFar ).max( lent.add( lentFar ) ).max( cw.mul( 0.3 ) ), rough: u.roughness, s2: wC.oneMinus().mul( 0.02 ) };
 
 }

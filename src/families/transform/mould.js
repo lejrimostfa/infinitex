@@ -14,7 +14,7 @@
 // 3 mm, thin walls, starch granules of 20 um. Same look as organic/soil.js mould, here growing.
 
 import { vec2, vec3, float, mix, smoothstep, step, clamp, mod, fract, abs } from 'three/tsl';
-import { fadeIn, fadeOn, gate, surfaceGradient } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea, surfaceGradient } from '../../core/lod.js';
 import { arrival, heroSeed, rough, ageMeters } from '../../core/front.js';
 import { fbm } from '../stone/common.js';
 import { grains, fibres } from '../ground/grains.js';
@@ -72,10 +72,11 @@ export function buildMould( p, fp, u, prog ) {
 	const thread = Hy.thread;
 	col = mix( col, white.mul( 1.1 ), thread.mul( 0.9 ) );
 	// Spore heads on the sporulating part, under featureM / 1.5 per pixel.
-	const Sp = gate( spore.greaterThan( 0 ).and( fadeOn( u.featureM, fp, 1.5 ) ), { head: 0, shh: 0, shS: [ 0, 0 ] }, () => {
+	const Sp = gate( spore.greaterThan( 0 ).and( fadeOn( u.featureM.mul( 0.6 ), fp, 0.5 ) ), { head: 0, shh: 0, shS: [ 0, 0 ] }, () => {
 
-		const Sh = grains( p, u.featureM, fp, 6.1, { gap: 0.35, radius: 0.3, round: 0.5, crown: 0.8 } );
-		const head = Sh.body.mul( step( 0.35, Sh.id.x ) ).mul( spore ).mul( fadeIn( u.featureM, fp, 1.5, 4.0 ) );
+		// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+		const Sh = grains( p, u.featureM, fp, 6.1, { gap: 0.05, radius: 0.35, round: 0.5, crown: 0.8 } );
+		const head = Sh.body.mul( step( 0.35, Sh.id.x ) ).mul( spore ).mul( keepArea( u.featureM.mul( 0.3 ), fp ) ).mul( fadeIn( u.featureM.mul( 0.6 ), fp, 0.5, 1.5 ) );
 		return { head, shh: Sh.h, shS: Sh.grad.mul( 0.6 ).mul( head ) };
 
 	}, [ p, fp, spore ] );

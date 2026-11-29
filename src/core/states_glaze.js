@@ -30,10 +30,13 @@ export function buildGlazed( nodes, ctx ) {
 	const cov = smoothstep( 0.05, 0.25, thick ).mul( amt.min( 1 ) ).toVar();
 	// The matter under clear ice: wet look, a touch of blue with depth.
 	const under = soak( nodes.colorNode, float( 1 ), 0.72, 1.25 ).mul( mix( vec3( 1 ), vec3( 0.9, 0.97, 1.05 ), thick ) );
-	// Bubbles: white specks, faded in with their size.
+	// Bubbles: white specks, full while their cell is over 1.2 px, gone
+	// under 0.4 px. The threshold is not anti-aliased, so they stop a bit
+	// earlier than an AA speck would. Far, their mean takes over.
 	const bq = wrapCoord( p.div( 2.2e-4 ) ).add( 3.7 );
-	const bub = smoothstep( 0.93, 0.97, valueNoise( bq ) ).mul( thick ).mul( fadeIn( float( 2.2e-4 ), fp, 2.0, 5.0 ) );
-	const meanBub = thick.mul( 0.01 ).mul( fadeIn( float( 2.2e-4 ), fp, 2.0, 5.0 ).oneMinus() );
+	const wB = fadeIn( float( 2.2e-4 ), fp, 0.4, 1.2 ).toVar();
+	const bub = smoothstep( 0.93, 0.97, valueNoise( bq ) ).mul( thick ).mul( wB );
+	const meanBub = thick.mul( 0.01 ).mul( wB.oneMinus() );
 	const color = mix( under, vec3( 0.9, 0.93, 0.95 ), bub.add( meanBub ).min( 1 ) );
 	// The coat surface: smooth swells; its normal ignores the matter's.
 	const slope = vec2( fbm( p.div( 0.012 ).add( 1.1 ), 2 ), fbm( p.div( 0.012 ).add( 7.7 ), 2 ) ).sub( 0.5 ).mul( 0.06 ).mul( cov );

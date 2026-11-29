@@ -25,7 +25,7 @@
 // gate()s (core/lod.js): they run only where they show.
 
 import { vec2, vec3, float, fract, step, smoothstep, sin, cos, mod, positionView, tangentView, bitangentView } from 'three/tsl';
-import { fadeIn, fadeOn, gate, gateGpu, surfaceGradient } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, gateGpu, keepArea, surfaceGradient } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { bubbleCells, bubbleAt, capSlope } from './bubbles.js';
@@ -96,8 +96,10 @@ function under( p, d, u ) {
 
 }
 
-// Seed bubbles at four depths. Skipped where even the biggest are under a
-// pixel (every fade is zero there).
+// Seed bubbles at four depths. A bubble is drawn in full while it is 1.5 px
+// across, gone under 0.5 px (before: 3 px to 1 px, bubbles.js). Skipped
+// where even the biggest (0.77 of a cell) is under half a pixel: every
+// fade is zero there.
 function seeds( p, fp, u, dirs ) {
 
 	const layers = [ [ 0.003, 1.0, 1 ], [ 0.012, 0.75, 7 ], [ 0.03, 0.55, 13 ], [ 0.0004, 0.12, 19 ] ];
@@ -110,22 +112,25 @@ function seeds( p, fp, u, dirs ) {
 		return bubbleCells( qs, u.seedM.mul( size * 3 ), salt ).toVar();
 
 	} );
-	return gate( fadeOn( u.seedM.mul( 3 * 0.77 ), fp, 1.0 ), { dark: 0, spot: 0 }, () => {
+	return gate( fadeOn( u.seedM.mul( 3 * 0.77 ), fp, 0.5 ), { dark: 0, spot: 0 }, () => {
 
 		let dark = float( 0 ), spot = float( 0 ), bright = float( 0 );
 		layers.forEach( ( [ depth, size, salt ], i ) => {
 
 			const B = bubbleAt( xs[ i ], fp, u.seedM.mul( size * 3 ), u.seeds.mul( size < 0.2 ? 0.9 : 0.45 ), salt );
+			const fade = fadeIn( B.rm.mul( 2 ), fp, 0.5, 1.5 ).mul( B.on );
 			const sp = smoothstep( 0.18, 0.04, B.v.sub( vec2( - 0.3, 0.4 ) ).length() ).mul( B.inside ).mul( 0.6 );
 			// Inside the edge the view ray bends away: a dark band. On the edge
-			// itself the light reflects totally: a thin silver line.
-			const band = smoothstep( 0.7, 0.95, B.d ).mul( B.inside );
-			const k = float( 1 - depth * 10 ).mul( B.fade );
+			// itself the light reflects totally: a thin silver line. The band
+			// reaches the blurred edge, so keepArea: a sub-pixel bubble shades
+			// its pixel by its own area, no more.
+			const band = smoothstep( 0.7, 0.95, B.d ).mul( B.inside ).mul( keepArea( B.rm, fp ) );
+			const k = float( 1 - depth * 10 ).mul( fade );
 			dark = dark.max( band.mul( k ) );
 			// The silver line is a crescent on the side facing the light.
 			const side = smoothstep( - 0.2, 0.8, B.v.normalize().dot( vec2( - 0.6, 0.8 ) ) );
 			bright = bright.max( smoothstep( 0.55, 0.68, B.d ).mul( smoothstep( 0.8, 0.68, B.d ) ).mul( B.inside ).mul( side ).mul( k ).mul( 0.4 ) );
-			spot = spot.max( sp.mul( B.fade ).mul( 0.3 ) );
+			spot = spot.max( sp.mul( fade ).mul( 0.3 ) );
 
 		} );
 		return { dark, spot: spot.max( bright.mul( 0.8 ) ) };

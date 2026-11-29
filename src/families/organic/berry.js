@@ -18,7 +18,7 @@
 // Returns { color, slope, cavity, rough, s2, sheen, coat, glow }.
 
 import { vec2, vec3, float, mix, smoothstep, step, mod } from 'three/tsl';
-import { fadeIn } from '../../core/lod.js';
+import { fadeIn, keepArea } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
 import { voronoi } from '../../core/voronoi.js';
 import { rot2, cells, fbm, grains, hairs } from './common.js';
@@ -90,7 +90,11 @@ export function buildPeach( p, fp, u ) {
 	const blush = smoothstep( 0.2, 0.75, b ).mul( u.blush );
 	const edge = smoothstep( 0.1, 0.4, b ).mul( smoothstep( 0.85, 0.45, b ) );
 	const F = grains( p, float( 0.0012 ), fp, 6.6, { gap: 0.1, radius: 0.22, round: 0.3, sizeVar: 1 } );
-	const freckle = step( F.id.x, edge.mul( 0.45 ).add( blush.mul( 0.1 ) ) ).mul( F.body ).mul( F.id.z.mul( 0.5 ).add( 0.35 ) ).mul( fadeIn( float( 3e-4 ), fp, 1.0, 3.0 ) );
+	// A freckle is about 0.3 mm wide: full while it spans 1.5 px, gone under
+	// 0.5 px (before: gone at 1 px). keepArea: radius 0.22 - gap of a
+	// 1.2 mm grain, so a sub-pixel freckle tints its pixel by its own area.
+	const fR = float( 0.12 ).sub( F.id.x.mul( 0.18 ) ).max( 0.01 ).mul( 0.0012 );
+	const freckle = step( F.id.x, edge.mul( 0.45 ).add( blush.mul( 0.1 ) ) ).mul( F.body ).mul( keepArea( fR, fp ) ).mul( F.id.z.mul( 0.5 ).add( 0.35 ) ).mul( fadeIn( float( 3e-4 ), fp, 0.5, 1.5 ) );
 	let color = mix( u.color2, u.color, blush );
 	color = mix( color, u.color3, freckle.mul( 0.8 ) ).mul( fbm( p, float( 0.03 ), fp, 2, 8 ).sub( 0.5 ).mul( 0.06 ).add( 1 ) );
 

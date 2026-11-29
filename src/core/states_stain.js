@@ -13,7 +13,7 @@
 // The fibre sheen dies, the surface turns smoother.
 
 import { vec2, vec3, float, mix, smoothstep, step, clamp } from 'three/tsl';
-import { fadeIn, fadeOn, gate } from './lod.js';
+import { fadeIn, fadeOn, gate, keepArea } from './lod.js';
 import { valueNoise } from './hash.js';
 import { grains } from '../families/ground/grains.js';
 import { blobs, over, hero } from './states_shape.js';
@@ -73,10 +73,11 @@ export function buildGrease( nodes, ctx ) {
 
 	// Oil beads on the fibres: tiny glints. Gated on their fade and on
 	// the stain k (a bead is weighted by both).
-	const Bd = gate( fadeOn( float( 4e-5 ), fp, 1.5 ).and( k.greaterThan( 0 ) ), { bead: 0, slope: [ 0, 0 ] }, () => {
+	const Bd = gate( fadeOn( float( 2e-5 ), fp, 0.5 ).and( k.greaterThan( 0 ) ), { bead: 0, slope: [ 0, 0 ] }, () => {
 
-		const Gb = grains( p, float( 4e-5 ), fp, 2.2, { gap: 0.3, radius: 0.25, round: 0.3, crown: 0.9 } );
-		const bead = Gb.body.mul( step( 0.88, Gb.id.x ) ).mul( k ).mul( fadeIn( float( 4e-5 ), fp, 1.5, 4.0 ) );
+		// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+		const Gb = grains( p, float( 4e-5 ), fp, 2.2, { gap: 0.05, radius: 0.3, round: 0.3, crown: 0.9 } );
+		const bead = Gb.body.mul( step( 0.88, Gb.id.x ) ).mul( k ).mul( keepArea( float( 1e-5 ), fp ) ).mul( fadeIn( float( 2e-5 ), fp, 0.5, 1.5 ) );
 		return { bead, slope: Gb.grad.mul( bead ).mul( 0.5 ) };
 
 	}, [ p, fp, k ] );

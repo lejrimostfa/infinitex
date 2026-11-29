@@ -22,7 +22,7 @@
 // gate()s of their own (core/lod.js).
 
 import { vec2, vec3, float, fract, mix, smoothstep, step } from 'three/tsl';
-import { fadeIn, fadeOn, gate } from '../../core/lod.js';
+import { fadeIn, fadeOn, gate, keepArea } from '../../core/lod.js';
 import { valueNoise } from '../../core/hash.js';
 import { bubbleField, capSlope } from '../ceramic/bubbles.js';
 import { fbm, band, grains, fibres } from './common.js';
@@ -92,9 +92,9 @@ export function buildSponge( p, fp, u ) {
 	}, [ p, fp ] );
 	const fiber = F.fiber.toVar();
 	// L1 and L2, skipped past the net's fade (1.5 px per mesh) while the
-	// growth layers and the sand weigh 0 too (from 3 and 4 px of fiberM):
-	// then the colour is the mean.
-	const N = gate( fadeOn( g, fp, 1.5 ).or( fadeOn( u.fiberM, fp, 3.0 ) ), { net: { node: meanCol, size: 3 }, glTop: 1, sand: 0, sandTone: 0, slope: [ 0, 0 ], cav: 0.45, wL: 0 }, () => {
+	// growth layers (3 px of fiberM) and the sand (0.5 px across) weigh 0
+	// too: then the colour is the mean.
+	const N = gate( fadeOn( g, fp, 1.5 ).or( fadeOn( u.fiberM, fp, 3.0 ) ).or( fadeOn( u.fiberM.mul( 0.3 ), fp, 0.5 ) ), { net: { node: meanCol, size: 3 }, glTop: 1, sand: 0, sandTone: 0, slope: [ 0, 0 ], cav: 0.45, wL: 0 }, () => {
 
 		// L1: the fibre net, three depths. Width from the fibre size.
 		const wid = u.fiberM.div( g ).mul( 0.5 );
@@ -105,10 +105,11 @@ export function buildSponge( p, fp, u ) {
 			.add( u.color3.mul( L.hole.mul( fiber.oneMinus() ) ) );
 		// L2: growth layers along each fibre, grains of sand.
 		const gl = valueNoise( vec2( L.A.along.mul( 12 ), L.A.e.div( L.A.wC ).mul( 3 ) ) ).sub( 0.5 ).mul( 0.25 ).mul( fadeIn( u.fiberM, fp, 3.0, 8.0 ) );
-		const Sd = gate( fadeOn( u.fiberM.mul( 0.5 ), fp, 2.0 ), { sand: 0, tone: 0, grad: [ 0, 0 ] }, () => {
+		const Sd = gate( fadeOn( u.fiberM.mul( 0.3 ), fp, 0.5 ), { sand: 0, tone: 0, grad: [ 0, 0 ] }, () => {
 
-			const G = grains( p, u.fiberM.mul( 0.5 ), fp, 3.7, { gap: 0.3, radius: 0.3, round: 0.4, crown: 0.6 } );
-			return { sand: G.body.mul( step( 0.8, G.id.x ) ).mul( top ).mul( fadeIn( u.fiberM.mul( 0.5 ), fp, 2.0, 5.0 ) ), tone: G.id.y, grad: G.grad };
+			// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+			const G = grains( p, u.fiberM.mul( 0.5 ), fp, 3.7, { gap: 0.05, radius: 0.35, round: 0.4, crown: 0.6 } );
+			return { sand: G.body.mul( step( 0.8, G.id.x ) ).mul( top ).mul( keepArea( u.fiberM.mul( 0.15 ), fp ) ).mul( fadeIn( u.fiberM.mul( 0.3 ), fp, 0.5, 1.5 ) ), tone: G.id.y, grad: G.grad };
 
 		}, [ p, fp, top ] );
 		return {

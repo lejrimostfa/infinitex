@@ -50,6 +50,32 @@ export function fadeIn( periodMeters, fp, lo = 2.0, hi = 6.0 ) {
 
 }
 
+// Share of a small disc's anti-aliased blur that is its true area. A disc
+// drawn as clamp( ( r - d ) / fp + 0.5 ) spreads over r + fp / 2. Under a
+// pixel it then covers too much: 1.33 times at r = fp / 2, 5 times at
+// r = fp / 8. So a speck kept on screen while sub-pixel darkens a far wall
+// more than its holes do. Multiply the disc by keepArea( r, fp ): its mean
+// stays pi r^2 at any distance, and it is 1 once r is a few pixels.
+export function keepArea( r, fp ) {
+
+	const h = float( fp ).mul( 0.5 ), r2 = float( r ).mul( r );
+	const small = r2.mul( fp ).mul( 3 ).div( float( r ).add( h ).pow( 3 ).max( 1e-30 ) );
+	const big = r2.div( r2.add( float( fp ).mul( fp ).div( 12 ) ).max( 1e-30 ) );
+	return mix( small, big, step( h, r ) );
+
+}
+
+// The same for a thin band, clamp( ( w - d ) / fp + 0.5 ), w its half
+// width, and for an ellipse drawn as clamp( ( 1 - e ) * w / fp + 0.5 ), w
+// its half minor axis. Under half a pixel the band spreads over w + fp / 2
+// on each side, so it covers too much. Above, the ramp is symmetric: 1.
+export function keepWidth( w, fp ) {
+
+	const h = float( fp ).mul( 0.5 ), ww = float( w );
+	return mix( ww.mul( fp ).mul( 2 ).div( ww.add( h ).pow( 2 ).max( 1e-30 ) ), float( 1 ), step( h, ww ) );
+
+}
+
 // True while a detail level of period `periodMeters` has a non-zero
 // fadeIn( periodMeters, fp, lo ): the condition of its gate().
 export function fadeOn( periodMeters, fp, lo = 2.0 ) {

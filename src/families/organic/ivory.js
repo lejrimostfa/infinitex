@@ -19,7 +19,7 @@
 
 import { vec2, vec3, float, floor, mix, smoothstep, step, atan, log, fract } from 'three/tsl';
 import { hash3, valueNoise } from '../../core/hash.js';
-import { fadeIn } from '../../core/lod.js';
+import { fadeIn, keepArea } from '../../core/lod.js';
 import { scratchMarks } from '../../core/marks.js';
 import { fbm, band, grains, warp2 } from './common.js';
 
@@ -82,9 +82,12 @@ export function buildTortoise( p, fp, u ) {
 	color = mix( color, u.color3, near.max( speck.mul( 0.8 ) ) );
 	color = color.mul( float( 1 ).sub( lam.mul( 0.15 ) ) );
 	// L2: melanin granules, darker in the blotches.
-	const M = grains( p, u.cellM, fp, 2.9, { gap: 0.3, radius: 0.3, round: 0.4 } );
-	const gr = M.body.mul( fadeIn( u.cellM, fp, 2.0, 5.0 ) ).mul( deep.mul( 0.4 ).add( edge ).min( 1 ) );
-	color = mix( color, u.color3, gr.mul( 0.5 ) );
+	// grains() draws a dot of radius - gap: radius is gap plus the dot's own radius.
+	const M = grains( p, u.cellM, fp, 2.9, { gap: 0.05, radius: 0.35, round: 0.4 } );
+	const wM = fadeIn( u.cellM.mul( 0.6 ), fp, 0.5, 1.5 ).toVar(), where = deep.mul( 0.4 ).add( edge ).min( 1 );
+	const gr = M.body.mul( keepArea( u.cellM.mul( 0.3 ), fp ) ).mul( wM ).mul( where );
+	// Far: a granule in every cell, pi 0.3^2 = 0.28 of it.
+	color = mix( color, u.color3, gr.add( wM.oneMinus().mul( where ).mul( 0.28 ) ).mul( 0.5 ) );
 	const S = scratchMarks( p, fp, float( 0.003 ), float( 2e-6 ), 6.6, { density: 0.4 } );
 	color = color.add( S.cov.mul( 0.04 ) );
 	const glow = mix( u.color.mul( vec3( 1.2, 0.8, 0.4 ) ), u.color3, near.max( deep.mul( 0.6 ) ) );
