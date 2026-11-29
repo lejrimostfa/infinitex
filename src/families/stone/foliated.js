@@ -52,7 +52,9 @@ export function buildSchist( p, fp, u ) {
 	const tx = p.dot( ax ), ty = p.dot( ay );
 	// Foliation: bands that wave and pinch around the garnets.
 	const gq = wrapCoord( p.div( G.mul( 4 ) ) ).add( s.mul( 3.7 ) ).toVar();
-	const GA = gate( fadeOn( G.mul( 4 ), fp, 0.5 ), { d: 1, dv: [ 0, 0 ], id: [ 0, 0 ] }, () => {
+	// The default dv is not zero: it is normalized below, and a zero
+	// vector gave NaN, black pixels wherever the gate was off.
+	const GA = gate( fadeOn( G.mul( 4 ), fp, 0.5 ), { d: 1, dv: [ 1, 0 ], id: [ 0, 0 ] }, () => {
 
 		const V = voronoi( gq, 0.7 );
 		return { d: V.toSeed.length(), dv: V.toSeed, id: V.id1 };
@@ -71,12 +73,15 @@ export function buildSchist( p, fp, u ) {
 	// Garnet: round, dark red, a bright rim of facets; a quartz shadow
 	// on the two sides along the foliation.
 	const e = R.sub( GA.d ).mul( G.mul( 4 ) );
-	const garnet = clamp( e.div( fp ).add( 0.5 ), 0, 1 ).mul( on ).toVar();
-	const shadow = smoothstep( R.mul( 2.4 ), R, GA.d ).mul( smoothstep( 0.2, 0.9, GA.dv.normalize().dot( ax ).abs() ) ).mul( on ).mul( garnet.oneMinus() );
+	// Garnets under about a pixel give way to their share of the rock:
+	// cells holding one (0.9 quartz) times pi R^2 (R about 0.23 cells).
+	const wG = fadeIn( G.mul( 4 ), fp, 0.5, 2.0 ).toVar();
+	const garnet = mix( u.quartz.mul( 0.9 ).mul( 0.167 ), clamp( e.div( fp ).add( 0.5 ), 0, 1 ).mul( on ), wG ).toVar();
+	const shadow = smoothstep( R.mul( 2.4 ), R, GA.d ).mul( smoothstep( 0.2, 0.9, GA.dv.normalize().dot( ax ).abs() ) ).mul( on ).mul( garnet.oneMinus() ).mul( wG );
 	color = mix( color, u.color2.mul( 1.1 ), shadow.mul( 0.7 ) );
-	const facet = hash3( GA.id.add( floor( GA.dv.normalize().mul( 3 ) ) ) ).x;
+	const facet = mix( float( 0.5 ), hash3( GA.id.add( floor( GA.dv.normalize().mul( 3 ) ) ) ).x, wG ); // far: the mean facet
 	color = mix( color, u.color3.mul( facet.mul( 0.4 ).add( 0.8 ) ), garnet );
-	const slope = GA.dv.normalize().mul( smoothstep( R.mul( 0.5 ), R, GA.d ) ).mul( garnet ).mul( 0.5 ).add( vec2( 0, sheen.mul( 0.08 ) ) );
+	const slope = GA.dv.normalize().mul( smoothstep( R.mul( 0.5 ), R, GA.d ) ).mul( garnet ).mul( 0.5 ).mul( wG ).add( vec2( 0, sheen.mul( 0.08 ) ) );
 	const rough = mix( u.roughness, float( 0.3 ), garnet ).sub( isMica.mul( wB ).mul( 0.2 ) ).clamp( 0.05, 1 );
 	return { color: clamp( color, 0, 1 ), slope, cavity: shadow.mul( 0.2 ), rough, s2: wB.oneMinus().mul( 0.01 ), metal: isMica.mul( wB ).mul( 0.2 ) };
 

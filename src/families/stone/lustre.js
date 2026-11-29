@@ -57,10 +57,14 @@ export function buildBismuth( p, fp, u ) {
 	// averaged by the film itself: the thickness spread they hold in a
 	// pixel is its blur (core/thinfilm.js), so far the colours wash to the
 	// mean of the film instead of one thickness.
-	const nm = k.div( n.mul( 2 ) ).mul( 260 ).add( 60 ).add( h.y.mul( 80 ) );
-	const blur = mix( float( 300 ), float( 0 ), wT.mul( w ) ); // path spread: 2 n sigma(d), sigma(d) about 75 nm
-	const film = filmReflectance( mix( float( 200 ), nm, w ), 2.0, 3.0, viewTangent().z.clamp( 0.05, 1 ), blur );
-	const color = mix( u.color.mul( film.mul( 3.2 ).add( 0.25 ) ), u.color4, riser.mul( 0.6 ) );
+	// Each crystal its own film (60 to 300 nm), each terrace a little
+	// thicker than the one above: a crystal keeps its colour seen from afar.
+	const nm = h.y.mul( 240 ).add( 60 ).add( k.div( n.mul( 2 ) ).mul( 60 ) );
+	const blur = mix( float( 70 ), float( 0 ), wT ).mul( w ).add( w.oneMinus().mul( 280 ) ); // path spread 2 n sigma(d): 17 nm within a crystal, 70 nm across crystals
+	const film = filmReflectance( mix( float( 180 ), nm, w ), 2.0, 3.0, viewTangent().z.clamp( 0.05, 1 ), blur );
+	// The film reflects about 0.1 to 0.3: as a tint of the metal it is
+	// brought to a mean of about 1.
+	const color = mix( u.color.mul( film.mul( 5.5 ) ), u.color4, riser.mul( 0.6 ) );
 	// A terrace face tilts a little inward; the risers are dark steps.
 	const slope = C.loc.div( m.max( 1e-3 ) ).mul( 0.04 ).mul( wT );
 	return { color: clamp( color, 0, 1 ), slope, cavity: riser, rough: u.roughness, s2: w.oneMinus().mul( 0.01 ), metal: float( 1 ) };
