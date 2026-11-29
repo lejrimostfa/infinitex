@@ -26,8 +26,9 @@ const input = document.createElement( 'div' );
 input.style.cssText = 'position:fixed;inset:0;z-index:1';
 document.body.append( input );
 const css = document.createElement( 'style' );
-// The rooms' own benchmarks pose one room's camera: not on this page. The bee lives in the baths.
-css.textContent = '#ix-bench{display:none!important}body.in-gallery #ix-fly-btn{display:none}canvas{position:fixed;inset:0}#stats,#ix-nav{z-index:3}';
+// Each room's buttons (its benchmark, its close-up tour) pose that room's camera: only the buttons of the
+// world one is in show (data-world). The bee lives in the baths.
+css.textContent = 'body:not(.in-gallery) #ix-bench [data-world=gallery],body.in-gallery #ix-bench [data-world=baths]{display:none!important}body.in-gallery #ix-fly-btn{display:none}body.in-gallery #ix-bench{bottom:12px}canvas{position:fixed;inset:0}#stats,#ix-nav{z-index:3}';
 document.head.append( css );
 
 // Each world's light, baked once by tests/bake_export.mjs and kept here: a visit loads it instead of baking.
@@ -46,6 +47,7 @@ hold( baths, true );
 gallery.api = await createGallery( { params, input, shell: false, extra: there, stored: STORED.gallery } );
 Object.assign( gallery.api.live, { walk: false, draw: false, bake: false } );
 const top = gallery.api.renderer.domElement, under = baths.api.renderer.domElement;
+for ( const w of [ baths, gallery ] ) for ( const b of [ w.api.bench, w.api.tour ] ) for ( const el of [ b.button, b.panel ] ) el.dataset.world = w.name;
 top.style.opacity = 0; top.style.visibility = 'hidden';
 
 const MID = here.length / 2, DOORS = here.doors.at;

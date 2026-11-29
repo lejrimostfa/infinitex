@@ -39,10 +39,19 @@ export function createStats( { renderer, camera, ix = null, fuzz = [], meshes = 
 
 	const el = document.getElementById( 'stats' );
 	el.style.display = '';
-	const style = document.createElement( 'style' );
-	style.textContent = CSS;
-	document.head.appendChild( style );
-	el.innerHTML = '<div class="head"><span class="big"></span><span class="ms dim"></span><span class="fold"></span></div><div class="body"></div>';
+	// A page with two worlds (the temple) makes two of these on one panel. The second used to build the
+	// panel again, and the first then wrote into elements no longer shown: no numbers in the baths.
+	// Now they share the panel: whichever world is drawn writes it.
+	if ( ! el.dataset.built ) {
+
+		el.dataset.built = '1';
+		const style = document.createElement( 'style' );
+		style.textContent = CSS;
+		document.head.appendChild( style );
+		el.innerHTML = '<div class="head"><span class="big"></span><span class="ms dim"></span><span class="fold"></span></div><div class="body"></div>';
+
+	}
+
 	const head = el.querySelector( '.head' ), bigEl = el.querySelector( '.big' ), msEl = el.querySelector( '.ms' );
 	const foldEl = el.querySelector( '.fold' ), body = el.querySelector( '.body' );
 	const setClosed = ( c ) => { el.classList.toggle( 'closed', c ); foldEl.textContent = c ? 'details ▸' : 'hide ▾'; };
