@@ -45,6 +45,15 @@ State on 2026-11-28. This file replaces the plan of 2026-11-27, which described 
 - The projectors (eleven in the baths, ten in the gallery) are baked too (`spots` in `src/bake/vertexbake.js`, a layer `lamps`): live, each cost about 3 ms a frame at 1080p. In the gallery they stay live on the sculpture alone, which is not baked. `?livespots` lights them live everywhere, to compare.
 - A grade on both pages (`src/camera/grade.js`, now also in the kit's own post chain): bloom, a firmer contrast, cool shadows and warm highlights, a vignette. `?nograde` shows the frame without it.
 
+## Stored light (the temple walk)
+
+The temple does not bake its light on each visit: it loads it. `node tests/bake_export.mjs` bakes both worlds once (about three minutes) and writes `demo/assets/bake/temple-baths.ixbake` (8.8 MB) and `temple-gallery.ixbake` (6.2 MB): half floats, gzipped (`src/bake/stored.js`). Measured on an M1 Max: the baths ready after 11 s instead of about 45 s, the gallery lit and its doors open after 27 s instead of about 180 s. The picture is the same as a live bake (mean difference 1 to 6 levels out of 255 on three views).
+
+- Each file carries a key: the records, the triangles with their colours and emission, the lamps, the sun, the passes, rounded to 1 mm. A temple that no longer matches its file refuses it, says so in the console and bakes live, as before. So a stale file costs time, never a wrong light, except for what the key cannot see: the stained glass's image (`tint`). Change it, export again.
+- `node tests/bake_stored.mjs` fails when a file was refused: run it after touching the rooms, and export again if it fails.
+- Each export adds the files' size to the git history: export when the rooms change, not on every commit.
+- `?livebake` bakes on the visitor's GPU as before. The rooms alone (`thermes.html`, `gallery.html`) always bake live.
+
 ## Benchmark
 
 Two buttons on each page (`demo/bench.js`), each a camera path that never changes, at pixel ratio 1:

@@ -42,6 +42,7 @@ import { Color, IrradianceNode, Mesh, StorageBufferAttribute, Vector3, Vector4 }
 import { Fn, If, Loop, attribute, cos, cross, dot, float, hash, instanceIndex, length, max, normalize, normalWorld, normalWorldGeometry, select, sin, smoothstep, sqrt, storage, uint, uniform, uniformArray, vec2, vec3, vec4, vertexStage, abs } from 'three/tsl';
 import { BVHComputeData, rayIntersectionResultStruct, rayStruct, wgslTagFn } from 'three-mesh-bvh/webgpu';
 import { prepare } from './records.js';
+import { bakeKey, encode } from './stored.js';
 
 const zeros = ( n ) => new StorageBufferAttribute( new Float32Array( Math.max( n, 2 ) * 4 ), 4 );
 
@@ -62,7 +63,9 @@ const zeros = ( n ) => new StorageBufferAttribute( new Float32Array( Math.max( n
 //            opening). Pure TSL on its arguments, it runs in the compute stage.
 // maxEdge    metres. Longer edges of the baked meshes are cut first
 //            (subdivide.js); 0 leaves the meshes as they are.
-export function createVertexBake( renderer, { meshes, occluders = [], sun = null, sky = new Color( 0, 0, 0 ), layers = null, tint = null, spots = [], bounces = 3, samples = 16, finalSamples = 128, smooth = 2, bias = 0.002, frameMs = 12, maxEdge = 0.5, onDone = () => {} } ) {
+// keyExtra   a string added to the key of a stored bake (stored.js): what shapes the light and the
+//            key cannot see, such as the version of a tint's image.
+export function createVertexBake( renderer, { meshes, occluders = [], sun = null, sky = new Color( 0, 0, 0 ), layers = null, tint = null, spots = [], bounces = 3, samples = 16, finalSamples = 128, smooth = 2, bias = 0.002, frameMs = 12, maxEdge = 0.5, keyExtra = '', onDone = () => {} } ) {
 
 	let budget = frameMs;
 
@@ -464,7 +467,34 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 
 	}
 
-	const stats = { records: R, triangles: T, sceneTriangles, prepareSeconds };
+	const stats = { records: R, triangles: T, sceneTriangles, prepareSeconds, stored: false };
+
+	// The bake kept in a file (stored.js). The key: this scene's records and triangles, and what shapes their light.
+	const rgb = ( c ) => c ? [ c.r, c.g, c.b ] : null, xyz = ( v ) => v ? [ v.x, v.y, v.z ] : null;
+	const key = bakeKey( { recs, geometry, settings: {
+		layers: L.map( ( { name, spec: l } ) => ( { name, sun: l.sun ? [ xyz( l.sun.direction ), rgb( l.sun.color ) ] : null, sky: rgb( l.sky ), emission: l.emission ?? 0, spots: l.spots ?? 0, bounces: l.bounces ?? null, finalSamples: l.finalSamples ?? null } ) ),
+		spots: spotList, bounces, samples, finalSamples, smooth, bias, maxEdge, sky: rgb( sky ), sun: sun ? [ xyz( sun.direction ), rgb( sun.color ) ] : null, keyExtra,
+	} } );
+	// A stored bake instead of baking. Refused (false) if it is another scene's: then call start().
+	// Its light goes up to the GPU as the one job of a bake, so the page drives it as it drives a
+	// bake (step, state, onDone), and a page that bakes behind another one loads it in turn.
+	function useStored( file ) {
+
+		const names = L.map( ( l ) => l.name ).join( ',' ), why = ! file ? 'no file' : file.head.key !== key ? `key ${ file.head.key }, this scene ${ key }`
+			: file.head.R !== R ? `${ file.head.R } records, this scene ${ R }` : file.head.layers.join( ',' ) !== names ? `layers ${ file.head.layers }, this scene ${ names }` : null;
+		if ( why ) { if ( file ) console.warn( 'stored bake refused, baking live:', why ); return false; }
+		jobs = [ () => L.forEach( ( l, k ) => {
+
+			const { light, from } = file.layer( k );
+			l.attr.array.set( light ); l.attr.needsUpdate = true;
+			l.fromAttr.array.set( from ); l.fromAttr.needsUpdate = true;
+
+		} ) ];
+		stats.stored = true;
+		state = 'baking'; done = 0; batch = 1; started = performance.now();
+		return true;
+
+	}
 
 	// The record's light at each vertex: an irradiance.
 	// The layers are summed in the vertex stage, each times its live gain and tint.
@@ -496,7 +526,15 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 	const layerOf = ( name ) => ( typeof name === 'number' ? L[ name ] : L.find( ( l ) => l.name === name ) ) ?? L[ 0 ];
 
 	return {
-		node, stats, start, step,
+		node, stats, start, step, key, useStored,
+		// The light as a file: gzipped bytes (stored.js), for tests/bake_export.mjs. Call it once the bake is done.
+		async toFile() {
+
+			const layers = [];
+			for ( const l of L ) layers.push( { name: l.name, light: new Float32Array( await renderer.getArrayBufferAsync( l.attr ) ), from: new Float32Array( await renderer.getArrayBufferAsync( l.fromAttr ) ) } );
+			return encode( { key, R, layers } );
+
+		},
 		// The GPU time a step may take, ms. A page that bakes behind another picture lowers it.
 		get frameMs() { return budget; }, set frameMs( ms ) { budget = Math.max( 1, ms ); },
 		// name -> { gain, tint }: live uniforms of each layer.

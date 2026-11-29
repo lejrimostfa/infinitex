@@ -22,6 +22,7 @@ Rules that go with it:
 - Each stage has a URL flag that turns it off (`?nogi`, `?notaa`, `?nograde`, `?nomood`, `?nomirror`). The cost is measured with the flag, never guessed.
 - Measure the GPU cost with batches of draws between two `device.queue.onSubmittedWorkDone()`, several variants round robin, fastest batch. Frame times from `requestAnimationFrame` are useless when another program uses the GPU.
 - Check both backends (`?webgl`), run `npm run gate` and `node tests/camera_check.mjs <page>` before a merge.
+- After touching the temple's rooms (geometry, a matter's colour, a lamp, the sun), run `node tests/bake_stored.mjs`; if it fails, `node tests/bake_export.mjs` and commit the two `.ixbake` files (docs/thermes.md, Stored light).
 - Traps already met are in the header comments of the files above. Read them before changing a stage.
 - Prove a stage does something before paying for it: read its target back (`readRenderTargetPixelsAsync`) or diff the frame with its flag off. The beach's SSGI (flat white) and shafts (zero everywhere, `shaftCut` too high) both cost milliseconds for nothing.
 - A page that does not need Retina density caps the ratio (`maxPixelRatio`) and turns on `fxaa` (target mode). The beach runs at 1.25.

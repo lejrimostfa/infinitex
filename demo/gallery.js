@@ -27,6 +27,7 @@ import { createStage } from './scene.js';
 import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { createVertexBake } from '../src/bake/vertexbake.js';
+import { fetchBake } from '../src/bake/stored.js';
 import { PRESETS, cleaned } from './thermes/matters.js';
 import { createBenches } from './temple/bench.js';
 import { createProbe } from './thermes/probe.js';
@@ -42,7 +43,11 @@ import { APSE, basinK, BAYS, buildGallery, floorAt, halfAt, RAMP, RAMP_POSTS, RA
 //   extra    more of the building, lit and walked as the room is: { parts, use, lamps, lenses, doors, keep } (temple/corridor.js)
 //   hold     the returned `live`: { walk, draw, bake } false to stop the walk, the picture or the bake; onFrame( dt ) each frame
 // Returns what window.__ix holds.
-export async function createGallery( { params = new URLSearchParams( location.search ), input = null, shell = true, extra = null } = {} ) {
+export async function createGallery( { params = new URLSearchParams( location.search ), input = null, shell = true, extra = null, stored = null } = {} ) {
+
+	// stored: the URL of this room's light baked once (src/bake/stored.js). It is fetched now and used if it
+	// is this scene's; otherwise, or with ?livebake, the light is baked here as before.
+	const storedFile = stored && ! params.has( 'livebake' ) ? fetchBake( stored ) : null;
 
 	const live = { walk: true, draw: true, bake: true, onFrame: null };
 	let touring = false; // a benchmark or a tour poses the camera: the walker stands by
@@ -324,9 +329,9 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		layers: [ { name: 'day', sun: { direction: toSun, color: key.color.clone().multiplyScalar( key.intensity ) }, sky: SKY }, { name: 'glow', emission: 1 },
 			// The projectors on the hall itself are baked: live, ten of them cost 40 ms a frame at 1080p.
 			...( params.has( 'livespots' ) ? [] : [ { name: 'lamps', spots: 1, bounces: 2, finalSamples: 96 } ] ) ],
-		onDone: ( { seconds, stats } ) => { probeDue = 2; status.textContent = `baked in ${ seconds.toFixed( 1 ) } s, ${ stats.records.toLocaleString() } vertices`; },
+		onDone: ( { seconds, stats } ) => { probeDue = 2; status.textContent = `${ stats.stored ? 'light from file' : 'baked in ' + seconds.toFixed( 1 ) + ' s' }, ${ stats.records.toLocaleString() } vertices`; },
 	} );
-	if ( ! params.has( 'nobake' ) ) { for ( const m of Object.values( made ) ) bake.applyTo( m ); bake.start(); }
+	if ( ! params.has( 'nobake' ) ) { for ( const m of Object.values( made ) ) bake.applyTo( m ); if ( ! bake.useStored( await storedFile ) ) bake.start(); }
 	const probe = params.has( 'noprobe' ) ? null : createProbe( renderer, { position: new THREE.Vector3( 0, 2.2, 6 ), min: new THREE.Vector3( - X, - basin.depth, - Z ), max: new THREE.Vector3( X, H + 6, Z ) } );
 	if ( probe ) for ( const m of [ ...Object.entries( made ).filter( ( [ k ] ) => ! k.startsWith( 'corridor:' ) ).map( ( e ) => e[ 1 ] ), waterMaterial, housing, ...( sculptureStone ? [ sculptureStone ] : [] ) ] ) probe.applyTo( m );
 	// Live, the projectors light the sculpture only (it is not baked). Everything else takes the sun alone.

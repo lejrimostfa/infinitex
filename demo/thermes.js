@@ -36,6 +36,7 @@ import { createStage } from './scene.js';
 import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { createVertexBake } from '../src/bake/vertexbake.js';
+import { fetchBake } from '../src/bake/stored.js';
 import { buildBaths, HALL, oculi, STATUE_BAYS } from './thermes/building.js';
 import { caustic, createTank } from './thermes/tank.js';
 import { createPaintings } from './thermes/paintings.js';
@@ -65,7 +66,11 @@ import { createStarGlass, STARGLASS_ALBEDO } from './thermes/starglass.js';
 //   extra    more of the building, lit and walked as the room is: { parts, use, lamps, lenses, doors, keep } (temple/corridor.js)
 //   hold     the returned `live`: { walk, draw, bake } false to stop the walk, the picture or the bake; onFrame( dt ) each frame
 // Returns what window.__ix holds.
-export async function createBaths( { params = new URLSearchParams( location.search ), input = null, shell = true, extra = null } = {} ) {
+export async function createBaths( { params = new URLSearchParams( location.search ), input = null, shell = true, extra = null, stored = null } = {} ) {
+
+	// stored: the URL of this room's light baked once (src/bake/stored.js). It is fetched now and used if it
+	// is this scene's; otherwise, or with ?livebake, the light is baked here as before.
+	const storedFile = stored && ! params.has( 'livebake' ) ? fetchBake( stored ) : null;
 
 	const live = { walk: true, draw: true, bake: true, onFrame: null };
 
@@ -341,7 +346,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 			// The tank's light comes through moving water: a slow net of light over the hall.
 			{ name: 'glow', emission: 1, modulate: params.has( 'nocaustics' ) ? null : caustic( vec3( positionWorld.x, 0, positionWorld.z.add( positionWorld.y.mul( 0.7 ) ) ).mul( 0.8 ) ).mul( 1.1 ).add( 0.3 ) },
 		],
-		onDone: ( { seconds, stats } ) => { probeDue = 2; status.textContent = `baked in ${ seconds.toFixed( 1 ) } s, ${ stats.records.toLocaleString() } vertices, ${ stats.sceneTriangles.toLocaleString() } triangles`; },
+		onDone: ( { seconds, stats } ) => { probeDue = 2; status.textContent = `${ stats.stored ? 'light from file' : 'baked in ' + seconds.toFixed( 1 ) + ' s' }, ${ stats.records.toLocaleString() } vertices, ${ stats.sceneTriangles.toLocaleString() } triangles`; },
 	} );
 
 	if ( params.has( 'light' ) ) {
@@ -358,7 +363,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	}
 
 	if ( params.has( 'nodir' ) ) bake.directional.value = 0;
-	if ( ! params.has( 'nobake' ) || params.has( 'light' ) ) bake.start();
+	if ( ! params.has( 'nobake' ) || params.has( 'light' ) ) { if ( ! bake.useStored( await storedFile ) ) bake.start(); }
 
 	// Reflections: one cube map of the hall, taken when the baked light is in
 	// (thermes/probe.js). Specular only, on every matter and on the pool's water.

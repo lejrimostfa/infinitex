@@ -12,6 +12,7 @@
 //
 //   ?world=gallery   start in the gallery (once it is ready)
 // The rooms' own flags apply to both (?steady, ?gait=, ?notaa, ...).
+//   ?livebake   bake the light here instead of loading the stored one
 // window.__ix: { baths, gallery, corridor, world(): 'baths' | 'gallery', mix, ready, lit, fov, shift, filming }.
 // Event bus: 'worldChanged' on window, detail { world }.
 
@@ -29,8 +30,11 @@ const css = document.createElement( 'style' );
 css.textContent = '#ix-bench{display:none!important}body.in-gallery #ix-fly-btn{display:none}canvas{position:fixed;inset:0}#stats,#ix-nav{z-index:3}';
 document.head.append( css );
 
+// Each world's light, baked once by tests/bake_export.mjs and kept here: a visit loads it instead of baking.
+// A file that is not this scene's (the rooms changed since) is refused and the light is baked live.
+const STORED = { baths: new URL( './assets/bake/temple-baths.ixbake', import.meta.url ).href, gallery: new URL( './assets/bake/temple-gallery.ixbake', import.meta.url ).href };
 const here = createCorridor( { cap: 'end' } ), there = createCorridor( { origin: GALLERY_AT, cap: 'start' } );
-const baths = { name: 'baths', corridor: here, shift: GALLERY_AT.clone(), api: await createBaths( { params, input, shell: false, extra: here } ) };
+const baths = { name: 'baths', corridor: here, shift: GALLERY_AT.clone(), api: await createBaths( { params, input, shell: false, extra: here, stored: STORED.baths } ) };
 const gallery = { name: 'gallery', corridor: there, shift: GALLERY_AT.clone().negate(), api: null };
 baths.other = gallery; gallery.other = baths;
 // A film poses the cameras itself (window.__ix.filming = true): then neither world walks.
@@ -39,7 +43,7 @@ const hold = ( w, on ) => { w.api.live.walk = on && ! filming; };
 hold( baths, true );
 
 // The gallery is built once the baths stand, and bakes once they are lit.
-gallery.api = await createGallery( { params, input, shell: false, extra: there } );
+gallery.api = await createGallery( { params, input, shell: false, extra: there, stored: STORED.gallery } );
 Object.assign( gallery.api.live, { walk: false, draw: false, bake: false } );
 const top = gallery.api.renderer.domElement, under = baths.api.renderer.domElement;
 top.style.opacity = 0; top.style.visibility = 'hidden';
