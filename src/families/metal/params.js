@@ -31,7 +31,7 @@ export const METAL_DEFAULTS = {
 	intent: 'old bronze, hammered, green patina in the hollows',
 	seed: 1,
 	meters_per_uv: 1.0,
-	mode: 'hammered', // hammered | rust | brushed | chrome | painted
+	mode: 'hammered', // hammered | rust | brushed | chrome | painted | damascus | meteorite
 	metal: 'bronze',
 	color_from_map: 0, // 1: tint the metal with the image colours
 	roughness: 0.28,

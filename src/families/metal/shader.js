@@ -4,6 +4,8 @@
 //   brushed   brushed steel: parallel grooves, stretched highlight (brushed.js)
 //   chrome    polished chrome plate: mirror, swirls, pits, nodules (chrome.js)
 //   painted   painted steel: orange peel, chips, primer, rust creep (painted.js)
+//   damascus  pattern-welded steel, etched: contour lines of its layers (pattern.js)
+//   meteorite iron meteorite, etched: the Widmanstatten bands (pattern.js)
 // Each returns colour, slope, roughness (and the slope variance of its
 // faded levels), metalness, a cavity signal and a porosity; this file
 // turns them into the material nodes and lays the shared surface states
@@ -19,8 +21,10 @@ import { buildRust } from './rust.js';
 import { buildBrushed } from './brushed.js';
 import { buildChrome } from './chrome.js';
 import { buildPainted } from './painted.js';
+import { buildDamascus, buildMeteorite } from './pattern.js';
 
-const MODES = { hammered: buildHammered, rust: buildRust, brushed: buildBrushed, chrome: buildChrome, painted: buildPainted };
+const MODES = { hammered: buildHammered, rust: buildRust, brushed: buildBrushed, chrome: buildChrome, painted: buildPainted,
+	damascus: buildDamascus, meteorite: buildMeteorite };
 
 export function buildMetalNodes( u, opts = {} ) {
 

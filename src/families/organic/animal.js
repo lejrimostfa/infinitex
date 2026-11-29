@@ -5,6 +5,7 @@
 // its name in ANIMAL_SSS when light passes through it.
 
 import { buildMeat, buildFat } from './flesh.js';
+import { buildIris } from './iris.js';
 import { buildBlood, buildDriedBlood } from './blood.js';
 import { buildMucus } from './mucus.js';
 import { buildBone, buildSponge } from './bone.js';
@@ -24,7 +25,7 @@ export const ANIMAL_MODES = {
 	meat: buildMeat, fat: buildFat, blood: buildBlood, driedblood: buildDriedBlood, mucus: buildMucus,
 	bone: buildBone, sponge: buildSponge, honeycomb: buildHoneycomb, beeswax: buildBeeswax, eggshell: buildEggshell, pearl: buildPearl,
 	ivory: buildIvory, tortoise: buildTortoise, butterfly: buildButterfly, insecteye: buildInsectEye,
-	chitin: buildChitin, beewing: buildBeeWing, beehindwing: buildBeeHindWing,
+	chitin: buildChitin, beewing: buildBeeWing, beehindwing: buildBeeHindWing, iris: buildIris,
 	cocoon: buildCocoon, web: buildWeb, amber: buildAmber, petrified: buildPetrified, coal: buildCoal,
 	coral: buildCoral, barnacle: buildBarnacle, mould: buildMould, compost: buildCompost,
 };
@@ -33,7 +34,7 @@ export const ANIMAL_MODES = {
 export const ANIMAL_POROSITY = {
 	meat: 0.2, fat: 0.05, blood: 0, driedblood: 0.4, mucus: 0,
 	bone: 0.9, sponge: 1, honeycomb: 0.1, beeswax: 0.05, eggshell: 0.5, pearl: 0,
-	ivory: 0.2, tortoise: 0, butterfly: 0.3, insecteye: 0, chitin: 0.05, beewing: 0, beehindwing: 0,
+	ivory: 0.2, tortoise: 0, butterfly: 0.3, insecteye: 0, chitin: 0.05, beewing: 0, beehindwing: 0, iris: 0,
 	cocoon: 0.9, web: 0, amber: 0, petrified: 0.05, coal: 0.2, coral: 0.9, barnacle: 0.4, mould: 0.8, compost: 1,
 };
 

@@ -20,10 +20,11 @@ import { buildCrystal } from './crystal.js';
 import { buildScreen } from './screen.js';
 import { buildEnergy } from './energy.js';
 import { buildCrt } from './crt.js';
+import { buildRetro } from './retro.js';
 
 const MODES = {
 	carpaint: buildCarPaint, opal: buildOpal, hologram: buildHologram, foil: buildFoil,
-	lc: buildCrystal, screen: buildScreen, energy: buildEnergy, crt: buildCrt,
+	lc: buildCrystal, screen: buildScreen, energy: buildEnergy, crt: buildCrt, retro: buildRetro,
 };
 
 export function buildScifiNodes( u, opts = {} ) {

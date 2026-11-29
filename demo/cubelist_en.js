@@ -100,6 +100,7 @@ export const CUBES_EN = {
 	'Peau mate': { name: 'Olive skin', zoom: 'Melanin and blood under translucent skin' },
 	'Peau très foncée': { name: 'Very dark skin', zoom: 'Sebum shining on the plateaus' },
 	'Visage': { name: 'Face', zoom: 'Large nose pores, shining sebum' },
+	'Iris': { name: 'Iris', zoom: 'Radial fibres, collarette, crypts, pupil' },
 	'Lèvres': { name: 'Lips', zoom: 'Vertical furrows, moist, translucent' },
 	'Paume, empreintes': { name: 'Palm, fingerprints', zoom: 'Whorled ridges, sweat pores on the ridges' },
 	'Articulations': { name: 'Knuckles', zoom: 'Deep arched creases, darker, drier skin' },
@@ -155,6 +156,8 @@ export const CUBES_EN = {
 	'Fer rouillé': { name: 'Rusted iron', zoom: 'Layered rust flakes, blisters, pits, oxide grains' },
 	'Acier brossé': { name: 'Brushed steel', zoom: 'Parallel scratches at four scales, steel grains' },
 	'Chrome': { name: 'Chrome', zoom: 'Polishing arcs, pits, nodules and microcracks in the plating' },
+	'Météorite de fer': { name: 'Iron meteorite', zoom: 'Widmanstatten bands, a skin of taenite, plessite' },
+	'Acier damassé': { name: 'Damascus steel', zoom: 'Layers as contour lines, one steel bitten by the acid' },
 	'Métal peint': { name: 'Painted metal', zoom: 'Orange peel, chips down to the primer, rust under the paint' },
 	// 12. Stone and building
 	'Granit': { name: 'Granite', zoom: 'Twinned feldspar, cracked quartz with inclusions, sheets of mica' },
@@ -238,6 +241,7 @@ export const CUBES_EN = {
 	// 19. Science fiction
 	'Peinture à paillettes': { name: 'Metallic flake paint', zoom: 'Tilted aluminium flakes under the clear coat' },
 	'Opale': { name: 'Opal', zoom: 'A mosaic of domains, colour changes with angle' },
+	'Film rétroréfléchissant': { name: 'Retroreflective sheeting', zoom: 'Cube corners in triangles, diamond welds' },
 	'Hologramme': { name: 'Hologram', zoom: 'Matrix dots, each with its own grating' },
 	'Feuille irisée': { name: 'Iridescent foil', zoom: 'Fine creases, scratches on the film' },
 	'Cristaux liquides': { name: 'Liquid crystals', zoom: 'Defects and dark brushes, smaller and smaller' },

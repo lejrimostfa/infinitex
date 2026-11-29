@@ -87,6 +87,7 @@ export const CUBES = [
 		{ name: 'Peau âgée', preset: { family: 'skin', tone_override: 1, melanin: 0.25, hemoglobin: 0.5, creases: 0.9, crease_mm: 2.5, crease_angle_deg: 80, lines_depth: 0.9, freckles: 0.35, roughness: 0.55, gloss: 0.2, veins: 0.4, seed: 11 }, zoom: 'Rides, lignes profondes, taches de vieillesse' },
 		{ name: 'Cicatrice', preset: { family: 'skin', tone_override: 1, melanin: 0.4, hemoglobin: 0.55, scar: 1, scar_mm: 5, seed: 12 }, zoom: 'Tissu lisse et brillant, sans pores ni poils' },
 		{ name: 'Tatouage', preset: { family: 'skin', tone_override: 1, melanin: 0.2, hemoglobin: 0.5, tattoo: 1, tattoo_size_mm: 220, tattoo_center: [ 0.135, 0.15 ], hair_density: 0.2, seed: 13 }, tattooDesign: true, zoom: 'L’encre dans le derme, bords flous' },
+		{ name: 'Iris', preset: { family: 'organic', mode: 'iris', intent: 'human eyes, blue grey with an amber centre', size_mm: 40, feature_mm: 0.25, color: '#5d7f9a', color2: '#b0834a', color3: '#1c2430', density: 0.35, streaks: 0.5, relief: 1, roughness: 0.4, seed: 4 }, zoom: 'Fibres rayonnantes, collerette, cryptes, pupille' },
 	] ),
 	g( '8. Peau animale', [
 		{ name: 'Éléphant', preset: { family: 'leather', color: '#6c6762', grain_mm: 7, grain_depth: 1, pore_mm: 1.2, pore_depth: 0.6, crack_mm: 14, crack_amount: 0.6, crack_width: 0.4, underlayer_color: '#8a8580', roughness: 0.85, gloss: 0, wear: 0.4, wear_color: '#d8cfc2', seed: 21 }, zoom: 'Réseau de rides profondes, peau sèche craquelée' },
@@ -138,6 +139,8 @@ export const CUBES = [
 		{ name: 'Acier brossé', preset: { family: 'metal', mode: 'brushed', metal: 'steel', roughness: 0.18, grain_um: 25, anisotropy: 0.3, seed: 6 }, zoom: 'Rayures parallèles sur quatre échelles, grains de l’acier' },
 		{ name: 'Chrome', preset: { family: 'metal', mode: 'chrome', metal: 'chrome', roughness: 0.04, pitting: 0.4, seed: 7 }, zoom: 'Arcs de polissage, piqûres, nodules et microfissures du dépôt' },
 		{ name: 'Métal peint', preset: { family: 'metal', mode: 'painted', metal: 'steel', roughness: 0.32, scratches: 0.5, seed: 14 }, zoom: 'Peau d’orange, éclats jusqu’au primaire, rouille sous la peinture' },
+		{ name: 'Acier damassé', preset: { family: 'metal', mode: 'damascus', metal: 'steel', intent: 'etched damascus steel, raindrop pattern', hammer_mm: 16, hammer_depth: 0.6, swirls: 0.6, tarnish: 0.7, roughness: 0.14, grain_um: 30, wear: 0, seed: 3 }, zoom: 'Couches en courbes de niveau, acier mordu par l’acide' },
+		{ name: 'Météorite de fer', preset: { family: 'metal', mode: 'meteorite', metal: 'iron', intent: 'etched slice of an iron meteorite', hammer_mm: 3.2, hammer_depth: 0.6, roughness: 0.2, grain_um: 40, wear: 0, seed: 2 }, zoom: 'Bandes de Widmanstätten, liseré de taénite, plessite' },
 	] ),
 	g( '12. Pierre et construction', [
 		{ name: 'Granit', preset: { family: 'stone', mode: 'granite', intent: 'pink granite, polished', color: '#a8807a', color2: '#bdb5aa', color3: '#4a4a4f', color4: '#1a1715', grain_mm: 4.5, quartz: 0.22, mica: 0.07, pink: 0.6, polish: 1, roughness: 0.7, seed: 1 }, zoom: 'Feldspath maclé, quartz fêlé à inclusions, mica en feuillets' },
@@ -233,6 +236,7 @@ export const CUBES = [
 		{ name: 'Cristaux liquides', preset: { family: 'scifi', mode: 'lc', size_mm: 30, color3: '#050508', film_nm: [ 300, 1500 ], roughness: 0.4, glow: 1, seed: 5 }, zoom: 'Défauts et pinceaux sombres, toujours plus petits' },
 		{ name: 'Écran', preset: { family: 'scifi', mode: 'screen', size_mm: 0.4, color3: '#030304', roughness: 0.35, glow: 0.9, coat: 1, seed: 6 }, zoom: 'Sous-pixels rouge, vert, bleu, transistor au coin' },
 		{ name: 'Énergie', preset: { family: 'scifi', mode: 'energy', size_mm: 24, feature_mm: 0.5, color: '#1ea8ff', color2: '#b45cff', color3: '#1a1d26', roughness: 0.35, glow: 1.5, speed: 1, seed: 7 }, zoom: 'Filaments de plasma, grille d’émetteurs' },
+		{ name: 'Film rétroréfléchissant', preset: { family: 'scifi', mode: 'retro', intent: 'retroreflective sheeting, lime', size_mm: 5, feature_mm: 0.2, color: '#c6e21a', glow: 1.2, coat: 1, roughness: 0.4, seed: 1 }, zoom: 'Coins de cube en triangles, soudures en losange' },
 	] ),
 	g( '20. Organique', [
 		{ name: 'Pétale', preset: { family: 'organic', mode: 'petal', intent: 'red rose petals', size_mm: 110, feature_mm: 0.4, cell_um: 30, color: '#8e0c22', color2: '#c8304a', color3: '#3a020c', color_variation: 0.15, relief: 1, translucency: 0.6, roughness: 0.6, sheen: 0.7, seed: 1 }, zoom: 'Cellules coniques en velours, nervures en éventail' },

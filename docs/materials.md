@@ -224,6 +224,8 @@ Wetness, gloss and wear come from the surface states.
 
 Limits: the demo film has depth of field and a pre-blurred room environment, so the chrome mirror reflects soft shapes; the brushed highlight is stretched by three.js anisotropy, whose lobe grows fast (alphaT = mix(r^2, 1, a^2)), so presets keep `anisotropy` near 0.3. The oxide lumps still show their Voronoi outline in places. Hash ids wrap at 4096 cells, so the micron levels (nodules, grains) have a seam every 25 to 75 mm.
 
+Etched steels (2026-11-29, pattern.js; ideas from the subjects of gokayfem/glsl-studies, no code taken). `damascus`: the layers of a pattern-welded billet as contour lines of a waved height (`hammer_mm`), rings where it was dimpled (`swirls`), one steel bitten dark and matt by the acid (`tarnish`, `hammer_depth`) with a bevel of 15 um, so the step is never a wall. `meteorite`: Widmanstatten bands in three directions that stop one another (the band with the highest draw is on top), each a grey of its own with a bright skin of taenite, dark plessite between, Neumann lines. Gate: the meteorite keeps its mean at every height (under 2.5 %) and shimmers at 50 cm (2.17, bands one pixel wide on the cube) and at 1.5 cm (1.78). Its bands under two pixels are not handed over to a mean: tried, 14 to 17 % too bright. Damascus keeps its mean from 12 cm down (5 % or less) and is 8 % too bright at 25 and 50 cm: bright and bitten steel are two lobes and the far view has one roughness (the bright one, see the pits of section 17). Its shimmer figure reads 2 to 4 at every height, but so does the same steel with no band in view (2 to 3, a ratio of two near-zero changes), so it says nothing here.
+
 ## 12. Stone and building (*in progress*: family written, first review)
 
 Family `stone` (`src/families/stone/`), one mode per graph:
@@ -487,6 +489,8 @@ Family `scifi` (`src/families/scifi/`), one mode per graph. View-dependent colou
 
 Limits: the light for opal and hologram is assumed from above (world up), not read from the scene lights. Car paint sparkle is faint at 30 cm (coarse flakes near one pixel). The foil far view is still close to a mosaic. The liquid crystal 3 mm view is mostly a smooth colour. Close up the screen exposes at half, so subpixels keep pure colours under ACES. Mother of pearl is not done (see row 20).
 
+Retroreflective sheeting (2026-11-29, `retro`, retro.js): cube corners on a triangular lattice (`feature_mm`), each a triangle of three kites, under a film welded along a diamond grid (`size_mm`). The return is assumed (`glow`), as if a lamp sat at the eye: full within 25 degrees of the normal, gone at 55. Gate: passes except 7.4 % at 8 mm, where a prism is four pixels wide.
+
 ## 20. More organic matter (*in progress*: every matter written, first review)
 
 Family `organic` (`src/families/organic/`), one mode per graph, one file per group of matters. The mode table in `shader.js` (MODES, POROSITY, SSS) is the only place to touch when a matter is added; the animal matters of this row go there too. Light enters the soft tissues (petal, fruit skins, cactus, seaweed): `organicMaterialKind` gives them the SSS material.
@@ -593,6 +597,8 @@ The whole row:
 | | barnacles, shells on a hull | cone plates, growth ridges |
 | Soil life | mycelium, mould | white thread nets, spore heads |
 | | compost, humus | dark fibres, crumbs |
+
+Human iris (2026-11-29, `iris`, iris.js): one eye per cell. Radial stroma fibres as a function of the direction (no seam around the circle), which wave more as the pupil opens (`density`), a zigzag collarette, crypts, furrows, a limbal ring, the pupil's dark ruff, a white with vessels, a cornea dome under a clear coat. Passes the gate at the ten heights.
 
 ## 21. Molten matter (*in progress*: family written, first review, animated)
 
