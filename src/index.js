@@ -73,9 +73,10 @@ import { buildPixel } from './core/pixel.js';
 import { buildRelief } from './core/relief.js';
 import { applyUnderwater } from './core/underwater.js';
 import { applyMicro } from './core/micro.js';
+import { createLayingUniforms, applyLayingPreset, layout, applyLaying } from './core/laying.js';
 import { addMicroShadow } from './core/microshadow.js';
 import { addSlopeLight } from './core/slopelight.js';
-import { footprint } from './core/lod.js';
+import { footprint, withFootprint } from './core/lod.js';
 import { registerBuiltins, getFamily, listFamilies, familyDefaults } from './registry.js';
 import terrazzo from './families/terrazzo/index.js';
 export { setTime, ixTime } from './core/clock.js';
@@ -164,8 +165,16 @@ export class InfinitexMaterial extends EventTarget {
 		// preset.relief: real relief up close, for families with a height (core/relief.js).
 		// Yarn families have it by default (reliefDefault); preset.relief_march: 0
 		// turns it off, 1 turns it on for any family with a height.
+		const marched = preset.relief_march ?? ( preset.relief || impl.reliefDefault );
+		// preset.laying: the matter cut in pieces and laid in a pattern with
+		// joints (core/laying.js). The family builds on each piece's own
+		// coordinates, under the footprint of the unbroken surface.
+		this.laying = createLayingUniforms();
+		applyLayingPreset( this.laying, preset );
+		const lay = this.laying.kind && ! preset.pixel && ! marched ? layout( coords ?? uv(), this.laying ) : null;
 		const nodes = preset.pixel ? buildPixel( impl, this.uniforms, buildOpts, preset )
-			: ( preset.relief_march ?? ( preset.relief || impl.reliefDefault ) ) ? buildRelief( impl, this.uniforms, buildOpts, preset ) : impl.build( this.uniforms, buildOpts );
+			: marched ? buildRelief( impl, this.uniforms, buildOpts, preset )
+				: lay ? withFootprint( lay.fp, () => impl.build( this.uniforms, { ...buildOpts, coords: lay.coords } ), { relief: true } ) : impl.build( this.uniforms, buildOpts );
 		// Micro detail under the family's finest level, down to 1 um
 		// (core/micro.js). preset.micro: a gain, 0 turns it off.
 		if ( ! preset.pixel && preset.micro !== 0 ) {
@@ -175,6 +184,7 @@ export class InfinitexMaterial extends EventTarget {
 
 		}
 
+		if ( lay ) applyLaying( nodes, lay, this.laying, buildOpts.baseNormal );
 		this.debug = nodes.debug;
 		const slopeLight = nodes.slopeLight;
 		delete nodes.debug;
@@ -220,6 +230,7 @@ export class InfinitexMaterial extends EventTarget {
 	set( partial ) {
 
 		this.state = this.impl.apply( this.uniforms, { ...this.state.preset, ...partial } );
+		applyLayingPreset( this.laying, this.state.preset );
 		this.hairSpec?.sync?.();
 		this.#emit( 'paramsChanged' );
 

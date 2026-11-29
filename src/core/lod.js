@@ -17,13 +17,17 @@ import { wrapCoord } from './hash.js';
 // screen derivatives is off: those derivatives are zero inside an art pixel.
 // opts.flat (pixel art): the normal jumps at every texel border, so the
 // specular anti-aliasing would draw a line there: it is off too.
-let FP_OVERRIDE = null, FLAT = false;
+// opts.relief (core/laying.js): the coordinates jump from piece to piece
+// but stay true inside one, so the footprint is forced (taken before the
+// jump) and the screen-derivative relief stays on.
+let FP_OVERRIDE = null, FLAT = false, RELIEF = false;
 export function withFootprint( fp, build, opts = {} ) {
 
-	const prev = [ FP_OVERRIDE, FLAT ];
+	const prev = [ FP_OVERRIDE, FLAT, RELIEF ];
 	FP_OVERRIDE = fp;
 	FLAT = !! opts.flat;
-	try { return build(); } finally { [ FP_OVERRIDE, FLAT ] = prev; }
+	RELIEF = !! opts.relief;
+	try { return build(); } finally { [ FP_OVERRIDE, FLAT, RELIEF ] = prev; }
 
 }
 
@@ -221,7 +225,7 @@ export function perturbNormal( baseNormal, slope, tangent, bitangent ) {
 // chip steps); the result is constant over each 2 x 2 pixel quad.
 export function surfaceGradient( h, coords ) {
 
-	if ( FP_OVERRIDE ) return vec2( 0 );
+	if ( FP_OVERRIDE && ! RELIEF ) return vec2( 0 );
 	const dpx = dFdx( coords ), dpy = dFdy( coords ), hx = dFdx( h ), hy = dFdy( h );
 	const det = dpx.x.mul( dpy.y ).sub( dpx.y.mul( dpy.x ) );
 	const safe = det.abs().max( 1e-14 ).mul( step( 0, det ).mul( 2 ).sub( 1 ) );

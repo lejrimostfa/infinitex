@@ -29,7 +29,15 @@ export function buildAgate( p, fp, u ) {
 	const s = u.seed, N = u.layerM, bw = u.veinM, g = u.grainM;
 	// Cavity walls: a warped net.
 	const warp = vec2( fbm( p, N.mul( 0.8 ), fp, 3, 2 ), fbm( p, N.mul( 0.8 ), fp, 3, 3 ) ).sub( 0.5 ).mul( N ).mul( 0.5 );
-	const V = voronoi( wrapCoord( p.add( warp ).div( N ) ).add( s.mul( 3.3 ) ), 0.8 );
+	// In a gate: the same cell search costs several ms at the top level of
+	// a graph and under one inside a branch (docs/performance.md).
+	const nq = wrapCoord( p.add( warp ).div( N ) ).add( s.mul( 3.3 ) ).toVar();
+	const V = gate( fadeOn( N, fp, 0.5 ), { id1: [ 0, 0 ], edge: 1, dir: [ 1, 0 ] }, () => {
+
+		const v = voronoi( nq, 0.8 );
+		return { id1: v.id1, edge: v.edge, dir: v.dir };
+
+	}, [ fp, nq ] );
 	const hc = hash3( V.id1.add( 1.7 ) ).toVar();
 	// Depth from the wall, meters. A ripple makes the bands wander.
 	// It dies out at the wall, which stays a clean line.

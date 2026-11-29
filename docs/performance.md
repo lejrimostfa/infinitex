@@ -354,6 +354,20 @@ What was learnt:
 - The march starts when the relief is 3 pixels deep (a stitch about 7 pixels wide). Under that the matter costs what it did.
 - Woven and the plait were not benched in a quiet run. Compile time of the textile rows was not measured either.
 
+## 12. A cell search at the top level of a graph (2026-11-29) **[M]**
+
+Measured while writing the laying layer (`core/laying.js`) on fossil limestone, 1080p, headless, cost above the same preset without it:
+
+| Where `voronoi()` is called | 30 cm | 2 cm | 1.5 mm |
+|---|---|---|---|
+| top level of the graph | 4.1 ms | 5.0 ms | 5.6 ms |
+| inside a `gate()` that is on for every pixel | 0.1 ms | 1.2 ms | 0.7 ms |
+| replaced by a plain grid (no search) | 0.2 ms | 0.6 ms | 0.4 ms |
+
+Same function, same input, same image. Storing the input or every output in a `.toVar()` changed nothing. The cause was not found: only the measure is. The same move took labradorite from 6.9, 4.5 and 6.4 ms to 2.0, 2.1 and 2.4 ms, and agate from 3.6 to 2.3 ms at 30 cm.
+
+So: a `voronoi()` or `crystals()` call goes inside a `gate()`, even when its level never fades at the distances that matter. The older families still call some at the top level (the three vein nets of marble, for one). Not changed here.
+
 ## TLDR
 
 On an M1 Max, a game scene entirely in Infinitex (13 materials) costs about 10 ms per frame at 1080p, against 3 ms with classic textures. That is about 100 fps on this machine, 40 on a recent MacBook Air, 25 on a base M1, and nothing playable on a phone as is. In memory, Infinitex has no textures, but its compiled shaders and its JavaScript weigh about 245 MB. That is as much as a set of compressed 2K textures, 3.5 times less than compressed 4K and 14 times less than raw 4K. For a game, keep Infinitex for the near view, bake the distance into textures, skip the faded levels instead of weighting them by zero, and fix the CPU ray of the 3D hair on skinned characters (6 to 22 ms). Skipping the faded levels is done for every family where it pays (sections 9 and 10): about 2 times less on a matter full screen, 20 to 26% on the All matters page.

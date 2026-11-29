@@ -37,7 +37,15 @@ export function buildLabradorite( p, fp, u ) {
 
 	const s = u.seed, C = u.grainM, T = u.veinM, Z = u.layerM;
 	const V = viewTangent(), L = upTangent();
-	const X = voronoi( wrapCoord( p.div( C ) ).add( s.mul( 2.9 ) ), 0.9 );
+	// In a gate: the same cell search costs several ms at the top level of
+	// a graph and under one inside a branch (docs/performance.md).
+	const xq = wrapCoord( p.div( C ) ).add( s.mul( 2.9 ) ).toVar();
+	const X = gate( fadeOn( C, fp, 0.5 ), { id1: [ 0, 0 ], edge: 1 }, () => {
+
+		const v = voronoi( xq, 0.9 );
+		return { id1: v.id1, edge: v.edge };
+
+	}, [ fp, xq ] );
 	const h = hash3( X.id1.add( 3.3 ) ).toVar(), k = hash3( X.id1.add( 8.1 ) ).toVar();
 	const wC = fadeIn( C, fp, 1.5, 4.0 );
 

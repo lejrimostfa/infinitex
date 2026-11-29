@@ -113,6 +113,7 @@ The 241 presets of the cube wall (`demo/cubelist.js`) are ready-made starting po
 |---|---|
 | `wetness`, `gloss`, `wear` | Shared surface states: soaked and darker, varnished, polished tops and dirty hollows. |
 | `dusty`, `muddy`, `rusty`, `frosted`, `burnt`, `greasy`, `sweaty`, `bloody`, `verdigris`, `salty`, `limy`, `sooty`, `streaked`, `fingerprinted` | More states, 0 to 1, each with its colour and size (`dusty_color`, `rusty_mm`...): see `src/core/states.js`. Run-off, drips, rain tracks and soot plumes follow world down. |
+| `laying`, `lay_mm`, `lay_joint`... | Any matter cut in pieces and laid with joints: `bond` (running, third, stack, english, flemish), `herringbone`, `crazy`, `scales`, `wave`. Mortar, open joint or lead. See `src/core/laying.js`. |
 | `pixel: 1` | Pixel art. Texels are a power of two in metres; zoom in and each one splits into four. `pixel_px` sets their size on screen. |
 | `relief: 1` | Real relief up close (parallax occlusion with self shadows) for families with a height (wood, water). Free when far away. |
 | `relief_march: 0` | Yarn families are marched by default: knit (jersey, rib, garter, seed, cable, crochet), woven (not sheer, not brocade) and the plait. Each thread hides and shadows the one under it. It costs 1.2 to 2 times the flat matter once a stitch is over 7 pixels wide, nothing under that. `0` draws the yarn flat again. `?norelief` on a demo page turns it off everywhere, to measure. |
@@ -205,7 +206,7 @@ flowchart LR
 
 ## The catalogue
 
-26 families, 253 presets. Full descriptions, level by level, with real sizes: [docs/materials.md](docs/materials.md).
+26 families, 267 presets. Full descriptions, level by level, with real sizes: [docs/materials.md](docs/materials.md).
 
 | Family | Examples |
 |---|---|

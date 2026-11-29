@@ -33,6 +33,7 @@ export const ROWS_EN = {
 	'24. Pixel art': '24. Pixel art',
 	'25. Relief (pilote)': '25. Relief (pilot)',
 	'26. Sous l’eau': '26. Underwater',
+	'27. Appareils et poses': '27. Bonds and laying',
 };
 
 export const CUBES_EN = {
@@ -316,6 +317,21 @@ export const CUBES_EN = {
 	'Sous l’eau : bois flotté': { name: 'Underwater: driftwood', zoom: 'Caustics on the growth rings, a wet band at the waterline' },
 	'Sous l’eau : bronze': { name: 'Underwater: bronze', zoom: 'Metal reflections tinted by the water' },
 	'Sous l’eau : brique': { name: 'Underwater: brick', zoom: 'Bricks turning brown-green underwater' },
+	// 27. Bonds and laying
+	'Dallage de marbre': { name: 'Marble paving', zoom: 'Each slab has its own veins, a fine recessed joint' },
+	'Travertin appareillé': { name: 'Travertine ashlar', zoom: 'Beds of each block, eased arrises, mortar' },
+	'Pavés de granit': { name: 'Granite setts', zoom: 'Crowned setts, uneven lengths, a deep joint' },
+	'Opus incertum': { name: 'Opus incertum', zoom: 'Rubble with broken outlines, sandy mortar' },
+	'Pierre sèche': { name: 'Dry stone', zoom: 'Crowned stones, open joints in shadow' },
+	'Appareil flamand': { name: 'Flemish bond', zoom: 'Headers and stretchers in turn' },
+	'Carrelage de faïence': { name: 'Faience tiling', zoom: 'The painting runs under the joints, tiles off flush' },
+	'Parquet à bâtons rompus': { name: 'Herringbone parquet', zoom: 'Grain of each block, a tight joint' },
+	'Plancher': { name: 'Plank floor', zoom: 'Planks of uneven lengths, knots, open joints' },
+	'Toit d’ardoises': { name: 'Slate roof', zoom: 'The lap, a shadow under each slate' },
+	'Tuiles en écaille': { name: 'Fish-scale tiles', zoom: 'Round tail, the tile below shows in the notch' },
+	'Tuiles canal': { name: 'Barrel tiles', zoom: 'Round cover tiles, valleys in shadow' },
+	'Tôle ondulée': { name: 'Corrugated sheet', zoom: 'An even wave, the brushing of the metal' },
+	'Vitrail au plomb': { name: 'Leaded glass', zoom: 'Rounded cames, blown glass with bubbles' },
 };
 
 // Zoom captions whose French name is shared with another cube.
