@@ -1,11 +1,14 @@
 // A tiny vehicle the visitor can fly, shared by the demos: the mosquito of
 // the Knit page, the toy helicopter of All matters, more to come.
 // One controller, tuned per vehicle (FLYER_DEFAULTS):
-//   keys      (flyinput.js, with touch from flytouch.js) Space / C up and
-//             down, Z / S nose down and up, Q / D sideways, arrows
-//             forward, back and turn, Shift the next top speed (slow,
-//             medium, fast), V boards or leaves. The nose
-//             keeps its angle when the key is released.
+//   keys      (flyinput.js, with touch from flytouch.js) as the walk:
+//             W / S (Z / S) forward and back along the nose, A / D (Q / D)
+//             sideways, Space / C up and down, R / F nose up and down,
+//             arrows forward, back and turn, Shift the next top speed
+//             (slow, medium, fast), V boards or leaves. The nose keeps
+//             its angle when the key is released.
+//   mouse     a click captures it: it turns the vehicle and sets its nose,
+//             the left button flies forward, the right one back
 //   hover     no move key: the speed eases to zero and the vehicle hangs
 //             in place (a mosquito, a bee, a helicopter all can)
 //   path      forward and back follow the nose (nose down and forward
@@ -57,6 +60,8 @@ export const FLYER_DEFAULTS = Object.freeze( {
 // drifts while it hovers.
 export const BEE_FLIGHT = Object.freeze( { name: 'bee', maxSpeed: 0.15, minSpeed: 0.003, near: 1.5, turnRate: 2, chase: 0.04, chaseMin: 0.01, chaseMax: 0.8, sway: 1 } );
 
+const MOUSE = 0.0022; // radians a pixel, as the walk (thermes/fps.js)
+
 export function createFlyer( { vehicle, camera, controls, dom, collider = null, home, options = {} } ) {
 
 	const o = { ...FLYER_DEFAULTS, ...options };
@@ -69,11 +74,11 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 	// The kit's BVH collider (collide.js), set here or later by app.js.
 	bus.collider = collider ?? null;
 	const ahead = ( from, d, far ) => bus.collider ? bus.collider( from, d, far, group ) : Infinity;
-	const chase = createChase( { camera, controls, dom, radius: vehicle.radius, ahead, o, isActive: () => active } );
-
-	// Keys and touch (flyinput.js); input.touch is written by flytouch.js.
-	const input = createFlyInput( { key: o.key, toggle: () => active ? leave() : board(), isActive: () => active, gear: () => nextGear() } );
+	// Keys, mouse and touch (flyinput.js); input.touch is written by flytouch.js.
+	// Made before the chase camera: it reads the mouse buttons before the camera takes the pointer events.
+	const input = createFlyInput( { key: o.key, toggle: () => active ? leave() : board(), isActive: () => active, gear: () => nextGear(), dom } );
 	bus.input = input;
+	const chase = createChase( { camera, controls, dom, radius: vehicle.radius, ahead, o, isActive: () => active, aiming: () => input.aiming } );
 
 	const GEARS = [ 'slow', 'medium', 'fast' ];
 	function nextGear() {
@@ -85,7 +90,7 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 
 	function board() {
 
-		if ( active ) return;
+		if ( active || ( bus.canBoard && ! bus.canBoard() ) ) return;
 		active = true;
 		input.clear();
 		chase.reset();
@@ -98,6 +103,7 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 
 		if ( ! active ) return;
 		active = false;
+		input.release();
 		vel.set( 0, 0, 0 );
 		home.copy( pos );
 		controls.target.copy( pos );
@@ -112,9 +118,10 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 	// One frame of flight. Returns how fast it goes, 0 to 1.
 	function fly( dt ) {
 
-		const { throttle, strafe, lift, turn, nose } = input.read();
-		yaw += turn * o.turnRate * dt;
-		aim = THREE.MathUtils.clamp( aim + nose * o.pitchRate * dt, - o.maxPitch, o.maxPitch );
+		const { throttle, strafe, lift, turn, nose, look } = input.read();
+		// The captured mouse aims as the walk's does: right turns right, down dips the nose.
+		yaw += turn * o.turnRate * dt - look.x * MOUSE;
+		aim = THREE.MathUtils.clamp( aim + nose * o.pitchRate * dt - look.y * MOUSE, - o.maxPitch, o.maxPitch );
 		fwd.set( Math.sin( yaw ) * Math.cos( aim ), Math.sin( aim ), Math.cos( yaw ) * Math.cos( aim ) ); // where the nose points
 		side.set( - Math.cos( yaw ), 0, Math.sin( yaw ) ); // the vehicle's right, level
 
@@ -216,6 +223,7 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 	};
 
 	bus.board = board;
+	bus.canBoard = null; // a page's own rule: () => false keeps the vehicle on the ground (temple.js: not from the other room)
 	bus.nextGear = nextGear;
 	Object.defineProperty( bus, 'gear', { get: () => GEARS[ gear ] } );
 	bus.leave = leave;

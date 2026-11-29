@@ -81,6 +81,9 @@ function lens( w, s ) {
 
 }
 
+// Nor can it be boarded from the gallery (V there would fly it unseen in the baths).
+if ( baths.api.vehicle ) baths.api.vehicle.canBoard = () => active === baths;
+
 function swap( to ) {
 
 	to.api.fps.adopt( active.api.fps.state(), active.shift );
@@ -104,7 +107,10 @@ baths.api.live.onFrame = ( dt ) => {
 	const s = active.corridor.along( active.api.camera.position );
 	lens( active, s );
 	// The walk changes world half way down, once the gallery can be shown (a metre of slack each way).
-	if ( s !== null ) {
+	// The bee lives in the baths only: while it is flown the world does not change, and the corridor's
+	// far end there (its doors, a blind wall behind them) stops it. Changing world under it froze the
+	// page for a second and left the keys flying a bee no longer shown.
+	if ( s !== null && ! baths.api.vehicle?.active ) {
 
 		if ( active === baths && lit && s > MID + 1 ) swap( gallery );
 		else if ( active === gallery && s < MID - 1 ) swap( baths );
