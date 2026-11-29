@@ -4,6 +4,7 @@
 //   ?fullres   no adaptive resolution
 //   ?film      film mode: lens off, full resolution
 //   ?nolit     AO over the finished colour instead of inside the lighting
+//   ?fullshadows   shadow shaders with the matter's whole colour graph, as three builds them (for an A/B)
 //   ?noreproject   the lit AO read at the same place on screen, as before (it smears behind a turning camera)
 //   ?nocsm     one sun shadow map instead of cascades that follow the focus
 // Automated browsers (tests, the gate, benches) get the plain image unless
@@ -21,7 +22,7 @@ export function createDemoKit( { renderer, scene, camera, controls, params, opti
 		renderer, scene, camera, controls,
 		options: {
 			lensOn: lensWanted( params, film ), adaptive: ! film && ! params.has( 'fullres' ),
-			aoLit: ! params.has( 'nolit' ), aoReproject: ! params.has( 'noreproject' ), shadows: ! params.has( 'nocsm' ), ...options,
+			aoLit: ! params.has( 'nolit' ), aoReproject: ! params.has( 'noreproject' ), opaqueShadows: ! params.has( 'fullshadows' ), shadows: ! params.has( 'nocsm' ), ...options,
 		},
 	} );
 

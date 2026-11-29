@@ -49,7 +49,7 @@ import { createAdaptiveResolution } from './adaptive.js';
 import { createPost } from './post.js';
 import { createDofPipeline } from './dof.js';
 import { createTargetPost } from './targetpost.js';
-import { createSunCascades } from './shadows.js';
+import { createSunCascades, opaqueShadows } from './shadows.js';
 
 export const KIT_DEFAULTS = Object.freeze( {
 	walk: true, collide: true, speedScale: true, minSpeed: 0.02, maxSpeed: 3,
@@ -90,6 +90,7 @@ export function createCameraKit( { renderer, scene, camera, controls = null, dom
 	// stops every kit move before a surface (approach.js).
 	const approach = o.collide && collider && controls ? createApproach( { camera, controls, dom, collider, lens } ) : null;
 	// Always built, so a page can read max or hold it; it only acts when enabled.
+	if ( o.opaqueShadows !== false ) opaqueShadows( renderer ); // shadow shaders without the colour graph (shadows.js)
 	const adaptive = createAdaptiveResolution( renderer, { enabled: !! o.adaptive, cap: o.maxPixelRatio, ...( o.adaptiveOptions ?? {} ) } );
 	const dofLens = o.dof ? lens : null;
 	const post = o.target ? createTargetPost( renderer, camera, o.target, { lens: dofLens, shafts: o.shafts, grade: o.grade, gi: o.gi, aoMax: o.aoMax, fxaa: o.fxaa } )
