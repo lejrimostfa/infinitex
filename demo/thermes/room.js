@@ -133,7 +133,13 @@ export async function buildBathsRoom( { renderer, params = new URLSearchParams()
 		for ( const m of baked ) m.material = grey;
 		key.visible = false;
 
-	} else if ( ! params.has( 'nobake' ) ) for ( const material of Object.values( made ) ) dressing.want( material, ( m ) => bake.applyTo( m ) );
+	} else if ( ! params.has( 'nobake' ) ) for ( const [ key, material ] of Object.entries( made ) ) {
+
+		dressing.want( material, ( m ) => bake.applyTo( m ) );
+		// The corridor's metals (its bronze bowls) get no probe: the bake is their reflection, or they are black.
+		if ( key.startsWith( 'corridor:' ) && PRESETS[ key.slice( 9 ) ]?.preset?.family === 'metal' ) dressing.want( material, ( m ) => bake.reflectTo( m ) );
+
+	}
 
 	if ( params.has( 'nodir' ) ) bake.directional.value = 0;
 	const baking = ! params.has( 'nobake' ) || params.has( 'light' );

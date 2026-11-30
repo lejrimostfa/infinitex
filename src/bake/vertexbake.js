@@ -38,7 +38,7 @@
 // Event bus: none. The caller drives it with start() and step() and reads
 // `state`; `onDone` fires once per bake.
 
-import { Color, IrradianceNode, Mesh, StorageBufferAttribute, Vector3, Vector4 } from 'three/webgpu';
+import { Color, IrradianceNode, LightingNode, Mesh, StorageBufferAttribute, Vector3, Vector4 } from 'three/webgpu';
 import { Fn, If, Loop, attribute, cos, cross, dot, float, hash, instanceIndex, length, max, normalize, normalWorld, normalWorldGeometry, select, sin, smoothstep, sqrt, storage, uint, uniform, uniformArray, vec2, vec3, vec4, vertexStage, abs } from 'three/tsl';
 import { BVHComputeData, rayIntersectionResultStruct, rayStruct, wgslTagFn } from 'three-mesh-bvh/webgpu';
 import { prepare } from './records.js';
@@ -65,6 +65,26 @@ const zeros = ( n ) => new StorageBufferAttribute( new Float32Array( Math.max( n
 //            (subdivide.js); 0 leaves the meshes as they are.
 // keyExtra   a string added to the key of a stored bake (stored.js): what shapes the light and the
 //            key cannot see, such as the version of a tint's image.
+
+// The bake's light added to the specular radiance (and the clear coat's), as an environment would be
+// (reflectTo below). Same hook as thermes/probe.js: setupEnvironment, no scene.environment.
+class BakedReflectionNode extends LightingNode {
+
+	static get type() { return 'IxBakedReflectionNode'; }
+
+	constructor( light ) { super(); this.light = light; }
+
+	setup( builder ) {
+
+		const radiance = this.light.div( Math.PI );
+		builder.context.radiance.addAssign( radiance );
+		const coat = builder.context.lightingModel.clearcoatRadiance;
+		if ( coat ) coat.addAssign( radiance );
+
+	}
+
+}
+
 export function createVertexBake( renderer, { meshes, occluders = [], sun = null, sky = new Color( 0, 0, 0 ), layers = null, tint = null, spots = [], bounces = 3, samples = 16, finalSamples = 128, smooth = 2, bias = 0.002, frameMs = 12, maxEdge = 0.5, keyExtra = '', onDone = () => {} } ) {
 
 	let budget = frameMs;
@@ -545,6 +565,11 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 		// indirect light, weighed by the albedo like any irradiance.
 		directional, direction,
 		applyTo( material ) { material.setupLightMap = () => new IrradianceNode( shaped ); material.needsUpdate = true; return material; },
+		// The baked light as a blurred reflection, for a metal no probe reaches (the temple's corridor: the
+		// hall's probe is boxed to the hall). A metal takes no diffuse light, so the light map alone left it
+		// black: the corridor's bronze bowls. A rough metal reflects about the light around it: the radiance
+		// of an even surround of irradiance E is E / pi. Call it after applyTo.
+		reflectTo( material ) { material.setupEnvironment = () => new BakedReflectionNode( node ); material.needsUpdate = true; return material; },
 		// The records' light (ambient.js, checks): Float32Array of R vec4. A stored bake's light is on the CPU
 		// (useStored copies it there), and onDone runs before its first upload: the GPU has no buffer for it
 		// yet, and reading it threw (the temple's bee got no light). A live bake's is on the GPU only.

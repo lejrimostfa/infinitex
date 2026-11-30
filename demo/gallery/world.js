@@ -143,7 +143,18 @@ export async function buildGalleryRoom( { renderer, params = new URLSearchParams
 		onDone: ( { seconds, stats } ) => { probeDue = 2; status = `${ stats.stored ? 'light from file' : 'baked in ' + seconds.toFixed( 1 ) + ' s' }, ${ stats.records.toLocaleString() } vertices`; },
 	} );
 	const baking = ! params.has( 'nobake' );
-	if ( baking ) { for ( const m of Object.values( made ) ) dressing.want( m, ( x ) => bake.applyTo( x ) ); if ( ! bake.useStored( await storedFile ) ) bake.start(); }
+	if ( baking ) {
+
+		for ( const [ key, m ] of Object.entries( made ) ) {
+
+			dressing.want( m, ( x ) => bake.applyTo( x ) );
+			// The corridor's metals (its bronze bowls) get no probe: the bake is their reflection, or they are black.
+			if ( key.startsWith( 'corridor:' ) && PRESETS[ key.slice( 9 ) ]?.preset?.family === 'metal' ) dressing.want( m, ( x ) => bake.reflectTo( x ) );
+
+		}
+		if ( ! bake.useStored( await storedFile ) ) bake.start();
+
+	}
 	// Reflections (thermes/probe.js). Its box is in the world.
 	const { X, Z, H, basin } = ROOM;
 	const probe = params.has( 'noprobe' ) ? null : createProbe( renderer, { position: F.point( new THREE.Vector3( 0, 2.2, 6 ) ), min: F.point( new THREE.Vector3( - X, - basin.depth, - Z ) ), max: F.point( new THREE.Vector3( X, H + 6, Z ) ) } );
