@@ -7,7 +7,7 @@
 //             arrows forward, back and turn, Shift the next top speed
 //             (slow, medium, fast), V boards or leaves. The nose keeps
 //             its angle when the key is released.
-//   mouse     a click captures it: it turns the vehicle and sets its nose,
+//   mouse     captured on boarding: it turns the vehicle and sets its nose,
 //             the left button flies forward, the right one back
 //   hover     no move key: the speed eases to zero and the vehicle hangs
 //             in place (a mosquito, a bee, a helicopter all can)
@@ -93,6 +93,7 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 		if ( active || ( bus.canBoard && ! bus.canBoard() ) ) return;
 		active = true;
 		input.clear();
+		input.capture(); // the mouse aims at once, no click needed
 		chase.reset();
 		controls.enabled = false;
 		emit( 'vehicleBoarded' );

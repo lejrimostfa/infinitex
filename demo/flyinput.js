@@ -9,8 +9,10 @@
 //             Shift              next top speed (slow, medium, fast,
 //                                then slow again): calls gear()
 //           The toggle key (V) boards or leaves.
-//   mouse   while flown, a click on dom captures the pointer (as the
-//           walk does). Captured, a move turns the vehicle and raises or
+//   mouse   boarding captures the pointer at once (V and the Fly button
+//           are user gestures, which the browser asks for), as a
+//           Doom-like does; after Esc a click captures it again.
+//           Captured, a move turns the vehicle and raises or
 //           dips its nose, the left button held flies forward and the
 //           right one back: it can be flown with the mouse alone. Esc
 //           frees the pointer. A pointer the flyer captured itself is
@@ -63,7 +65,14 @@ export function createFlyInput( { key, toggle, isActive, gear, dom = null } ) {
 
 	// The mouse: captured on a click while flown.
 	const locked = () => !! dom && document.pointerLockElement === dom;
-	const onClick = () => { if ( isActive() && ! locked() ) { mine = true; dom.requestPointerLock?.(); } };
+	const capture = () => {
+
+		if ( ! dom || locked() || ! dom.requestPointerLock ) return;
+		mine = true;
+		try { dom.requestPointerLock()?.catch?.( () => { mine = false; } ); } catch { mine = false; } // refused: no gesture, or a touch device
+
+	};
+	const onClick = () => { if ( isActive() ) capture(); };
 	const onPointerDown = ( e ) => { if ( isActive() && locked() ) buttons |= BIT[ e.button ] ?? 0; };
 	const onPointerUp = ( e ) => { buttons &= ~ ( BIT[ e.button ] ?? 0 ); };
 	const onMove = ( e ) => { if ( isActive() && locked() ) { look.x += e.movementX; look.y += e.movementY; } };
@@ -102,6 +111,8 @@ export function createFlyInput( { key, toggle, isActive, gear, dom = null } ) {
 			return out;
 
 		},
+		// On boarding: the mouse aims at once.
+		capture,
 		// On leaving: a capture the flyer made is given back.
 		release() { if ( mine && locked() ) document.exitPointerLock?.(); mine = false; buttons = 0; },
 		clear() { down.clear(); buttons = 0; look.x = look.y = 0; Object.assign( touch, { throttle: 0, strafe: 0, lift: 0, turn: 0, nose: 0 } ); },
