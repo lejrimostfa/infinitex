@@ -28,7 +28,7 @@
 // Event bus: none of its own, a viewing page. The nav (nav.js) waits for __ix.ready.
 
 import * as THREE from 'three/webgpu';
-import { positionWorld, positionWorldDirection, vec2, vec3, mix, smoothstep, float, max, min, uniform, atan, fwidth, mx_cell_noise_float, mx_noise_float } from 'three/tsl';
+import { positionWorld, positionWorldDirection, vec2, vec3, mix, smoothstep, float, max, min, uniform, atan, fwidth, mx_cell_noise_float, mx_noise_float, step } from 'three/tsl';
 import './nav.js';
 import { createMaterial } from '../src/index.js';
 import { setTime } from '../src/core/clock.js';
@@ -37,7 +37,7 @@ import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { createVertexBake } from '../src/bake/vertexbake.js';
 import { fetchBake } from '../src/bake/stored.js';
-import { buildBaths, HALL, oculi, STATUE_BAYS } from './thermes/building.js';
+import { buildBaths, HALL, NICHES, oculi, STATUE_BAYS } from './thermes/building.js';
 import { caustic, createTank } from './thermes/tank.js';
 import { createPaintings } from './thermes/paintings.js';
 import { createMobile } from './thermes/mobile.js';
@@ -142,7 +142,8 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		// Inlay: a radiating pattern of two marbles, 24 rays crossed by bands 3.6 m
 		// deep, the dark stone a grey green (as the pool's).
 		const ray = a.div( 2 * Math.PI ).mul( 24 ).floor(), band = r.sub( HALL.pool + 0.5 ).div( 3.6 ).floor();
-		const dark = ray.add( band ).mod( 2 ).abs();
+		// The inlay stays in the hall: in a niche its rays would split the floor down the middle.
+		const dark = ray.add( band ).mod( 2 ).abs().mul( step( r, HALL.R ) );
 		const inlay = mix( vec3( 1 ), vec3( 0.2, 0.25, 0.23 ), dark );
 		// Contact shadows. The baked light is held by vertices 60 cm apart: it
 		// cannot keep the dark ring where a column or a statue meets the floor.
@@ -156,8 +157,22 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 
 		}
 
-		// And along the foot of the wall and of the pool's curb.
-		const toWall = float( HALL.R ).sub( r ).max( 0 ), toCurb = r.sub( HALL.pool + 0.5 ).max( 0 );
+		// And along the foot of the wall and of the pool's curb. In a niche, and in
+		// the hall in front of one, the wall is the niche's: its sides, its back
+		// (the temple's vestibule has none: the corridor goes on). Before, the hall's circle
+		// darkened the floor across each opening as if a wall stood there.
+		let toWall = float( HALL.R ).sub( r ).max( 0 );
+		for ( const n of NICHES ) {
+
+			const side = HALL.R * Math.sin( n.half ), chord = HALL.R * Math.cos( n.half );
+			const x = p.x.mul( Math.cos( n.at ) ).sub( p.y.mul( Math.sin( n.at ) ) ), z = p.x.mul( Math.sin( n.at ) ).add( p.y.mul( Math.cos( n.at ) ) );
+			let d = float( side ).sub( x.abs() );
+			if ( n.name !== 'vestibule' || ! extra ) d = min( d, float( chord + n.depth ).sub( z ) );
+			toWall = mix( toWall, d.max( 0 ), step( x.abs(), side ).mul( step( chord, z ) ) );
+
+		}
+
+		const toCurb = r.sub( HALL.pool + 0.5 ).max( 0 );
 		contact = contact.mul( toWall.div( 0.5 ).negate().exp().mul( 0.45 ).oneMinus() ).mul( toCurb.div( 0.3 ).negate().exp().mul( 0.5 ).oneMinus() );
 		material.colorNode = material.colorNode.mul( tone ).mul( inlay ).mul( joint.mul( 0.6 ).oneMinus() ).mul( contact );
 		material.aoNode = ( material.aoNode ?? float( 1 ) ).mul( joint.mul( 0.7 ).oneMinus() ).mul( lip.mul( 0.25 ).oneMinus() );

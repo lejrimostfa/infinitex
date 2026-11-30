@@ -131,18 +131,40 @@ function wall( y0, y1 ) {
 
 }
 
+// The hall floor's uv (surface() below): u along the circle, measured on
+// its middle line, v metres out from the pool. A niche's floor takes the
+// same, so the marble runs on into it.
+const FLOOR_MID = ( HALL.pool + HALL.R ) / 2;
+let floorU = 0, prevF = onWall( 0, 0, FLOOR_MID );
+for ( let i = 1; i <= 32; i ++ ) { const q = onWall( i / 32 * 2 * Math.PI, 0, FLOOR_MID ); floorU += q.distanceTo( prevF ); prevF = q; }
+function hallUV( g ) {
+
+	const P = g.attributes.position, U = g.attributes.uv;
+	for ( let i = 0; i < P.count; i ++ ) {
+
+		const x = P.getX( i ), z = P.getZ( i ), a = Math.atan2( x, z );
+		U.setXY( i, ( a < 0 ? a + 2 * Math.PI : a ) / ( 2 * Math.PI ) * floorU, Math.hypot( x, z ) - HALL.pool );
+
+	}
+
+	return g;
+
+}
+
 // A niche: floor, ceiling, two sides and a back behind an opening of the
 // wall. Its floor and ceiling start on the wall's arc, so no gap opens
 // between the arc and the niche's straight sides.
-function niche( { at, half, height, depth }, open = false ) {
+function niche( { at, half, height, depth }, open = false, part = 'shell' ) {
 
 	const out = onWall( at, 0, 1 ), deep = out.clone().multiplyScalar( depth );
 	const arc = ( u, y ) => onWall( at - half + u * 2 * half, y ), back = ( u, y ) => onWall( at - half, y ).lerp( onWall( at + half, y ), u ).add( deep );
 	const inside = onWall( at, height / 2 ).add( deep.clone().multiplyScalar( 0.5 ) );
 	const nd = Math.max( 4, Math.round( depth / 0.4 ) ), nh = Math.max( 4, Math.round( height / 0.45 ) ), nw = Math.round( half * 2 / ( 2 * DEG ) );
 	const opts = { face: inside };
+	// The floor goes to the hall's paving (buildBaths): a plaster floor met
+	// the marble at the wall's arc in a hard line (seen from the bee, 2026-11-30).
+	if ( part === 'floor' ) return hallUV( surface( nw, nd, ( u, v ) => arc( u, 0 ).lerp( back( u, 0 ), v ), opts ) );
 	return merge( [
-		surface( nw, nd, ( u, v ) => arc( u, 0 ).lerp( back( u, 0 ), v ), opts ),
 		surface( nw, nd, ( u, v ) => arc( u, height ).lerp( back( u, height ), v ), opts ),
 		...( open ? [] : [ surface( nw, nh, ( u, v ) => back( u, v * height ), opts ) ] ), // open: a corridor goes on from there (temple/corridor.js)
 		surface( nd, nh, ( u, v ) => arc( 0, v * height ).lerp( back( 0, v * height ), u ), opts ),
@@ -311,7 +333,7 @@ export function buildBaths( { openVestibule = false } = {} ) {
 
 	const parts = {
 		// Cut finely: the baked light's shadows (columns, urns, the fountain's rim) are held by its vertices.
-		floor: surface( 360, 40, ( u, v ) => onWall( u * 2 * Math.PI, 0, pool + v * ( R - pool ) ), up ),
+		floor: merge( [ surface( 360, 40, ( u, v ) => onWall( u * 2 * Math.PI, 0, pool + v * ( R - pool ) ), up ), ...NICHES.map( ( n ) => niche( n, false, 'floor' ) ) ] ),
 		dado: wall( 0, DADO ),
 		// The ground storey above the mosaic, with the niches behind it; then the gallery's wall.
 		wall: merge( [ wall( DADO, G ), ...NICHES.map( ( n ) => niche( n, openVestibule && n.name === 'vestibule' ) ) ] ),

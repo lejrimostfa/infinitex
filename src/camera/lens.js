@@ -36,7 +36,7 @@
 //             it never overshoots. The former one-pole ease left at full
 //             speed the frame the target changed: the field of view kicked.
 //
-// The blur itself is three's DepthOfFieldNode, drawn by post.js. This
+// The blur itself is three's DepthOfFieldNode (dof.js: LensBlurNode), drawn by post.js. This
 // module only owns its three uniforms: distance, range and bokeh.
 //
 // Event bus: createLens returns an EventTarget (kit.js forwards all). It
