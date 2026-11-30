@@ -23,6 +23,7 @@
 
 import * as THREE from 'three/webgpu';
 import { buildFountain, WATER } from './fountain.js';
+import { roundedSlab } from '../../src/tools/unfoldCoords.js';
 
 export const HALL = { R: 22, ground: 14, wall: 22, crown: 44, pool: 9, poolDepth: 1.2, columns: 20.6, columnR: 0.8, columnH: 12.4, oculus: 3 };
 const DEG = Math.PI / 180;
@@ -298,7 +299,19 @@ export function box( c, sx, sz, w, h, d, under = false ) {
 
 }
 
-// The alcoves' furniture: a marble bench along the back, a folded towel on it.
+// A rounded slab standing on `c` (the middle of its base), its width along
+// `sx` and its depth along `sz` (level unit vectors, sz = sx x up). Its uv is
+// in metres and runs on over its edges (src/tools/unfoldCoords.js).
+function slabAt( c, sx, sz, w, h, d, radius ) {
+
+	const m = new THREE.Matrix4().makeBasis( sx, new THREE.Vector3( 0, 1, 0 ), sz ).setPosition( c.x, c.y + h / 2, c.z );
+	return roundedSlab( w, h, d, { radius, segments: 4 } ).applyMatrix4( m );
+
+}
+
+// The alcoves' furniture: a marble bench along the back, two folded towels on it.
+// No bare corner: the bench's edges are rounded 2 cm, the towels' as a fold is
+// (a little under half their thickness), and the terry runs on over the folds.
 function furniture() {
 
 	const benches = [], towels = [];
@@ -306,9 +319,9 @@ function furniture() {
 
 		const out = onWall( n.at, 0, 1 ), side = new THREE.Vector3( out.z, 0, - out.x );
 		const back = onWall( n.at - n.half, 0 ).lerp( onWall( n.at + n.half, 0 ), 0.5 ).addScaledVector( out, n.depth );
-		benches.push( box( back.clone().addScaledVector( out, - 0.34 ), side, out, 3.4, 0.46, 0.68 ) );
+		benches.push( slabAt( back.clone().addScaledVector( out, - 0.34 ), side, out, 3.4, 0.46, 0.68, 0.02 ) );
 		const seat = back.clone().addScaledVector( out, - 0.36 ).addScaledVector( side, 0.9 ).setY( 0.46 );
-		towels.push( box( seat, side, out, 0.52, 0.11, 0.36 ), box( seat.clone().setY( 0.57 ).addScaledVector( side, 0.02 ), side, out, 0.46, 0.09, 0.34 ) );
+		towels.push( slabAt( seat, side, out, 0.52, 0.11, 0.36, 0.045 ), slabAt( seat.clone().setY( 0.57 ).addScaledVector( side, 0.02 ), side, out, 0.46, 0.09, 0.34, 0.038 ) );
 
 	}
 

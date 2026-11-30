@@ -262,11 +262,15 @@ src/
   core/               level of detail, hashes, noise, Voronoi, surface states, micro detail,
                       occlusion, pixel art, relief, caustics, water, mirrors, waterline, clock
   families/<name>/    params.js (preset -> uniforms) and the TSL graph, split by level or mode
+  tools/              coordinates for meshes: garments, rigid props, rounded boxes unfolded over
+                      their edges (unfoldCoords.js), and the seam check (seamCheck.js)
 demo/                 cube wall, aquarium, living room, paper beach, mannequin, flyover, post-processing
 blender/              Blender scripts that build demo geometry (livingroom.py)
 docs/                 catalogue, references, performance, benchmark data
 tests/                headless quality gate, benchmarks, film recorder (Playwright)
 ```
+
+Edges and corners: no bare right angle, and coordinates that run on over the edges, or cloth and leather show a hard line there. Rule, helpers and the `npx infinitex-seams` check: [docs/edges.md](docs/edges.md).
 
 Record a film of any demo frame by frame: `node tests/film.mjs out.mp4 auto` with the dev server running (`IX_URL` picks the page), or a scripted showcase with `node tests/reel.mjs tests/reels/beach.mjs beach.mp4`.
 

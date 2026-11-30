@@ -5,8 +5,10 @@
 // The leather's marks are drawn by the matter (the leather family's tooling
 // and seam, src/families/leather): square panels repeated every 300 mm, a
 // creased line and a basket weave in each, a saddle stitch along each panel's
-// edge. So the cushion's uv is in metres and starts on its edges: the top
-// holds 8 by 2 whole panels, and on its sides a seam runs along the top rim.
+// edge. So the cushion's uv is in metres, walked over its rounded edges
+// (src/tools/unfoldCoords.js): the top holds 8 by 2 whole panels, the stitch
+// between the last panel and the side lies on the round, and the leather
+// runs on over the edge instead of restarting on each face.
 //
 // createBenches( [ { at: [ x, z ], facing: [ x, z ] } ] ) returns
 //   parts   { benchBase, benchSeat }: geometries in the room's frame, to be
@@ -17,31 +19,10 @@
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { roundedSlab } from '../../src/tools/unfoldCoords.js';
 import { merge } from '../thermes/building.js';
 
 export const BENCH = { length: 2.4, depth: 0.6, seat: 0.46, cushion: 0.1, panel: 0.3 };
-
-// A rounded box whose uv is in metres from its edges. On the sides v runs down from the top rim.
-function slab( w, h, d, segments, radius ) {
-
-	const g = new RoundedBoxGeometry( w, h, d, segments, radius ), P = g.attributes.position, U = g.attributes.uv;
-	// It keeps one group a face, in BoxGeometry's order: +x, -x, +y, -y, +z, -z. It has no index:
-	// a group counts vertices.
-	for ( const group of g.groups ) for ( let i = group.start; i < group.start + group.count; i ++ ) {
-
-		const x = P.getX( i ), y = P.getY( i ), z = P.getZ( i ), axis = group.materialIndex >> 1;
-		if ( axis === 1 ) U.setXY( i, x + w / 2, z + d / 2 );
-		else if ( axis === 2 ) U.setXY( i, x + w / 2, h / 2 - y );
-		else U.setXY( i, z + d / 2, h / 2 - y );
-
-	}
-
-	g.clearGroups();
-	g.setIndex( Array.from( { length: P.count }, ( _, i ) => i ) ); // the room's parts are indexed (merge, tangents)
-	return g;
-
-}
 
 export function createBenches( places ) {
 
@@ -51,8 +32,8 @@ export function createBenches( places ) {
 		// Its own frame: x along it, z the way a sitter looks.
 		const f = new THREE.Vector3( facing[ 0 ], 0, facing[ 1 ] ).normalize(), turn = Math.atan2( f.x, f.z );
 		const put = ( g, y ) => g.rotateY( turn ).translate( at[ 0 ], y, at[ 1 ] );
-		bases.push( put( slab( length - 0.14, seat - cushion, depth - 0.12, 2, 0.02 ), ( seat - cushion ) / 2 ) );
-		seats.push( put( slab( length, cushion, depth, 4, 0.035 ), seat - cushion / 2 ) );
+		bases.push( put( roundedSlab( length - 0.14, seat - cushion, depth - 0.12, { segments: 2, radius: 0.02 } ), ( seat - cushion ) / 2 ) );
+		seats.push( put( roundedSlab( length, cushion, depth, { segments: 4, radius: 0.035 } ), seat - cushion / 2 ) );
 		boxes.push( { x: at[ 0 ], z: at[ 1 ], fx: f.x, fz: f.z } );
 
 	}
