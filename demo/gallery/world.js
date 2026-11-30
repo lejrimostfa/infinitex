@@ -162,6 +162,7 @@ export async function buildGalleryRoom( { renderer, params = new URLSearchParams
 	const lit = new Promise( ( done ) => { whenLit = done; } );
 	const rootOf = ( o ) => { while ( o.parent ) o = o.parent; return o; };
 	const room = {
+		targets: showcase.targets.map( ( t ) => ( { ...t, center: F.point( t.center ) } ) ),
 		group, key, toSun, bake, probe, benches, showcase, made, baked, views, warm, live, ROOM, space: F,
 		water: waterMesh, sculpture: sculptureStone,
 		look: { exposure: 2.2, fov: 50, far: 200, backgroundNode, fog, grade: params.has( 'nograde' ) ? null : { ...GALLERY_GRADE } },

@@ -43,7 +43,7 @@ applyCameraSettings( { renderer, camera, controls } );   // near 1e-6, far 100, 
 | Collision | `collide` | A ray along the move finds the surface ahead. Each frame covers at most `1 - e^(-4 dt)` of the room left, so the camera slows down and stops 0.1 mm from any surface, measured perpendicular to it (a slanted approach stops sooner along the view). A guard checks every kit move and every OrbitControls gesture (orbit, wheel, pan) with a ray from the last safe position: nothing the user does goes through a surface. View buttons and page scripts may jump. | `collide.js`, `skinned.js`, `approach.js` |
 | Wheel zoom | `collide` | Before each wheel step the orbit target slides along the view axis to the depth of the surface under the cursor. Each step then magnifies by the same factor (1.086 measured) far or near, wherever the target was. Without this, a target in front of the surface made the zoom crawl and stop in the air, and a target behind it made the zoom speed up and go through. | `approach.js` |
 | Macro lens | `macro` | The field of view follows the distance to the surface at the screen centre. Above `macroFrom` it is the camera's own. Between `macroFrom` and `macroFull` it narrows to `macroFov`, then holds. | `lens.js` |
-| Depth of field | `dof` | three's `DepthOfFieldNode`, focused on the nearest surface of a small autofocus area around the centre. The sharp zone is 1 times the focus distance at 1 cm and 3 times at 3 m, as with a real lens. | `lens.js`, `dof.js` |
+| Depth of field | `dof` | three's `DepthOfFieldNode` with two changes (`LensBlurNode`): the blurred layer comes in by its blur radius in pixels (0.5 to 2), and its second pass is a mean, not a max. Three's swap at CoC 0.5 and its max erased every dark speck behind a line that followed the focus (the temple's travertine, 2026-11-30). Focused on the nearest surface of a small autofocus area around the centre. The sharp zone is 1 times the focus distance at 1 cm and 3 times at 3 m, as with a real lens. | `lens.js`, `dof.js` |
 | Adaptive resolution | `adaptive` | Lowers the pixel ratio by steps of 0.25 (down to 0.75) while the mean frame stays above 40 ms, raises it when the next step is predicted under 25 ms. | `adaptive.js` |
 | AO | `ao`, `aoLit` | GTAO at half resolution, its radius 12 % of the subject distance. With `aoLit` the materials read the AO while they are lit: it dims the ambient light in full, then 55 % of it also dims the finished colour, which grounds objects in full sun. That ambient AO is the one of the frame before: a still frame must be drawn twice (`renderAsync( 2 )`). 3D hair strands draw in a pass of their own over it. | `post.js` |
 | Sun shadows | `shadows` | The sun's shadow map in three cascades (three's `CSMShadowNode`, 2048 texels each): up to 2.5 times the subject distance, up to 10 times, then the rest to `shadowFar`. They move with the focus, so the fine one is always on the subject: at 40 cm from a fruit a texel is about half a millimetre. Rebuilt when the distance moves by 12 %. | `shadows.js` |
@@ -66,6 +66,22 @@ When the rays hit nothing, the orbit target stands in, with a deeper and weaker 
 A plain three.js raycast poses every vertex: 52 ms per frame in front of the 115 000 triangle knit character. A BVH refit costs 25 ms or more. So each bone gets a BVH over the triangles it moves (weight 0.1 or more). A bone moves its triangles rigidly, so the trees never change: a cast uses the bone's current matrix. Within 5 cm of the camera the candidate triangles are posed exactly the way three skins them. Trees build in idle time from 1 s after the kit starts; a mesh added later is built on its first ray.
 
 Skipped by the walk, the click and the focus: invisible meshes, meshes with `userData.noFocus` (a water surface over what is under it) and meshes moved on the GPU (`material.positionNode`: fuzz shells, hair strands), whose CPU geometry is not what is drawn.
+
+## The gaze (natural zoom)
+
+`createGaze( { camera, lens, macro, collider, targets } )` (`src/camera/gaze.js`) is a slow zoom on what a walker stops to look at. It is not part of the kit: a page builds it after the kit and its walker, with a list of targets `{ center, radius, name }`.
+
+- It starts when the screen centre aims at a target, nothing stands in front (the kit's collider), the walker is under 0.4 m/s, and this lasts 0.5 s.
+- The field narrows until the target fills 80 % of the picture's height. It never goes under 35 % of the page's own field. A target that already fills the picture is not zoomed.
+- It ends when the walker moves or the aim leaves the target. The aim keeps a held target with 60 % slack, because the zoomed picture is all target.
+- Both moves use the lens spring in log space: 0.9 s in, 0.35 s out.
+- `gaze.share()` is the zoom as a share of the page's field. A walker multiplies its mouse gain by it (`fps.turnScale`), so the aim keeps its feel.
+- `enabled = false` (a tour, a benchmark) snaps back at once.
+- Event: `gazeChanged { target, zoom }`.
+
+The gaze writes `lens.baseFov`, since the lens owns `camera.fov`. So a page that changes its own field sets `gaze.ownFov` instead. The temple's corridor wrote `camera.fov` each frame and erased the zoom until it went through `gaze.ownFov`.
+
+The temple uses it on the statues and paintings of the baths and on the slabs of the mineral cabinet. `?nozoom` turns it off.
 
 ## Options
 
@@ -162,7 +178,7 @@ The quality gate (`npm run gate`) gives the same numbers as main: every metric w
 - **Automated browsers get the plain image.** The lens starts off under `navigator.webdriver`, so the quality gate, the films and the benches are unchanged. The demos also turn it off with `?nodof` and in film mode, and on with `?dof`.
 - **Headless or hidden tabs may not run the animation loop.** Drive `kit.update( dt )` by hand. Outside `setAnimationLoop`, three never advances its node frame: call `renderer._nodes.nodeFrame.update()` before each manual render, or the post passes skip every frame after the first.
 - **Skinned bounds.** A skinned mesh's bounding sphere is computed once, in the first pose, and grown by 25 %. A pose that leaves it is missed. Call `mesh.computeBoundingSphere()` after a big change of pose.
-- **The camera's field of view belongs to the lens while macro is on.** A game that changes it sets `kit.lens.baseFov` instead.
+- **The camera's field of view belongs to the lens while macro is on.** A game that changes it sets `kit.lens.baseFov` instead. With a gaze, it sets `gaze.ownFov`.
 - **The first ray on a new mesh builds its tree.** On the knit mannequin that was a one-off 51 ms. The idle build from 1 s avoids it for meshes present at start. With the lens on, the focus ray runs from the first frame, so a page may pay it once while it loads.
 - **OrbitControls moves the camera inside its own handlers.** Pointer and wheel handlers call `controls.update()` themselves, outside `kit.update()`. So the guard also listens to 'start', 'change' and 'end'. A guard that only wraps the kit's update let an orbit drag put the camera 8 cm under the floor.
 - **Margin along the path is not enough.** A grazing orbit stopped 0.1 mm along its path came within 0.4 um of the floor, under the 1 um near plane. The margin is divided by the cosine of the incidence angle (the collider returns the hit normal; skinned meshes do not, they keep the margin along the path).

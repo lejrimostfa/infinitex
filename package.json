@@ -16,7 +16,8 @@
   "bin": {
     "infinitex-check": "bin/infinitex-check.mjs",
     "infinitex-new-family": "bin/infinitex-new-family.mjs",
-    "infinitex-perf": "bin/infinitex-perf.mjs"
+    "infinitex-perf": "bin/infinitex-perf.mjs",
+    "infinitex-seams": "bin/infinitex-seams.mjs"
   },
   "scripts": {
     "dev": "vite --port 5211 --strictPort",
@@ -25,6 +26,7 @@
     "new-family": "node bin/infinitex-new-family.mjs",
     "check-family": "node bin/infinitex-check.mjs",
     "test-kit": "node tests/kit_volume.mjs && node tests/kit_lint.mjs",
+    "test-edges": "node tests/seams.mjs",
     "perf": "node bin/infinitex-perf.mjs"
   },
   "peerDependencies": {

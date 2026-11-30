@@ -23,7 +23,7 @@
 // (below) from the page: it focuses on what the screen centre aims at.
 //
 // Event bus: 'footstep' on window as a heel lands, detail { foot: -1 left | 1 right, strength }.
-// update( dt ) once per frame; look( pos, at ) to jump.
+// update( dt ) once per frame; look( pos, at ) to jump. turnScale: the mouse gain's share (a zoom lowers it).
 
 import * as THREE from 'three/webgpu';
 import { COLUMNS, HALL, NICHES, PIERS, STATUE_BAYS, URNS } from './building.js';
@@ -102,13 +102,14 @@ export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 
 	dom.addEventListener( 'click', () => { if ( api.enabled && ! locked() ) dom.requestPointerLock?.(); } );
 	dom.addEventListener( 'pointerdown', () => { dragging = true; } );
 	addEventListener( 'pointerup', () => { dragging = false; } );
-	addEventListener( 'mousemove', ( e ) => { if ( api.enabled && ( locked() || dragging ) ) turn( e.movementX, e.movementY, 0.0022 ); } );
+	addEventListener( 'mousemove', ( e ) => { if ( api.enabled && ( locked() || dragging ) ) turn( e.movementX, e.movementY, 0.0022 * api.turnScale ); } );
 	addEventListener( 'keydown', ( e ) => { if ( ! /INPUT|SELECT|TEXTAREA/.test( e.target.tagName ) ) keys.add( e.code ); } );
 	addEventListener( 'keyup', ( e ) => keys.delete( e.code ) );
 	addEventListener( 'blur', () => keys.clear() );
 
 	const api = {
 		enabled: true,
+		turnScale: 1, // the head turns slower under a narrow field (src/camera/gaze.js sets it)
 		// Jump to a place, looking at a point.
 		look( pos, at ) {
 
@@ -144,7 +145,7 @@ export function createFps( { camera, controls, dom, walkSpeed = 3.2, runSpeed = 
 			if ( ! api.enabled ) return;
 			dt = Math.min( dt, 0.05 ); // a long frame (a shader compiling) must not throw the walker across the hall
 			const k = ( ...codes ) => codes.some( ( c ) => keys.has( c ) ) ? 1 : 0;
-			yaw += ( k( 'ArrowLeft' ) - k( 'ArrowRight' ) ) * 2.2 * dt;
+			yaw += ( k( 'ArrowLeft' ) - k( 'ArrowRight' ) ) * 2.2 * api.turnScale * dt;
 			const fwd = k( 'KeyW', 'ArrowUp' ) - k( 'KeyS', 'ArrowDown' ), side = k( 'KeyD' ) - k( 'KeyA' );
 			const turned = dt > 0 ? ( yaw - yawWas ) / dt : 0;
 			if ( fwd || side || yaw !== yawWas || pitch !== pitchWas ) steady = false; // the visitor moves: the body is theirs again

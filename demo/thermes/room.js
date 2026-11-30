@@ -34,6 +34,8 @@ import { PRESETS, cleaned } from './matters.js';
 import { createSceneDepth } from './occlusion.js';
 import { stand } from './fps.js';
 import { pave } from './pave.js';
+import { statueTargets } from './statues.js';
+import { paintingTargets } from './paintings.js';
 import { BATHS_GRADE, BATHS_VIEWS, addDecor, addSun } from './roomparts.js';
 
 export async function buildBathsRoom( { renderer, params = new URLSearchParams(), extra = null, stored = null, prepare = null, origin = null } = {} ) {
@@ -67,7 +69,7 @@ export async function buildBathsRoom( { renderer, params = new URLSearchParams()
 		if ( params.has( 'plain' ) ) return made[ key ] ??= new THREE.MeshStandardNodeMaterial( { color: new THREE.Color().setRGB( ...p.albedo ), roughness: 0.6 } );
 		if ( made[ key ] ) return made[ key ];
 		const m = p.make ? p.make() : createMaterial( p.preset ).material;
-		if ( key === 'cream' && ! params.has( 'nopave' ) ) pave( m, F.position );
+		if ( key === 'cream' && ! params.has( 'nopave' ) ) pave( m, F.position, { openVestibule: !! extra } );
 		if ( params.has( 'noao' ) ) m.aoNode = null;
 		return made[ key ] = m;
 
@@ -148,6 +150,8 @@ export async function buildBathsRoom( { renderer, params = new URLSearchParams()
 	dressing.dress( group );
 
 	const views = Object.fromEntries( Object.entries( BATHS_VIEWS ).map( ( [ k, v ] ) => [ k, { pos: F.point( new THREE.Vector3( ...v.pos ) ).toArray(), look: F.point( new THREE.Vector3( ...v.look ) ).toArray() } ] ) );
+	// What the walk's natural zoom settles on (src/camera/gaze.js), in the world.
+	const targets = [ ...( params.has( 'nostatues' ) ? [] : statueTargets() ), ...( params.has( 'nopaintings' ) ? [] : paintingTargets() ) ].map( ( t ) => ( { ...t, center: F.point( t.center ) } ) );
 	const warm = [ [ F.point( new THREE.Vector3( 0, 5, 0 ) ), null ], ...( extra?.warm ?? [] ).map( ( [ a, b ] ) => [ F.point( a ), b ? F.point( b ) : null ] ) ];
 	group.position.copy( F.origin );
 
@@ -155,7 +159,7 @@ export async function buildBathsRoom( { renderer, params = new URLSearchParams()
 	const lit = new Promise( ( done ) => { whenLit = done; } );
 	const eye = new THREE.Vector3(), rootOf = ( o ) => { while ( o.parent ) o = o.parent; return o; };
 	const room = {
-		group, key, toSun, bake, probe, tank, stained, mobile, beams, dust, benches, sceneDepth, made, baked, views, warm, live, HALL, space: F,
+		targets, group, key, toSun, bake, probe, tank, stained, mobile, beams, dust, benches, sceneDepth, made, baked, views, warm, live, HALL, space: F,
 		water: waterMesh, pane: paneMesh,
 		look: { exposure: 2.6, fov: 62, far: 320, backgroundNode, fog: null, grade: params.has( 'nograde' ) ? null : { ...BATHS_GRADE } },
 		// Where a body can stand (thermes/fps.js stand, the benches, the corridor): moves a world point in place.

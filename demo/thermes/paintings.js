@@ -15,6 +15,7 @@
 //            each corner. Gold leaf (infinitex metal), darker in the hollows.
 // All of it is baked like the rest of the hall.
 //
+// paintingTargets(): where the gaze settles, one per canvas (src/camera/gaze.js).
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
@@ -46,6 +47,13 @@ const FILES = import.meta.glob( '../assets/thermes/paintings/*.jpg', { query: '?
 
 // `live`: the projectors are real lights with shadow maps (11 of them cost about 3 ms each a frame
 // at 1080p). By default they are only described: the page bakes their light (src/bake, `spots`).
+// Where the visitor's gaze settles (src/camera/gaze.js): each canvas with its frame.
+export function paintingTargets() {
+
+	return PAINTINGS.map( ( p ) => ( { name: p.image, center: onWall( p.at * DEG, p.y0 + p.h / 2, HALL.R ), radius: Math.max( p.w, p.h ) / 2 + p.frame } ) );
+
+}
+
 export async function createPaintings( { live = false } = {} ) {
 
 	const { R } = HALL, loader = new THREE.TextureLoader();

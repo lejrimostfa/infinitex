@@ -9,32 +9,19 @@
 //   parts   { showPlinth, show_<stone>... }: geometries in the room's frame
 //   use     the matter of each part (thermes/matters.js keys)
 //   keep( p )   moves a walker (x, z) out of the plinths
+//   targets     where the gaze settles, one per slab (src/camera/gaze.js)
 //
 // Event bus: none.
 
-import * as THREE from 'three/webgpu';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { Vector3 } from 'three/webgpu';
+import { roundedSlab } from '../../src/tools/unfoldCoords.js';
 import { merge } from '../thermes/building.js';
 
 const PLINTH = { w: 0.6, h: 0.95, d: 0.6 }, SLAB = { w: 0.55, h: 0.05, d: 0.45 };
 
-// A rounded box with uv in metres: each face mapped by the two axes across it.
-function box( w, h, d, r ) {
-
-	const g = new RoundedBoxGeometry( w, h, d, 3, r ), P = g.attributes.position, U = g.attributes.uv;
-	for ( const group of g.groups ) for ( let i = group.start; i < group.start + group.count; i ++ ) {
-
-		const x = P.getX( i ), y = P.getY( i ), z = P.getZ( i ), axis = group.materialIndex >> 1;
-		if ( axis === 1 ) U.setXY( i, x + w / 2, z + d / 2 );
-		else if ( axis === 2 ) U.setXY( i, x + w / 2, y + h / 2 );
-		else U.setXY( i, z + d / 2, y + h / 2 );
-
-	}
-	g.clearGroups();
-	g.setIndex( Array.from( { length: P.count }, ( _, i ) => i ) );
-	return g;
-
-}
+// A rounded box with uv in metres, walked over its edges (src/tools/unfoldCoords.js): the
+// stone's pattern runs on around the round instead of restarting on each face.
+const box = ( w, h, d, r ) => roundedSlab( w, h, d, { segments: 3, radius: r } );
 
 export function createShowcase( { x = - 11.2, zs = [ - 7.5, - 4.5, - 1.5, 1.5, 4.5, 7.5 ], stones = [ 'agate', 'labradorite', 'bismuth', 'pyrite', 'sapphire', 'mica' ] } = {} ) {
 
@@ -52,6 +39,8 @@ export function createShowcase( { x = - 11.2, zs = [ - 7.5, - 4.5, - 1.5, 1.5, 4
 	const R = PLINTH.w / 2 + 0.35;
 	return {
 		parts, use,
+		// Where the visitor's gaze settles (src/camera/gaze.js): each slab.
+		targets: stones.map( ( stone, i ) => ( { name: stone, center: new Vector3( x, PLINTH.h + 0.09, zs[ i ] ), radius: 0.38 } ) ),
 		keep( p ) {
 
 			for ( const z of zs ) {

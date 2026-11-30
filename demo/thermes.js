@@ -35,6 +35,7 @@ import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { addBench, along as pathAt, closeUp } from './bench.js';
 import { createFps, FPS_LENS } from './thermes/fps.js';
+import { createGaze } from '../src/camera/gaze.js';
 import { createBee } from './vehicles/bee.js';
 import { createBakedAmbient } from '../src/bake/ambient.js';
 import { createFlyer } from './flyer.js';
@@ -99,11 +100,14 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	// Walk it like a first-person game (thermes/fps.js): the mouse looks, WASD
 	// or ZQSD walks, the arrows walk and turn, Shift runs. ?orbit: the kit's
 	// orbit and walk instead.
+	let gaze = null; // the walk's natural zoom
 	if ( ! params.has( 'orbit' ) ) {
 
 		controls.enabled = false;
 		fps = createFps( { camera, controls, dom: input ?? renderer.domElement, keep: room.keep, feel: params.has( 'steady' ) || matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 0 : + ( params.get( 'gait' ) ?? 1 ) } );
 		view( params.get( 'view' ) ?? 'hall' );
+		// The natural zoom on a statue or a painting the visitor stops to look at (src/camera/gaze.js). ?nozoom: none.
+		if ( ! params.has( 'nozoom' ) ) gaze = createGaze( { camera, lens, macro: kit.options.macro, collider: kit.collider, targets: room.targets } );
 
 	}
 
@@ -190,6 +194,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		beeAmbient?.update(); // the bee's light, where it flies
 		vehicle?.update( dt, clock ); // while flown it moves the camera
 		if ( fps ) { fps.enabled = ! vehicle?.active && ! touring && live.walk; fps.update( dt ); }
+		if ( gaze ) { gaze.enabled = fps.enabled; gaze.update( dt ); fps.turnScale = gaze.share(); }
 		kit.update( dt, { move: ! fps && ! vehicle?.active, dist: vehicle?.active ? () => camera.position.distanceTo( controls.target ) : null } );
 		stats.beginFrame();
 		renderer.setRenderTarget( null );
@@ -232,7 +237,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		end() { touring = false; view( 'hall' ); },
 		pose( t ) { closeUp( camera, controls, NEAR, t ); },
 	} );
-	const api = { live, THREE, fps, bench, tour, vehicle, probe: room.probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: room.made, HALL: room.HALL, room, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
+	const api = { live, THREE, fps, gaze, bench, tour, vehicle, probe: room.probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: room.made, HALL: room.HALL, room, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
 	Object.defineProperty( api, 'beeLight', { get: () => beeAmbient?.ambient ?? null } ); // the bee's baked ambient, for checks
 	if ( shell ) window.__ix = api;
 	// `ready` turns true once the light is baked and the reflections are taken:

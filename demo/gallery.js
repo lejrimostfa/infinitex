@@ -25,6 +25,7 @@ import { createStage } from './scene.js';
 import { createStats } from './stats.js';
 import { createDemoKit } from './camerakit.js';
 import { createFps, FPS_LENS } from './thermes/fps.js';
+import { createGaze } from '../src/camera/gaze.js';
 import { addBench, aim, along as pathAt, closeUp } from './bench.js';
 import { buildGalleryRoom } from './gallery/world.js';
 
@@ -68,6 +69,8 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	let fps = null;
 	function view( name ) { const v = room.views[ name ] ?? room.views.steps; if ( fps ) { room.place( v.pos ); fps.look( v.pos, v.look ); } else { camera.position.set( ...v.pos ); controls.target.set( ...v.look ); } }
 	if ( ! params.has( 'orbit' ) ) { controls.enabled = false; fps = createFps( { camera, controls, dom: input ?? renderer.domElement, keep: room.keep, floorAt: room.floorAt, feel: params.has( 'steady' ) || matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 0 : + ( params.get( 'gait' ) ?? 1 ) } ); }
+	// The natural zoom on a slab of the cabinet the visitor stops to look at (src/camera/gaze.js). ?nozoom: none.
+	const gaze = fps && ! params.has( 'nozoom' ) ? createGaze( { camera, lens: kit.lens, macro: kit.options.macro, collider: kit.collider, targets: room.targets } ) : null;
 	view( params.get( 'view' ) ?? 'steps' );
 
 	// The warm-up only queues its work: the GPU compiles the shaders after it. The page is ready when the
@@ -113,6 +116,7 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		if ( bake.state === 'baking' && live.bake ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`;
 		if ( ! drawn ) return; // the temple shows the other room: nothing here moves or is drawn
 		if ( fps ) { fps.enabled = live.walk && ! touring; fps.update( dt ); }
+		if ( gaze ) { gaze.enabled = fps.enabled; gaze.update( dt ); fps.turnScale = gaze.share(); }
 		kit.update( dt, { move: ! fps } );
 		stats.beginFrame();
 		renderer.setRenderTarget( null );
@@ -153,7 +157,7 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		end() { touring = false; view( 'steps' ); },
 		pose( t ) { closeUp( camera, controls, NEAR, t ); },
 	} );
-	const api = { live, THREE, fps, bench, tour, probe: room.probe, renderer, scene, camera, controls, kit, post, bake, view, matters: room.made, ROOM: room.ROOM, room, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) };
+	const api = { live, THREE, fps, gaze, bench, tour, probe: room.probe, renderer, scene, camera, controls, kit, post, bake, view, matters: room.made, ROOM: room.ROOM, room, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) };
 	if ( shell ) window.__ix = api;
 	return api;
 
