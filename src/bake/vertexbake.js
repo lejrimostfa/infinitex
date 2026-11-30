@@ -527,6 +527,8 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 
 	return {
 		node, stats, start, step, key, useStored,
+		// The records on the CPU: positions and normals ( x y z fan n n n fan per record ) and areas (m²). For ambient.js.
+		records: { count: R, recs, mass },
 		// The light as a file: gzipped bytes (stored.js), for tests/bake_export.mjs. Call it once the bake is done.
 		async toFile() {
 

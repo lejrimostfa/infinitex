@@ -54,6 +54,7 @@ import { createPane } from './thermes/pane.js';
 import { createFps, FPS_LENS, POSTS, stand } from './thermes/fps.js';
 import { createMist, createSplash, rippled, streamMaterial } from './thermes/fountain.js';
 import { createBee } from './vehicles/bee.js';
+import { createBakedAmbient } from '../src/bake/ambient.js';
 import { createFlyer } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
 import { createVault, VAULT_ALBEDO } from './thermes/vault.js';
@@ -352,6 +353,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	document.body.appendChild( status );
 	if ( ! shell ) status.style.display = 'none'; // the temple says where the light stands
 
+	let lightBee = null; // set with the bee: lights it from the baked light once the bake is done
 	const bake = createVertexBake( renderer, {
 		meshes: baked, occluders: [ paneMesh ], maxEdge: 1.0, finalSamples: 160, bounces: 6, tint: stained?.tint ?? null, spots: lamps, frameMs: 30,
 		layers: [
@@ -361,7 +363,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 			// The tank's light comes through moving water: a slow net of light over the hall.
 			{ name: 'glow', emission: 1, modulate: params.has( 'nocaustics' ) ? null : caustic( vec3( positionWorld.x, 0, positionWorld.z.add( positionWorld.y.mul( 0.7 ) ) ).mul( 0.8 ) ).mul( 1.1 ).add( 0.3 ) },
 		],
-		onDone: ( { seconds, stats } ) => { probeDue = 2; status.textContent = `${ stats.stored ? 'light from file' : 'baked in ' + seconds.toFixed( 1 ) + ' s' }, ${ stats.records.toLocaleString() } vertices, ${ stats.sceneTriangles.toLocaleString() } triangles`; },
+		onDone: ( { seconds, stats } ) => { probeDue = 2; lightBee?.(); status.textContent = `${ stats.stored ? 'light from file' : 'baked in ' + seconds.toFixed( 1 ) + ' s' }, ${ stats.records.toLocaleString() } vertices, ${ stats.sceneTriangles.toLocaleString() } triangles`; },
 	} );
 
 	if ( params.has( 'light' ) ) {
@@ -474,7 +476,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	// seen from 5 cm behind it, more looks supersonic.
 	// A bee to fly (V boards it, V again lands): at its scale the mosaic
 	// and the towels are landscapes. It waits in the air just inside the door.
-	let vehicle = null;
+	let vehicle = null, beeAmbient = null;
 	if ( ! params.has( 'nofly' ) ) {
 
 		const bee = createBee();
@@ -482,6 +484,21 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		vehicle = createFlyer( { vehicle: bee, camera, controls, dom: input ?? renderer.domElement, collider: kit.collider, // the mouse layer, as the walk's
 			home: new THREE.Vector3( 0.5, 1.5, 19.6 ), options: { name: 'bee', sway: 1, maxSpeed: 0.3, minSpeed: 0.003, near: 1.5, turnRate: 1.6, gears: [ 0.3, 1, 3 ], chase: 0.05, chaseMin: 0.01, chaseMax: 1.5 } } );
 		addFlyHud( vehicle, { label: 'the bee' } );
+		// The bee moves, so it is not baked, and the hall has no other ambient light: it takes the
+		// baked light of the surfaces around it, read again as it flies (src/bake/ambient.js), and the
+		// hall's reflections. Without them only the sun reached it: a black bee.
+		const beeMaterials = new Set();
+		bee.group.traverse( ( o ) => { if ( o.isMesh && ! o.material.isMeshBasicNodeMaterial ) beeMaterials.add( o.material ); } );
+		if ( probe ) for ( const m of beeMaterials ) probe.applyTo( m );
+		if ( ! params.has( 'nobake' ) && ! params.has( 'light' ) ) lightBee = async () => {
+
+			const ambient = await createBakedAmbient( bake );
+			for ( const m of beeMaterials ) ambient.applyTo( m );
+			const at = new THREE.Vector3();
+			beeAmbient = { ambient, update: () => ambient.update( bee.group.getWorldPosition( at ) ) };
+
+		};
+		if ( bake.state === 'done' ) lightBee?.();
 		// Back on foot where the flight ended.
 		vehicle.addEventListener( 'vehicleLeft', () => fps?.land() );
 
@@ -533,6 +550,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		// The glow breathes with the water, slowly.
 		beams?.update( clock );
 		mobile?.update( clock );
+		beeAmbient?.update();
 		dust?.update( clock );
 		// The day layer is lifted above what the bake found: the steam of a bath
 		// scatters light that the bake, which only knows surfaces, does not see.
@@ -585,6 +603,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		pose( t ) { closeUp( camera, controls, NEAR, t ); },
 	} );
 	const api = { live, THREE, fps, bench, tour, vehicle, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
+	Object.defineProperty( api, 'beeLight', { get: () => beeAmbient?.ambient ?? null } ); // the bee's baked ambient, for checks
 	if ( shell ) window.__ix = api;
 	// `ready` turns true once the light is baked and the reflections are taken:
 	// tests and the perf tool then measure the finished page, not the bake.
