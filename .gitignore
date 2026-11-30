@@ -13,3 +13,4 @@ demo/assets/*.glb
 !demo/assets/riveraine.glb
 *.mp4
 infinitex-check/
+.gstack/
