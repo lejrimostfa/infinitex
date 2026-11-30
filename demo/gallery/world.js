@@ -134,7 +134,7 @@ export async function buildGalleryRoom( { renderer, params = new URLSearchParams
 	const { spots, housing, posts } = addProjectors( { group } );
 	for ( const o of group.children.slice( before2 ) ) dressing.kind( o, 'projector' );
 
-	let probeDue = 0, status = '';
+	let probeDue = 0, captureDue = false, status = ''; // captureDue: the probe's pipelines are ready (probe.prepare)
 	const bake = createVertexBake( renderer, {
 		meshes: baked, occluders: [ glassMeshes[ glassMeshes.length - 1 ], lanternGlass ], maxEdge: 1.0, finalSamples: 128, bounces: 5, tint, spots: extra ? [ ...spots, ...extra.lamps ] : spots, frameMs: 30,
 		layers: [ { name: 'day', sun: { direction: toSun, color: key.color.clone().multiplyScalar( key.intensity ) }, sky: SKY }, { name: 'glow', emission: 1 },
@@ -177,7 +177,15 @@ export async function buildGalleryRoom( { renderer, params = new URLSearchParams
 
 			// Nothing here moves: the shadow maps are drawn for the first frames, then kept.
 			if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) if ( l.castShadow ) l.shadow.autoUpdate = false; }
-			if ( probeDue > 0 && -- probeDue === 0 ) { probe?.capture( scene ?? rootOf( group ), [ waterMesh ] ); room.lit = true; room.onLit?.(); whenLit(); }
+			// The probe compiles in the background first (thermes/probe.js prepare), then captures in a frame of its own.
+			if ( probeDue > 0 && -- probeDue === 0 ) {
+
+				const ready = () => { captureDue = true; };
+				if ( probe ) Promise.resolve().then( () => probe.prepare( scene ?? rootOf( group ), [ waterMesh ] ) ).catch( ( e ) => console.warn( 'gallery: the probe compile failed, the capture builds it', e ) ).then( ready );
+				else ready();
+
+			}
+			if ( captureDue ) { captureDue = false; probe?.capture( scene ?? rootOf( group ), [ waterMesh ] ); room.lit = true; room.onLit?.(); whenLit(); }
 			live.onFrame?.( dt );
 			if ( bake.state === 'baking' && live.bake ) bake.step();
 			if ( ! live.draw ) return false; // the temple shows the other room: nothing here moves

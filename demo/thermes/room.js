@@ -113,7 +113,7 @@ export async function buildBathsRoom( { renderer, params = new URLSearchParams()
 	const toSun = new THREE.Vector3( 0.5, 1, 0.66 ).normalize();
 	const { stained, beams, dust } = addSun( { group, params, F, dressing, key, toSun, sceneDepth, made, baked } );
 
-	let probeDue = 0, status = '';
+	let probeDue = 0, captureDue = false, status = ''; // captureDue: the probe's pipelines are ready (probe.prepare)
 	const bake = createVertexBake( renderer, {
 		meshes: baked, occluders: [ paneMesh ], maxEdge: 1.0, finalSamples: 160, bounces: 6, tint: stained?.tint ?? null, spots: lamps, frameMs: 30,
 		layers: [
@@ -180,8 +180,17 @@ export async function buildBathsRoom( { renderer, params = new URLSearchParams()
 			// Two frames after the bake, so the vertices' light is on screen first. Nothing in the hall moves:
 			// the sun's shadow map is drawn for the first frames, then kept.
 			if ( frames ++ === 8 ) { key.shadow.autoUpdate = false; for ( const l of spots ) l.shadow.autoUpdate = false; }
+			// The probe compiles in the background first (thermes/probe.js prepare), then captures in a frame of its own.
 			if ( probeDue > 0 && -- probeDue === 0 ) {
 
+				const ready = () => { captureDue = true; };
+				if ( probe ) Promise.resolve().then( () => probe.prepare( scene ?? rootOf( group ), [ waterMesh ] ) ).catch( ( e ) => console.warn( 'thermes: the probe compile failed, the capture builds it', e ) ).then( ready );
+				else ready();
+
+			}
+			if ( captureDue ) {
+
+				captureDue = false;
 				// The probe sees the roses at their full glow: the gold and the pool mirror it.
 				if ( stained ) stained.seen.value = 1;
 				probe?.capture( scene ?? rootOf( group ), [ waterMesh ] );

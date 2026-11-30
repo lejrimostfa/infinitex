@@ -41,6 +41,7 @@ import { createBakedAmbient } from '../src/bake/ambient.js';
 import { createFlyer } from './flyer.js';
 import { addFlyHud } from './flyhud.js';
 import { buildBathsRoom } from './thermes/room.js';
+import { compileEverything, drawEverything } from './warmup.js';
 
 // Builds the baths and starts its loop. The page calls it bare; the temple (temple.js) builds both rooms.
 //   params   the flags, as a URLSearchParams (default: the page's own)
@@ -115,7 +116,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	// seen from 5 cm behind it, more looks supersonic.
 	// A bee to fly (V boards it, V again lands): at its scale the mosaic
 	// and the towels are landscapes. It waits in the air just inside the door.
-	let vehicle = null, beeAmbient = null;
+	let vehicle = null, beeAmbient = null, beeLighting = null; // beeLighting: the bee's light being read (the warm-up waits for it)
 	if ( ! params.has( 'nofly' ) ) {
 
 		const bee = createBee();
@@ -139,9 +140,11 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 				beeAmbient = { ambient, update: () => ambient.update( bee.group.getWorldPosition( at ) ) };
 
 			};
-			// The room calls it once its bake is done (thermes/room.js onBaked).
-			room.onBaked = lightBee;
-			if ( bake.state === 'done' ) lightBee();
+			// The room calls it once its bake is done (thermes/room.js onBaked). It changes the bee's shaders,
+			// so the warm-up waits for it: otherwise the bee's were built again at the first look at it.
+			const start = () => { beeLighting = lightBee().catch( ( e ) => console.warn( 'thermes: the bee got no baked light', e ) ).finally( () => { beeLighting = null; } ); };
+			room.onBaked = start;
+			if ( bake.state === 'done' ) start();
 
 		}
 		// Back on foot where the flight ended.
@@ -160,22 +163,22 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 
 	}
 
+	// To the screen, as the loop draws: whatever compile or capture ran last left its own target and MRT.
+	const draw = () => { renderer.setRenderTarget( null ); renderer.setMRT( null ); kit.render(); };
 	// Shaders are compiled the first time a thing is drawn. A thing behind the visitor is not drawn, so the
-	// first look at it used to stall the page for up to two seconds. Once the light is in, the hall is drawn
-	// once in every direction from its middle: the stalls happen here, at load.
-	function warmUp( from, to = null ) {
+	// first look at it stalled the page (1.6 s, 12 s with a cold shader cache). Once the light is in and the
+	// bee is lit, the whole scene is compiled in the background, then drawn once with the frustum culling
+	// off (warmup.js): the stalls happen here, at load. The loop draws it, right after the room's frame.
+	// ?nowarm: neither.
+	let warmDue = false;
+	room.onLit = () => {
 
-		if ( params.has( 'nowarm' ) ) return;
-		const p = camera.position.clone(), q = camera.quaternion.clone();
-		camera.position.copy( from );
-		if ( to ) { camera.lookAt( to ); camera.updateMatrixWorld(); kit.render(); camera.lookAt( from.x * 2 - to.x, to.y, from.z * 2 - to.z ); camera.updateMatrixWorld(); kit.render(); } // one view and the one behind it
-		else for ( const [ x, y, z ] of [ [ 1, 0, 0 ], [ - 1, 0, 0 ], [ 0, 0, 1 ], [ 0, 0, - 1 ], [ 0.01, 1, 0 ], [ 0.01, - 1, 0 ] ] ) { camera.lookAt( from.x + x, from.y + y, from.z + z ); camera.updateMatrixWorld(); kit.render(); }
-		camera.position.copy( p ); camera.quaternion.copy( q ); camera.updateMatrixWorld();
+		if ( params.has( 'nowarm' ) ) { settle(); return; }
+		Promise.resolve( beeLighting ).then( () => compileEverything( { renderer, scene, camera, pass: post?.scenePass } ) )
+			.catch( ( e ) => console.warn( 'thermes: the background compile failed, the draw builds it all', e ) )
+			.then( () => { warmDue = true; } );
 
-	}
-
-	// The room calls it from its frame() once the light is in and the reflections are taken.
-	room.onLit = () => { for ( const [ from, to ] of room.warm ) warmUp( from, to ); settle(); };
+	};
 
 	const stats = createStats( { renderer, camera, adaptive, post, backend: 'WebGPU' } );
 	let clock = + ( params.get( 't' ) ?? 0 ), last = performance.now();
@@ -189,6 +192,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		last = now;
 		// The room's own frame (thermes/room.js): the probe, the bake's step, what moves. False: not drawn.
 		const drawn = room.frame( clock, dt, camera );
+		if ( warmDue ) { warmDue = false; drawEverything( scene, draw ); settle(); }
 		if ( bake.state === 'baking' && live.bake ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`;
 		if ( ! drawn ) return; // the temple shows the other room: nothing here moves or is drawn
 		beeAmbient?.update(); // the bee's light, where it flies

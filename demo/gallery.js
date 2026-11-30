@@ -28,6 +28,7 @@ import { createFps, FPS_LENS } from './thermes/fps.js';
 import { createGaze } from '../src/camera/gaze.js';
 import { addBench, aim, along as pathAt, closeUp } from './bench.js';
 import { buildGalleryRoom } from './gallery/world.js';
+import { compileEverything, drawEverything } from './warmup.js';
 
 // Builds the gallery and starts its loop. The page calls it bare; the temple (temple.js) builds both rooms.
 //   params   the flags, as a URLSearchParams (default: the page's own)
@@ -65,6 +66,13 @@ export async function createGallery( { params = new URLSearchParams( location.se
 
 	const kit = createDemoKit( { renderer, scene, camera, controls, params, options: { ...( params.has( 'orbit' ) ? { maxFocus: FPS_LENS.maxFocus } : FPS_LENS ), walk: params.has( 'orbit' ), maxSpeed: 3, sun: room.key, shadows: false, gi: false, grade: look.grade, adaptiveOptions: { min: 0.5, downMs: 22, upMs: 14, step: 0.125 }, taa: ! params.has( 'notaa' ), maxPixelRatio: + ( params.get( 'dpr' ) ?? 1.25 ) } } );
 	const { adaptive, post } = kit;
+	// To the screen, as the loop draws: whatever compile or capture ran last left its own target and MRT.
+	const draw = () => { renderer.setRenderTarget( null ); renderer.setMRT( null ); kit.render(); };
+	// The post sets its targets up on its first draw. The warm-up's background compile needs them, and the
+	// temple hides this room at first: so it draws once now, its scene hidden, while the page loads. Its
+	// pipelines (the AO, the TAA, the bloom) are built here, not later in the middle of the baths.
+	scene.visible = false;
+	try { draw(); } finally { scene.visible = true; }
 	// The walk: where a body can stand and how high its floor is are the room's (gallery/walk.js).
 	let fps = null;
 	function view( name ) { const v = room.views[ name ] ?? room.views.steps; if ( fps ) { room.place( v.pos ); fps.look( v.pos, v.look ); } else { camera.position.set( ...v.pos ); controls.target.set( ...v.look ); } }
@@ -85,21 +93,18 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	}
 
 	// Shaders are compiled the first time a thing is drawn. A thing behind the visitor is not drawn, so the
-	// first look at it used to stall the page for up to two seconds. Once the light is in, the hall is drawn
-	// once in every direction from its middle: the stalls happen here, at load.
-	function warmUp( from, to = null ) {
+	// first look at it stalled the page. Once the light is in, the whole scene is compiled in the background,
+	// then drawn once with the frustum culling off (warmup.js): the stalls happen here, at load. In the temple
+	// this runs while the visitor walks the baths: drawn at once it froze them. ?nowarm: neither.
+	let warmDue = false;
+	room.onLit = () => {
 
-		if ( params.has( 'nowarm' ) ) return;
-		const p = camera.position.clone(), q = camera.quaternion.clone();
-		camera.position.copy( from );
-		if ( to ) { camera.lookAt( to ); camera.updateMatrixWorld(); kit.render(); camera.lookAt( from.x * 2 - to.x, to.y, from.z * 2 - to.z ); camera.updateMatrixWorld(); kit.render(); } // one view and the one behind it
-		else for ( const [ x, y, z ] of [ [ 1, 0, 0 ], [ - 1, 0, 0 ], [ 0, 0, 1 ], [ 0, 0, - 1 ], [ 0.01, 1, 0 ], [ 0.01, - 1, 0 ] ] ) { camera.lookAt( from.x + x, from.y + y, from.z + z ); camera.updateMatrixWorld(); kit.render(); }
-		camera.position.copy( p ); camera.quaternion.copy( q ); camera.updateMatrixWorld();
+		if ( params.has( 'nowarm' ) ) { settle(); return; }
+		Promise.resolve().then( () => compileEverything( { renderer, scene, camera, pass: post?.scenePass } ) )
+			.catch( ( e ) => console.warn( 'gallery: the background compile failed, the draw builds it all', e ) )
+			.then( () => { warmDue = true; } );
 
-	}
-
-	// The room calls it from its frame() once the light is in and the reflections are taken.
-	room.onLit = () => { for ( const [ from, to ] of room.warm ) warmUp( from, to ); settle(); };
+	};
 
 	const stats = createStats( { renderer, camera, adaptive, post, backend: 'WebGPU' } );
 	let clock = + ( params.get( 't' ) ?? 0 ), last = performance.now();
@@ -113,6 +118,8 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		last = now;
 		// The room's own frame (gallery/world.js): the probe, the bake's step, its clock. False: not drawn.
 		const drawn = room.frame( clock, dt, camera );
+		// The warm-up's draw, before this frame's render (the scene pass draws once a frame).
+		if ( warmDue ) { warmDue = false; drawEverything( scene, draw ); settle(); }
 		if ( bake.state === 'baking' && live.bake ) status.textContent = `baking the light ${ Math.floor( bake.progress * 100 ) }%`;
 		if ( ! drawn ) return; // the temple shows the other room: nothing here moves or is drawn
 		if ( fps ) { fps.enabled = live.walk && ! touring; fps.update( dt ); }

@@ -9,6 +9,7 @@
 //
 //   const probe = createProbe( renderer, { position, min, max } );
 //   probe.applyTo( material );       // before the first frame
+//   await probe.prepare( scene );    // optional: compiles in the background what capture() draws
 //   probe.capture( scene );          // once the baked light is in
 //
 // Event bus: none.
@@ -60,6 +61,36 @@ export function createProbe( renderer, { position, min: lo, max: hi, size = 256,
 		// that shades itself (the aquarium's pane).
 		sample: ( direction, rough ) => pmremTexture( filtered.texture, boxProjected( direction ), rough ).rgb.mul( u.intensity ),
 		applyTo( material ) { material.setupEnvironment = () => new ProbeReflectionNode(); material.needsUpdate = true; return material; },
+		// Compiles what capture() draws, with the same `hide`, in the background (renderer.compileAsync): the
+		// GPU builds the pipelines off the main thread, and the capture then builds none on the spot. Drawn
+		// at once, the temple's gallery froze the baths for a second at the start of a visit (some 30
+		// pipelines, a cube target's own; more with a cold shader cache). All of the scene, the frustum
+		// culling off: the six faces see all around. Resolves when the pipelines are ready.
+		prepare( scene, hide = [] ) {
+
+			const shown = hide.filter( ( o ) => o.visible ), culled = [];
+			for ( const o of shown ) o.visible = false;
+			scene.traverse( ( o ) => { if ( o.frustumCulled ) { culled.push( o ); o.frustumCulled = false; } } );
+			const rt = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel(), mrt = renderer.getMRT();
+			try {
+
+				if ( camera.coordinateSystem !== renderer.coordinateSystem ) { camera.coordinateSystem = renderer.coordinateSystem; camera.updateCoordinateSystem(); } // as camera.update() does
+				camera.updateMatrixWorld();
+				renderer.setRenderTarget( target, 0 );
+				renderer.setMRT( null );
+				// Synchronous up to its first await (the projection): the state is restored right after.
+				return renderer.compileAsync( scene, camera.children[ 0 ] );
+
+			} finally {
+
+				renderer.setRenderTarget( rt, face, level );
+				renderer.setMRT( mrt );
+				for ( const o of culled ) o.frustumCulled = true;
+				for ( const o of shown ) o.visible = true;
+
+			}
+
+		},
 		// Draws the six faces and filters them. `hide`: objects left out (what moves).
 		capture( scene, hide = [] ) {
 

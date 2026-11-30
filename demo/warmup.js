@@ -101,6 +101,74 @@ function plainShadow( renderer ) {
 
 }
 
+// Builds every shader and pipeline of a scene before a visitor looks at it, in two steps.
+//
+// compileEverything( { renderer, scene, camera, pass } ): compiles the whole scene, what is on screen
+// and what is not (the frustum culling off), as `pass` draws it, with renderer.compileAsync. The GPU
+// builds the pipelines in parallel, off the main thread: the page keeps its frame rate meanwhile. The
+// temple's gallery compiles while the visitor walks the baths; drawn at once it froze them up to 10 s.
+// The pass must have drawn once before: it sets its targets up on its first render (their formats). A
+// compile before it built the targets with other formats, and the TAA's copy of the depth then failed
+// (Depth24Plus into Depth32Float). A page hidden at first draws once with its scene hidden (gallery.js).
+//
+// drawEverything( scene, render ): then draws the whole scene once, the frustum culling off. It builds
+// what the compile missed (another pass's pipelines), on the spot. render(): the page's own (kit.render).
+// One draw, not a draw per direction: the kit's scene pass (a three r187 PassNode) draws once per frame
+// of the animation loop (updateBeforeType FRAME). The baths drew six directions in one frame, so only the
+// first reached the pass: turning left at the start then built a statue's and the bee's pipelines on the
+// spot (1.6 s with the browser's shader cache, 12 s without). So call it once in a frame, before the
+// page's own render of that frame.
+export function compileEverything( { renderer, scene, camera, pass = null } ) {
+
+	const lights = [];
+	scene.traverseVisible( ( o ) => { if ( o.isLight && ( ! pass?.getLayers() || o.layers.test( pass.getLayers() ) ) ) lights.push( o ); } );
+	keepPassState( renderer, pass, lights );
+	const target = renderer.getRenderTarget(), mrt = renderer.getMRT(), mask = camera.layers.mask;
+	const culled = [];
+	scene.traverse( ( o ) => { if ( o.frustumCulled ) { culled.push( o ); o.frustumCulled = false; } } );
+	try {
+
+		if ( pass ) {
+
+			pass.renderTarget.samples = pass.options.samples === undefined ? renderer.samples : pass.options.samples;
+			renderer.getDrawingBufferSize( _size );
+			pass.setSize( _size.x, _size.y );
+			renderer.setRenderTarget( pass.renderTarget );
+			renderer.setMRT( pass.getMRT() );
+			if ( pass.getLayers() ) camera.layers.mask = pass.getLayers().mask;
+
+		}
+
+		// Synchronous up to its first await (the projection): the state is restored right after.
+		return renderer.compileAsync( scene, camera );
+
+	} finally {
+
+		renderer.setRenderTarget( target );
+		renderer.setMRT( mrt );
+		camera.layers.mask = mask;
+		for ( const o of culled ) o.frustumCulled = true;
+
+	}
+
+}
+
+export function drawEverything( scene, render ) {
+
+	const culled = [];
+	scene.traverse( ( o ) => { if ( o.frustumCulled ) { culled.push( o ); o.frustumCulled = false; } } );
+	try {
+
+		render();
+
+	} finally {
+
+		for ( const o of culled ) o.frustumCulled = true;
+
+	}
+
+}
+
 export function streamMaterials( { renderer, scene, camera, pass, meshes, placeholder, batchSize = 8 } ) {
 
 	const bus = new EventTarget();

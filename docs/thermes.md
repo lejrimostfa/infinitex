@@ -63,7 +63,7 @@ const room = await buildBathsRoom( { renderer, params, extra, stored, prepare, o
 const room = await buildGalleryRoom( { renderer, params, extra, stored, prepare, origin } ); // demo/gallery/world.js
 scene.add( room.group );            // everything of the room, its lights and their targets included
 // apply room.look: { exposure, fov, far, backgroundNode, fog, grade } (grade: for createPost, null with ?nograde)
-room.onLit = () => { /* warm up from room.warm, then settle */ };
+room.onLit = () => { /* warm up (demo/warmup.js compileEverything, then drawEverything in the next frame), then settle */ };
 // each frame, before the walk and the render:
 room.frame( clock, dt, camera, scene ); // false: room.live.draw is off
 ```
@@ -73,6 +73,7 @@ room.frame( clock, dt, camera, scene ); // false: room.live.draw is off
 - `origin`: where the room stands in the world (the game puts the gallery at `GALLERY_AT`). The room is built and its light keyed at its own origin (the key hashes the vertices as `src/bake/records.js` reads them, by `matrixWorld`), then its group is moved there. Its shaders read the room's own positions (`roomFrame` in `demo/temple/roomkit.js`: `positionWorld` minus the origin, the camera likewise). The probe's box, the views (`room.views`), the warm-up points (`room.warm`), the walk's rules (`room.keep`, `room.floorAt`, `room.place`) are in the world.
 - `prepare( mesh, { name, kind } )`: called once for each mesh, after the bake has read the meshes and before the bake's light and the probe are given. It may give the mesh a material of its own. The builder then gives the bake, the probe and the lights to the materials the meshes really carry. A copy made with `material.clone()` drops what infinitex keeps as the material's own functions (its micro shadows, its slope light): copy with `cloneMatter` (`demo/temple/roomkit.js`). Kinds: `part`, `corridor`, `statue`, `painting`, `pane`, `tank`, `water`, `basin`, `glass`, `air`, `mobile`, `fountain`, `sculpture`, `projector`.
 - `room.live`: `{ bake, draw, onFrame }`. `bake` false holds the bake; `draw` false skips what moves; `onFrame( dt )` runs after the probe, before the bake's step. `room.lit` turns true and `room.whenLit` resolves when the light is in and the probe is taken.
+- Warm-up: compile the whole scene in the background, the frustum culling off (`compileEverything` in `demo/warmup.js`), then draw it once, culling off, in a frame of its own (`drawEverything`). A pass node (the kit's scene pass) draws once per frame: six views drawn in one frame reached it once, so a turn at the start built the rest on the spot (1.6 s, 12 s with a cold shader cache). `room.warm` keeps view points for a page that draws them one frame each.
 - The probe draws the scene the group is in. A game that shows one room at a time shows that room alone while it is lit.
 - `rooms.html` (`demo/rooms.js`) is a game's use of them, minus the game: one renderer, both rooms, the gallery at `GALLERY_AT`. `node tests/rooms_check.mjs` checks that the gallery draws the same there as at the origin, and that a hook that copies every material changes nothing.
 
