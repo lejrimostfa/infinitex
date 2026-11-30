@@ -15,7 +15,8 @@ import { aboveGround } from './occlusion.js';
 import { attribute, float, mx_noise_float, normalView, positionView, positionViewDirection, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 
 // sceneDepth: a createSceneDepth() of occlusion.js, shared with the dust.
-export function createBeams( { holes, open = [], toSun, through, sceneDepth, floor = - 1.2, strength = 0.009 } ) {
+// position: the fragment in the room's own frame (temple/roomkit.js roomFrame; default the world's).
+export function createBeams( { holes, open = [], toSun, through, sceneDepth, floor = - 1.2, strength = 0.009, position = positionWorld } ) {
 
 	const time = uniform( 0 );
 	const d = toSun.clone().normalize().negate();
@@ -51,16 +52,16 @@ export function createBeams( { holes, open = [], toSun, through, sceneDepth, flo
 	// oculus at all (the tube is round, the oculus seen from the sun is not).
 	// Asked half way in to the tube's axis: the tube's skin is the image of
 	// the oculus's rim, where the glass's light has already faded to nothing.
-	const g = through( positionWorld.add( attribute( 'inward', 'vec3' ) ), sun );
+	const g = through( position.add( attribute( 'inward', 'vec3' ) ), sun );
 	const core = normalView.dot( positionViewDirection ).abs().pow( 2.2 );
-	const steam = mx_noise_float( vec3( positionWorld.x.mul( 0.5 ), positionWorld.y.mul( 0.25 ).sub( time.mul( 0.06 ) ), positionWorld.z.mul( 0.5 ) ) ).mul( 0.35 ).add( 0.75 );
+	const steam = mx_noise_float( vec3( position.x.mul( 0.5 ), position.y.mul( 0.25 ).sub( time.mul( 0.06 ) ), position.z.mul( 0.5 ) ) ).mul( 0.35 ).add( 0.75 );
 	// Denser low down, where the steam is; thin under the dome.
-	const low = smoothstep( float( 3 ), float( 36 ), positionWorld.y ).oneMinus().mul( 0.7 ).add( 0.3 );
+	const low = smoothstep( float( 3 ), float( 36 ), position.y ).oneMinus().mul( 0.7 ).add( 0.3 );
 	// Brighter than the hall behind it, or the veil would darken it.
 	material.colorNode = g.xyz.mul( 0.9 ).add( 0.12 ).mul( 1.6 );
 	const veil = g.w.max( 0.6 ).mul( core ).mul( steam ).mul( low ).mul( strength ).clamp( 0, 1 );
 	// A beam is a volume: it fades over 40 cm as it reaches a surface, and does not cut a line on it.
-	material.opacityNode = veil.mul( aboveGround( positionWorld ) ).mul( sceneDepth.inFront( positionView.z, 0.4 ) );
+	material.opacityNode = veil.mul( aboveGround( position ) ).mul( sceneDepth.inFront( positionView.z, 0.4 ) );
 	const mesh = new THREE.Mesh( geometry, material );
 	mesh.name = 'beams';
 	mesh.frustumCulled = false;

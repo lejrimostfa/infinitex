@@ -24,16 +24,17 @@ export const STARGLASS_ALBEDO = [ 0.03, 0.05, 0.16 ];
 // depth m, cell m, flake radius as a share of the cell, brightness
 const LAYERS = [ [ 0.05, 0.3, 0.07, 1.0 ], [ 0.16, 0.44, 0.08, 0.9 ], [ 0.36, 0.62, 0.085, 0.8 ], [ 0.7, 0.9, 0.09, 0.7 ], [ 1.1, 1.3, 0.1, 0.6 ] ];
 
-export function createStarGlass( { halo = null, rings = null, ribs = 0, foot = 22 } = {} ) {
+// position: the fragment in the room's own frame (temple/roomkit.js roomFrame; default the world's).
+export function createStarGlass( { halo = null, rings = null, ribs = 0, foot = 22, position = positionWorld } = {} ) {
 
 	const material = new THREE.MeshPhysicalNodeMaterial();
 	material.name = 'aventurine glass';
-	const N = normalWorldGeometry, toEye = normalize( cameraPosition.sub( positionWorld ) );
+	const N = normalWorldGeometry, toEye = normalize( cameraPosition.sub( positionWorld ) ); // a difference: the same in any frame
 	// Into the glass along the view ray (bent a little towards the normal,
 	// as glass does), `depth` metres under the surface.
 	const cosine = max( N.dot( toEye ), 0.25 );
 	const into = normalize( toEye.negate().sub( N.mul( 0.45 ) ) );
-	const under = ( depth ) => positionWorld.add( into.mul( float( depth ).div( cosine ) ) );
+	const under = ( depth ) => position.add( into.mul( float( depth ).div( cosine ) ) );
 
 	const gold = vec3( 1.0, 0.78, 0.38 ), mica = vec3( 0.75, 0.88, 1.0 );
 	let stars = vec3( 0 );
@@ -58,7 +59,7 @@ export function createStarGlass( { halo = null, rings = null, ribs = 0, foot = 2
 	} );
 
 	// The body: blue, deeper at the crown, with clouds seen 30 cm inside.
-	const up = smoothstep( float( foot ), float( foot * 2 ), positionWorld.y );
+	const up = smoothstep( float( foot ), float( foot * 2 ), position.y );
 	const cloud = mx_noise_float( under( 0.3 ).mul( 0.35 ) ).mul( 0.5 ).add( 0.5 );
 	const body = mix( vec3( 0.03, 0.08, 0.3 ), vec3( 0.008, 0.015, 0.09 ), up ).mul( cloud.mul( 0.8 ).add( 0.6 ) );
 	// A gold ring round each oculus, set on the surface.
@@ -66,9 +67,9 @@ export function createStarGlass( { halo = null, rings = null, ribs = 0, foot = 2
 	// Gilded ribs up the dome, one between each pair of roses, and a band at its foot.
 	if ( ribs > 0 ) {
 
-		const turn = atan( positionWorld.x, positionWorld.z ).div( 2 * Math.PI ).mul( ribs ).add( 0.5 ).fract().sub( 0.5 ).abs(); // 0 on a rib
-		const across = turn.mul( positionWorld.xz.length().mul( 2 * Math.PI / ribs ) ); // metres
-		ring = max( ring, max( step( across, 0.11 ), step( positionWorld.y, foot + 0.5 ) ) );
+		const turn = atan( position.x, position.z ).div( 2 * Math.PI ).mul( ribs ).add( 0.5 ).fract().sub( 0.5 ).abs(); // 0 on a rib
+		const across = turn.mul( position.xz.length().mul( 2 * Math.PI / ribs ) ); // metres
+		ring = max( ring, max( step( across, 0.11 ), step( position.y, foot + 0.5 ) ) );
 
 	}
 

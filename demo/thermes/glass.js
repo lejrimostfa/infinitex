@@ -24,7 +24,8 @@ const PALETTE = [ [ 0.9, 0.26, 0.24 ], [ 0.22, 0.42, 0.9 ], [ 0.98, 0.72, 0.3 ],
 // the full glow a disc is a white blot under the bloom: its pattern only shows held down this far.
 const SEEN = 0.055; // `seen`: 1 while the reflection probe is taken, so the gold and the pool still mirror the full glow
 
-export function createStainedGlass( { rho, centre, holes, open = 1.5 } ) {
+// position: the fragment in the room's own frame (temple/roomkit.js roomFrame; default the world's).
+export function createStainedGlass( { rho, centre, holes, open = 1.5, position = positionWorld } ) {
 
 	const glow = uniform( 8 ), seen = uniform( SEEN ); // the discs' brightness, against a sunlit wall at about 1
 
@@ -169,7 +170,7 @@ export function createStainedGlass( { rho, centre, holes, open = 1.5 } ) {
 	// Backlit by the sky: several times brighter than the plaster round it, or
 	// the glass reads as dark paint on the ceiling. A little white is let
 	// through, as real glass does, so the deep colours glow instead of going black.
-	material.colorNode = tint( C, normalize( positionWorld.sub( C ) ) ).mul( glow ).add( glow.mul( 0.07 ) ).mul( seen );
+	material.colorNode = tint( C, normalize( position.sub( C ) ) ).mul( glow ).add( glow.mul( 0.07 ) ).mul( seen );
 	// It gives its own light: no ambient occlusion on it. (An unlit material still takes the screen's AO, which is
 	// one frame late: on a turning camera the glass flashed white and its dark print trailed behind it.)
 	material.lights = false;

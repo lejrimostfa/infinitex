@@ -14,7 +14,8 @@ import { attribute, cameraPosition, cos, exp, float, hash, instanceIndex, max, s
 import { HALL } from './building.js';
 import { fromWhale, time, whaleU } from './tank.js';
 
-export function createWake( { group, from, to, floor, level, snow = 9000, bubbles = 500 } ) {
+// eye: the camera in the room's own frame (temple/roomkit.js roomFrame; default the world's): the specks are placed in it.
+export function createWake( { group, from, to, floor, level, snow = 9000, bubbles = 500, eye = cameraPosition } ) {
 
 	const R = HALL.R;
 	// The snow.
@@ -30,7 +31,7 @@ export function createWake( { group, from, to, floor, level, snow = 9000, bubble
 		const place = rest.add( off.div( d.max( 0.01 ) ).mul( near.mul( 4.5 ) ) ).add( whaleU.dir.mul( near.mul( near ).mul( 5 ) ) ).toVar();
 		const material = new THREE.SpriteNodeMaterial( { alphaTest: 0.5 } );
 		material.positionNode = place;
-		const size = h( 4 ).mul( 0.03 ).add( 0.018 ), pixel = place.sub( cameraPosition ).length().mul( 0.0012 );
+		const size = h( 4 ).mul( 0.03 ).add( 0.018 ), pixel = place.sub( eye ).length().mul( 0.0012 );
 		material.scaleNode = max( size, pixel );
 		const far = place.xz.length().sub( R ).mul( 0.07 ).negate();
 		// Brighter where the whale stirs it up.
@@ -51,7 +52,7 @@ export function createWake( { group, from, to, floor, level, snow = 9000, bubble
 	const material = new THREE.SpriteNodeMaterial( { alphaTest: 0.5 } );
 	const p = attribute( 'at', 'vec4' );
 	material.positionNode = p.xyz;
-	material.scaleNode = max( p.w, p.xyz.sub( cameraPosition ).length().mul( 0.0012 ) );
+	material.scaleNode = max( p.w, p.xyz.sub( eye ).length().mul( 0.0012 ) );
 	// A bubble: a bright rim and a highlight.
 	const q = uv().sub( 0.5 ).mul( 2 ), rr = q.length();
 	material.colorNode = vec3( 0.35, 0.62, 0.7 ).mul( smoothstep( float( 0.55 ), float( 0.95 ), rr ).mul( 0.9 ).add( 0.25 ) ).mul( exp( p.xz.length().sub( R ).mul( - 0.05 ) ) );

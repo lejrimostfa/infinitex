@@ -13,7 +13,8 @@ import { abs, atan, cos, float, floor, fwidth, max, min, mix, mx_cell_noise_floa
 export const VAULT_ALBEDO = [ 0.06, 0.09, 0.22 ];
 const T = 0.02;
 
-export function createVault( { halo = null, rings = null } = {} ) {
+// position: the fragment in the room's own frame (temple/roomkit.js roomFrame; default the world's).
+export function createVault( { halo = null, rings = null, position = positionWorld } = {} ) {
 
 	const material = new THREE.MeshPhysicalNodeMaterial();
 	material.name = 'vault mosaic';
@@ -31,7 +32,7 @@ export function createVault( { halo = null, rings = null } = {} ) {
 	const gold = max( star, ring ).toVar();
 
 	// Lapis, lighter low down, each tessera its own shade.
-	const up = smoothstep( float( 9 ), float( 20 ), positionWorld.y );
+	const up = smoothstep( float( 9 ), float( 20 ), position.y );
 	const lapis = mix( vec3( 0.06, 0.14, 0.42 ), vec3( 0.015, 0.03, 0.14 ), up ).mul( h.mul( 0.5 ).add( 0.75 ) );
 	const tessera = mix( lapis, vec3( 1.0, 0.76, 0.33 ).mul( h2.mul( 0.3 ).add( 0.8 ) ), gold );
 

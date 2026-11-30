@@ -57,7 +57,8 @@ function rayGeometry( span ) {
 
 }
 
-export function createSealife( { group, tankMaterial, time, centre, floorAt, spans, whale, arc } ) {
+// position: the fragment in the room's own frame (temple/roomkit.js roomFrame; default the world's).
+export function createSealife( { group, tankMaterial, time, centre, floorAt, spans, whale, arc, position = positionWorld } ) {
 
 	const glass = arc; // { from, to, R }: the window's arc of the hall's wall
 
@@ -222,7 +223,7 @@ export function createSealife( { group, tankMaterial, time, centre, floorAt, spa
 		for ( let i = 0; i < P.count; i ++ ) { v.fromBufferAttribute( P, i ); v.multiplyScalar( 1 + 0.16 * Math.sin( v.x * 5 ) * Math.sin( v.y * 4 + 1 ) + 0.1 * Math.sin( v.z * 9 ) ); P.setXYZ( i, v.x, Math.max( - 0.2, v.y ) * 0.7, v.z ); }
 		head.computeVertexNormals();
 		const pick = hash( id.add( 31 ) ), warm = vec3( 0.85, 0.3, 0.32 ).mix( vec3( 0.95, 0.6, 0.2 ), smoothstep( float( 0.25 ), float( 0.3 ), pick ) ).mix( vec3( 0.55, 0.3, 0.75 ), smoothstep( float( 0.55 ), float( 0.6 ), pick ) ).mix( vec3( 0.85, 0.8, 0.35 ), smoothstep( float( 0.8 ), float( 0.85 ), pick ) );
-		const coral = tankMaterial( warm.mul( mx_worley_noise_float( positionWorld.mul( 7 ) ).mul( 0.7 ).add( 0.45 ) ), { caustics: 1.2, shadowed: true, colour: 1 } );
+		const coral = tankMaterial( warm.mul( mx_worley_noise_float( position.mul( 7 ) ).mul( 0.7 ).add( 0.45 ) ), { caustics: 1.2, shadowed: true, colour: 1 } );
 		const CORAL = 320, reef = new THREE.InstancedMesh( head, coral, CORAL );
 		reef.frustumCulled = false;
 		for ( let i = 0; i < CORAL; i ++ ) { spot( 1.2, 16 ); const sz = 0.35 + rnd() * rnd() * 1.5; m4.compose( here, q.setFromEuler( e.set( 0, rnd() * 6.28, 0 ) ), one.set( sz * ( 0.8 + rnd() * 0.5 ), sz * ( 0.6 + rnd() * 0.8 ), sz ) ); reef.setMatrixAt( i, m4 ); }
