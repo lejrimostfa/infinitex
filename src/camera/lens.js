@@ -56,7 +56,7 @@ const smooth = ( a, b, x ) => { const k = THREE.MathUtils.clamp( ( x - a ) / ( b
 // A critically damped spring, stable at any frame time. s: { x, v }, the
 // value and its speed; x null takes the target at once. time: about how
 // long the move lasts (it is within 1 % of the target after 1.7 times that).
-function damp( s, to, time, dt ) {
+export function damp( s, to, time, dt ) {
 
 	if ( s.x === null ) { s.x = to; s.v = 0; return s.x; }
 	const w = 2 / time, x = w * dt, e = 1 / ( 1 + x + 0.48 * x * x + 0.235 * x * x * x );

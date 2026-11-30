@@ -96,3 +96,7 @@ Generated models and images, in `demo/assets/thermes/` and `demo/assets/gallery/
 - Both rooms' light was baked again for these changes (tests/bake_export.mjs); tests/bake_stored.mjs passes.
 
 The living room (demo/roomMatters.js `BY_MESH`) lays its floor in herringbone oak and quilts the armchair's seat and back in its cognac leather. The paper beach is unchanged: its props are folded for real (geometry and painted shading), so the folds of the paper matter would draw creases that are not there.
+
+## Natural zoom on the works (2026-11-30)
+
+Stop in front of a statue, a painting or a slab of the mineral cabinet and look at it: after half a second the camera narrows its field until the work fills most of the picture. Walk or look away and it widens back. The mouse turns slower while zoomed. Code in `src/camera/gaze.js`, targets in `thermes/statues.js` (`statueTargets`), `thermes/paintings.js` (`paintingTargets`) and `temple/showcase.js` (`targets`). `?nozoom` turns it off. Measured in temple.html: the nereid from 13 m goes from 62 to 22 degrees in about 2 s, a slab from 2.4 m from 50 to 24 degrees.

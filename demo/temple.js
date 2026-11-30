@@ -77,6 +77,7 @@ const FOV = { baths: baths.api.camera.fov, gallery: gallery.api.camera.fov };
 function lens( w, s ) {
 
 	const k = s === null ? ( w === baths ? 0 : 1 ) : Math.min( 1, Math.max( 0, ( s - 8 ) / ( here.length - 16 ) ) ), e = k * k * ( 3 - 2 * k ), fov = FOV.baths + ( FOV.gallery - FOV.baths ) * e;
+	if ( w.api.gaze ) { if ( Math.abs( w.api.gaze.ownFov - fov ) > 1e-3 ) w.api.gaze.ownFov = fov; return; } // its natural zoom narrows from there (src/camera/gaze.js)
 	if ( Math.abs( w.api.camera.fov - fov ) > 1e-3 ) { w.api.camera.fov = fov; w.api.camera.updateProjectionMatrix(); }
 
 }

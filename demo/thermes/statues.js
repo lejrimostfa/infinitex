@@ -10,6 +10,7 @@
 // texture, and they are baked with the building. Each copy has its own geometry: the bake writes the record
 // of each vertex into it.
 //
+// statueTargets(): where the gaze settles, one per figure (src/camera/gaze.js).
 // Event bus: none.
 
 import * as THREE from 'three/webgpu';
@@ -21,6 +22,17 @@ const SETS = [
 	{ file: 'thermes_nereid_01.glb', height: 3.8, drum: 0.8, at: STATUE_BAYS.nereid, r: HALL.R + 1.5 },
 	{ file: 'thermes_dolphins_01.glb', height: 3.2, drum: 0.9, at: STATUE_BAYS.dolphins, r: HALL.R + 1.5 },
 ];
+
+// Where the visitor's gaze settles (src/camera/gaze.js): each figure, not its drum.
+export function statueTargets() {
+
+	return SETS.flatMap( ( set ) => set.at.map( ( deg ) => ( {
+		name: set.file.replace( /^thermes_|_01\.glb$/g, '' ),
+		center: new THREE.Vector3( set.r * Math.sin( deg * DEG ), set.drum + set.height / 2, set.r * Math.cos( deg * DEG ) ),
+		radius: set.height / 2,
+	} ) ) );
+
+}
 
 // The models of demo/assets/thermes, resolved by Vite (dev and build).
 const FILES = import.meta.glob( '../assets/thermes/*.glb', { query: '?url', import: 'default', eager: true } );

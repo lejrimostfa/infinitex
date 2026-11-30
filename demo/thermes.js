@@ -39,7 +39,7 @@ import { createVertexBake } from '../src/bake/vertexbake.js';
 import { fetchBake } from '../src/bake/stored.js';
 import { buildBaths, HALL, NICHES, oculi, STATUE_BAYS } from './thermes/building.js';
 import { caustic, createTank } from './thermes/tank.js';
-import { createPaintings } from './thermes/paintings.js';
+import { createPaintings, paintingTargets } from './thermes/paintings.js';
 import { createMobile } from './thermes/mobile.js';
 import { addBench, along as pathAt, closeUp } from './bench.js';
 import { createProbe } from './thermes/probe.js';
@@ -49,7 +49,8 @@ import { createBenches } from './temple/bench.js';
 import { createBeams } from './thermes/beams.js';
 import { createDust } from './thermes/dust.js';
 import { createSceneDepth } from './thermes/occlusion.js';
-import { createStatues } from './thermes/statues.js';
+import { createStatues, statueTargets } from './thermes/statues.js';
+import { createGaze } from '../src/camera/gaze.js';
 import { createPane } from './thermes/pane.js';
 import { createFps, FPS_LENS, POSTS, stand } from './thermes/fps.js';
 import { createMist, createSplash, rippled, streamMaterial } from './thermes/fountain.js';
@@ -434,6 +435,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 	};
 
 	let fps = null; // the first-person walk, made once the kit exists
+	let gaze = null; // its natural zoom
 	let touring = false; // the close-up tour holds the camera: the walk lets go
 	function view( name ) {
 
@@ -469,6 +471,8 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		controls.enabled = false;
 		fps = createFps( { camera, controls, dom: input ?? renderer.domElement, keep: ( p ) => { if ( ! extra?.keep( p ) ) { stand( p ); benches.keep( p ); } return p; }, feel: params.has( 'steady' ) || matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 0 : + ( params.get( 'gait' ) ?? 1 ) } );
 		view( params.get( 'view' ) ?? 'hall' );
+		// The natural zoom on a statue or a painting the visitor stops to look at (src/camera/gaze.js). ?nozoom: none.
+		if ( ! params.has( 'nozoom' ) ) gaze = createGaze( { camera, lens, macro: kit.options.macro, collider: kit.collider, targets: [ ...( params.has( 'nostatues' ) ? [] : statueTargets() ), ...( params.has( 'nopaintings' ) ? [] : paintingTargets() ) ] } );
 
 	}
 
@@ -560,6 +564,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		tank?.update( clock, params.has( 'still' ) ? 0 : dt, camera.position );
 		vehicle?.update( dt, clock ); // while flown it moves the camera
 		if ( fps ) { fps.enabled = ! vehicle?.active && ! touring && live.walk; fps.update( dt ); }
+		if ( gaze ) { gaze.enabled = fps.enabled; gaze.update( dt ); fps.turnScale = gaze.share(); }
 		kit.update( dt, { move: ! fps && ! vehicle?.active, dist: vehicle?.active ? () => camera.position.distanceTo( controls.target ) : null } );
 		stats.beginFrame();
 		renderer.setRenderTarget( null );
@@ -602,7 +607,7 @@ export async function createBaths( { params = new URLSearchParams( location.sear
 		end() { touring = false; view( 'hall' ); },
 		pose( t ) { closeUp( camera, controls, NEAR, t ); },
 	} );
-	const api = { live, THREE, fps, bench, tour, vehicle, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
+	const api = { live, THREE, fps, gaze, bench, tour, vehicle, probe, tank, renderer, scene, camera, controls, kit, lens, post, bake, view, matters: made, HALL, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) && ! params.has( 'light' ) };
 	Object.defineProperty( api, 'beeLight', { get: () => beeAmbient?.ambient ?? null } ); // the bee's baked ambient, for checks
 	if ( shell ) window.__ix = api;
 	// `ready` turns true once the light is baked and the reflections are taken:

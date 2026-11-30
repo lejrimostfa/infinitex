@@ -31,6 +31,7 @@ import { fetchBake } from '../src/bake/stored.js';
 import { PRESETS, cleaned } from './thermes/matters.js';
 import { createBenches } from './temple/bench.js';
 import { createShowcase } from './temple/showcase.js';
+import { createGaze } from '../src/camera/gaze.js';
 import { createProbe } from './thermes/probe.js';
 import { createFps, FPS_LENS } from './thermes/fps.js';
 import { lighter } from './thermes/lighter.js';
@@ -407,6 +408,8 @@ export async function createGallery( { params = new URLSearchParams( location.se
 	let fps = null;
 	function view( name ) { const v = VIEWS[ name ] ?? VIEWS.steps; if ( fps ) { along = - 1; if ( v.pos[ 1 ] > 3 ) { along = 1e3; let best = 1e9; RP.forEach( ( q, k ) => { const d = q.distanceTo( new THREE.Vector3( v.pos[ 0 ], v.pos[ 1 ] - 1.7, v.pos[ 2 ] ) ); if ( d < best ) { best = d; along = RL[ k ]; flightOn = Math.min( k, RP.length - 2 ); held = false; } } ); } eyeFloor = along >= 0 ? v.pos[ 1 ] - 1.7 : floorAt( v.pos[ 0 ], v.pos[ 2 ] ); rampY = eyeFloor; fps.look( v.pos, v.look ); } else { camera.position.set( ...v.pos ); controls.target.set( ...v.look ); } }
 	if ( ! params.has( 'orbit' ) ) { controls.enabled = false; fps = createFps( { camera, controls, dom: input ?? renderer.domElement, keep, floorAt: smoothFloor, feel: params.has( 'steady' ) || matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 0 : + ( params.get( 'gait' ) ?? 1 ) } ); }
+	// The natural zoom on a slab of the cabinet the visitor stops to look at (src/camera/gaze.js). ?nozoom: none.
+	const gaze = fps && ! params.has( 'nozoom' ) ? createGaze( { camera, lens: kit.lens, macro: kit.options.macro, collider: kit.collider, targets: showcase.targets } ) : null;
 	view( params.get( 'view' ) ?? 'steps' );
 
 	// The warm-up only queues its work: the GPU compiles the shaders after it. The page is ready when the
@@ -455,6 +458,7 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		clockU.value = clock;
 		setTime( clock );
 		if ( fps ) { fps.enabled = live.walk && ! touring; fps.update( dt ); }
+		if ( gaze ) { gaze.enabled = fps.enabled; gaze.update( dt ); fps.turnScale = gaze.share(); }
 		kit.update( dt, { move: ! fps } );
 		stats.beginFrame();
 		renderer.setRenderTarget( null );
@@ -496,7 +500,7 @@ export async function createGallery( { params = new URLSearchParams( location.se
 		pose( t ) { closeUp( camera, controls, NEAR, t ); },
 	} );
 	void basinK; void APSE; void normalWorld; void float; void kitLens; void halfAt; void H;
-	const api = { live, THREE, fps, bench, tour, probe, renderer, scene, camera, controls, kit, post, bake, view, matters: made, ROOM, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) };
+	const api = { live, THREE, fps, gaze, bench, tour, probe, renderer, scene, camera, controls, kit, post, bake, view, matters: made, ROOM, setTime: ( t ) => { clock = t; }, ready: params.has( 'nobake' ) };
 	if ( shell ) window.__ix = api;
 	return api;
 

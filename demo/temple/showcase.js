@@ -9,9 +9,11 @@
 //   parts   { showPlinth, show_<stone>... }: geometries in the room's frame
 //   use     the matter of each part (thermes/matters.js keys)
 //   keep( p )   moves a walker (x, z) out of the plinths
+//   targets     where the gaze settles, one per slab (src/camera/gaze.js)
 //
 // Event bus: none.
 
+import { Vector3 } from 'three/webgpu';
 import { roundedSlab } from '../../src/tools/unfoldCoords.js';
 import { merge } from '../thermes/building.js';
 
@@ -37,6 +39,8 @@ export function createShowcase( { x = - 11.2, zs = [ - 7.5, - 4.5, - 1.5, 1.5, 4
 	const R = PLINTH.w / 2 + 0.35;
 	return {
 		parts, use,
+		// Where the visitor's gaze settles (src/camera/gaze.js): each slab.
+		targets: stones.map( ( stone, i ) => ( { name: stone, center: new Vector3( x, PLINTH.h + 0.09, zs[ i ] ), radius: 0.38 } ) ),
 		keep( p ) {
 
 			for ( const z of zs ) {

@@ -8,6 +8,7 @@ export { createCameraStage, applyCameraSettings, RENDERER_OPTIONS, CAMERA_SETTIN
 export { createWalk } from './walk.js';
 export { createCollider } from './collide.js';
 export { createLens } from './lens.js';
+export { createGaze } from './gaze.js';
 export { createAdaptiveResolution } from './adaptive.js';
 export { createPost } from './post.js';
 export { createDofPipeline, withDof, followLens } from './dof.js';
