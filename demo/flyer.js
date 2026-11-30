@@ -7,7 +7,8 @@
 //             arrows forward, back and turn, Shift the next top speed
 //             (slow, medium, fast), V boards or leaves. The nose keeps
 //             its angle when the key is released.
-//   mouse     captured on boarding: it turns the vehicle and sets its nose,
+//   mouse     captured on boarding: it turns the view at once (the camera
+//             behind), and the body turns to face it with a lag (TURN_LAG),
 //             the left button flies forward, the right one back
 //   hover     no move key: the speed eases to zero and the vehicle hangs
 //             in place (a mosquito, a bee, a helicopter all can)
@@ -61,6 +62,7 @@ export const FLYER_DEFAULTS = Object.freeze( {
 export const BEE_FLIGHT = Object.freeze( { name: 'bee', maxSpeed: 0.15, minSpeed: 0.003, near: 1.5, turnRate: 2, chase: 0.04, chaseMin: 0.01, chaseMax: 0.8, sway: 1 } );
 
 const MOUSE = 0.0022; // radians a pixel, as the walk (thermes/fps.js)
+const TURN_LAG = 0.25; // s: how long the body takes to turn most of the way to where the visitor looks
 
 export function createFlyer( { vehicle, camera, controls, dom, collider = null, home, options = {} } ) {
 
@@ -69,6 +71,9 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 	const emit = ( type, extra = {} ) => bus.dispatchEvent( new CustomEvent( type, { detail: { name: o.name, ...extra } } ) );
 	const { group } = vehicle;
 	const pos = home.clone(), vel = new THREE.Vector3();
+	// view: where the visitor looks (the mouse, the turn keys), the camera's at once. The flight goes
+	// that way; the body turns toward it with a lag (TURN_LAG), as a living thing would.
+	let viewYaw = 0, viewAim = 0;
 	let yaw = 0, aim = 0, pitch = 0, roll = 0, active = false, gear = 1, calm = 1, reach = 0; // aim: the nose angle the keys set, radians up; gear: the top speed, medium to start
 
 	// The kit's BVH collider (collide.js), set here or later by app.js.
@@ -92,6 +97,7 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 
 		if ( active || ( bus.canBoard && ! bus.canBoard() ) ) return;
 		active = true;
+		viewYaw = yaw; viewAim = aim; // the view starts behind the body
 		input.clear();
 		input.capture(); // the mouse aims at once, no click needed
 		chase.reset();
@@ -121,10 +127,15 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 
 		const { throttle, strafe, lift, turn, nose, look } = input.read();
 		// The captured mouse aims as the walk's does: right turns right, down dips the nose.
-		yaw += turn * o.turnRate * dt - look.x * MOUSE;
-		aim = THREE.MathUtils.clamp( aim + nose * o.pitchRate * dt - look.y * MOUSE, - o.maxPitch, o.maxPitch );
-		fwd.set( Math.sin( yaw ) * Math.cos( aim ), Math.sin( aim ), Math.cos( yaw ) * Math.cos( aim ) ); // where the nose points
-		side.set( - Math.cos( yaw ), 0, Math.sin( yaw ) ); // the vehicle's right, level
+		viewYaw += turn * o.turnRate * dt - look.x * MOUSE;
+		viewAim = THREE.MathUtils.clamp( viewAim + nose * o.pitchRate * dt - look.y * MOUSE, - o.maxPitch, o.maxPitch );
+		// The body follows the view, solved over the frame so the lag does not depend on the frame time.
+		const follow = 1 - Math.exp( - dt / TURN_LAG );
+		yaw += Math.atan2( Math.sin( viewYaw - yaw ), Math.cos( viewYaw - yaw ) ) * follow;
+		aim += ( viewAim - aim ) * follow;
+		// Forward goes where the visitor looks (Z flies toward the view), the body catching up.
+		fwd.set( Math.sin( viewYaw ) * Math.cos( viewAim ), Math.sin( viewAim ), Math.cos( viewYaw ) * Math.cos( viewAim ) );
+		side.set( - Math.cos( viewYaw ), 0, Math.sin( viewYaw ) ); // the view's right, level
 
 		// The wanted move, then its speed: the room ahead sets the top speed,
 		// as the walk does; the gear (Shift) scales it.
@@ -197,7 +208,7 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 		if ( active ) {
 
 			flight = fly( dt );
-			chase.follow( dt, pos, yaw, aim, vel.lengthSq() > 1e-6 );
+			chase.follow( dt, pos, viewYaw, viewAim, vel.lengthSq() > 1e-6 ); // the camera looks where the visitor does
 
 		} else { pos.copy( home ); reach = 0; }
 
@@ -237,8 +248,10 @@ export function createFlyer( { vehicle, camera, controls, dom, collider = null, 
 	bus.model = vehicle;
 	Object.defineProperty( bus, 'active', { get: () => active } );
 	Object.defineProperty( bus, 'position', { get: () => pos } );
-	Object.defineProperty( bus, 'yaw', { get: () => yaw, set: ( v ) => { yaw = v; } } );
-	Object.defineProperty( bus, 'aim', { get: () => aim, set: ( v ) => { aim = v; } } );
+	// Setting the heading or the nose sets the view too (a page turning its vehicle, a film).
+	Object.defineProperty( bus, 'yaw', { get: () => yaw, set: ( v ) => { yaw = viewYaw = v; } } );
+	Object.defineProperty( bus, 'aim', { get: () => aim, set: ( v ) => { aim = viewAim = v; } } );
+	Object.defineProperty( bus, 'view', { get: () => ( { yaw: viewYaw, aim: viewAim } ) } );
 	return bus;
 
 }
