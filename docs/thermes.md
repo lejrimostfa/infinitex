@@ -4,7 +4,7 @@ Two demo pages of infinitex, built by code and lit by the vertex bake (`src/bake
 
 State on 2026-11-28. This file replaces the plan of 2026-11-27, which described a smaller hall.
 
-## The baths (`thermes.html`, `demo/thermes.js`, `demo/thermes/`)
+## The baths (`thermes.html`, `demo/thermes.js`, `demo/thermes/room.js`, `demo/thermes/`)
 
 | Part | Size | Notes |
 |---|---|---|
@@ -23,7 +23,7 @@ State on 2026-11-28. This file replaces the plan of 2026-11-27, which described 
 - Walk it like a first-person game. V boards a bee.
 - The walker has a body (`demo/thermes/gait.js`): it takes a tenth of a second to start and stop, the head rises and sways with each step, each heel that lands shakes it, it leans into a side step, and the aim drifts as a camera held in the hand does. `?steady` switches it off (so does the system's reduced motion setting), `?gait=1.5` makes it heavier. A film or a benchmark that poses the camera gets none of it. Event `footstep` on window.
 
-## The gallery (`gallery.html`, `demo/gallery.js`, `demo/gallery/room.js`)
+## The gallery (`gallery.html`, `demo/gallery.js`, `demo/gallery/world.js`, `demo/gallery/room.js`)
 
 | Part | Size | Notes |
 |---|---|---|
@@ -53,6 +53,28 @@ The temple does not bake its light on each visit: it loads it. `node tests/bake_
 - `node tests/bake_stored.mjs` fails when a file was refused: run it after touching the rooms, and export again if it fails.
 - Each export adds the files' size to the git history: export when the rooms change, not on every commit.
 - `?livebake` bakes on the visitor's GPU as before. The rooms alone (`thermes.html`, `gallery.html`) always bake live.
+
+## Room builders (a room in a game's scene)
+
+Each room is built by a function that makes its content only: no renderer of its own, no page, no walk, no loop. The pages (`thermes.js`, `gallery.js`, and so `temple.js`) are the stage, the kit, the walk, the bee, the benchmarks and the loop around it. A game uses the builders with its own renderer, post, walk and loop.
+
+```js
+const room = await buildBathsRoom( { renderer, params, extra, stored, prepare, origin } );   // demo/thermes/room.js
+const room = await buildGalleryRoom( { renderer, params, extra, stored, prepare, origin } ); // demo/gallery/world.js
+scene.add( room.group );            // everything of the room, its lights and their targets included
+// apply room.look: { exposure, fov, far, backgroundNode, fog, grade } (grade: for createPost, null with ?nograde)
+room.onLit = () => { /* warm up from room.warm, then settle */ };
+// each frame, before the walk and the render:
+room.frame( clock, dt, camera, scene ); // false: room.live.draw is off
+```
+
+- `params` keeps the pages' flags (`?nobake`, `?noprobe`, `?nostatues`, `?clean`, `?livebake`, ...); a game passes none.
+- `extra`: the corridor (`demo/temple/corridor.js`), built in the room's own frame. `stored`: the URL of the room's `.ixbake`.
+- `origin`: where the room stands in the world (the game puts the gallery at `GALLERY_AT`). The room is built and its light keyed at its own origin (the key hashes the vertices as `src/bake/records.js` reads them, by `matrixWorld`), then its group is moved there. Its shaders read the room's own positions (`roomFrame` in `demo/temple/roomkit.js`: `positionWorld` minus the origin, the camera likewise). The probe's box, the views (`room.views`), the warm-up points (`room.warm`), the walk's rules (`room.keep`, `room.floorAt`, `room.place`) are in the world.
+- `prepare( mesh, { name, kind } )`: called once for each mesh, after the bake has read the meshes and before the bake's light and the probe are given. It may give the mesh a material of its own. The builder then gives the bake, the probe and the lights to the materials the meshes really carry. A copy made with `material.clone()` drops what infinitex keeps as the material's own functions (its micro shadows, its slope light): copy with `cloneMatter` (`demo/temple/roomkit.js`). Kinds: `part`, `corridor`, `statue`, `painting`, `pane`, `tank`, `water`, `basin`, `glass`, `air`, `mobile`, `fountain`, `sculpture`, `projector`.
+- `room.live`: `{ bake, draw, onFrame }`. `bake` false holds the bake; `draw` false skips what moves; `onFrame( dt )` runs after the probe, before the bake's step. `room.lit` turns true and `room.whenLit` resolves when the light is in and the probe is taken.
+- The probe draws the scene the group is in. A game that shows one room at a time shows that room alone while it is lit.
+- `rooms.html` (`demo/rooms.js`) is a game's use of them, minus the game: one renderer, both rooms, the gallery at `GALLERY_AT`. `node tests/rooms_check.mjs` checks that the gallery draws the same there as at the origin, and that a hook that copies every material changes nothing.
 
 ## Benchmark
 

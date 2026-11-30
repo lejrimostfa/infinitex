@@ -132,10 +132,11 @@ export function buildFountain( poolDepth ) {
 //   foam    a white band on the landing line, boiling, and streaks of it
 //           that the rings carry outwards and that fade
 //   swell   a slow movement that never quite stops, far from the fountain
-// `ring`: { radius, lobes } of the landing line, round the y axis.
-export function ripples( ring ) {
+// `ring`: { radius, lobes } of the landing line, round the y axis. `position`: the fragment in the
+// room's own frame (temple/roomkit.js roomFrame; default the world's).
+export function ripples( ring, position = positionWorld ) {
 
-	const p = positionWorld.xz, t = ixTime;
+	const p = position.xz, t = ixTime;
 	const r = p.length().max( 0.02 ), out = p.div( r ), turn = atan( p.x, p.y ).mul( ring.lobes );
 	const tip = cos( turn ).mul( 0.5 ).add( 0.5 ); // 1 under a lobe's tip
 	const d = r.sub( float( ring.radius ).mul( cos( turn ).mul( 0.068 ).add( 1 ) ) ); // metres outside the landing line
@@ -156,9 +157,9 @@ export function ripples( ring ) {
 }
 
 // Puts the ripples and the foam on a water material (a level surface).
-export function rippled( material, ring ) {
+export function rippled( material, ring, position = positionWorld ) {
 
-	const { slope, foam } = ripples( ring );
+	const { slope, foam } = ripples( ring, position );
 	material.normalNode = transformNormalToView( vec3( slope.x.negate(), 1, slope.y.negate() ).normalize() );
 	material.colorNode = mix( material.colorNode ?? vec3( 0.01, 0.03, 0.03 ), vec3( 0.72, 0.8, 0.8 ), foam );
 	material.opacityNode = mix( float( material.opacity ), float( 0.96 ), foam );
