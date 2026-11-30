@@ -545,8 +545,10 @@ export function createVertexBake( renderer, { meshes, occluders = [], sun = null
 		// indirect light, weighed by the albedo like any irradiance.
 		directional, direction,
 		applyTo( material ) { material.setupLightMap = () => new IrradianceNode( shaped ); material.needsUpdate = true; return material; },
-		// The records' light, for checks: Float32Array of R vec4.
-		async read( layer = 0 ) { return new Float32Array( await renderer.getArrayBufferAsync( layerOf( layer ).attr ) ); },
+		// The records' light (ambient.js, checks): Float32Array of R vec4. A stored bake's light is on the CPU
+		// (useStored copies it there), and onDone runs before its first upload: the GPU has no buffer for it
+		// yet, and reading it threw (the temple's bee got no light). A live bake's is on the GPU only.
+		async read( layer = 0 ) { const attr = layerOf( layer ).attr; return stats.stored ? new Float32Array( attr.array ) : new Float32Array( await renderer.getArrayBufferAsync( attr ) ); },
 		// The baked light per square metre of surface (RGB), for checks: it
 		// does not depend on how finely the meshes are cut.
 		async areaMean( layer = 0 ) {
