@@ -85,8 +85,21 @@ export function buildConcrete( p, fp, u ) {
 	const formH = hb.x.sub( 0.5 ).mul( 8e-4 ).add( grainW.mul( 3e-4 ) ).add( joint.mul( 1.2e-4 ) ).mul( u.formwork );
 
 	// Worn patches: the skin is gone, aggregate shows.
-	const wear = fbm( p, float( 0.08 ), fp, 4, 3 ).add( u.aggregate.mul( 0.7 ) ).sub( 0.35 );
-	const exposed = smoothstep( 0.47, 0.5, wear.add( fbm( p, float( 4e-3 ), fp, 3, 5 ).sub( 0.5 ).mul( 0.12 ) ) ).mul( step( 0.01, u.aggregate ) ).toVar();
+	// The patches are a noise over a threshold, and fbm() fades its octaves
+	// to their mean with distance. So the faded noise passed the threshold
+	// less and less: the patches shrank, then all stopped at a line about
+	// 5 m ahead on a floor. Now the faded noise is scaled back to the spread
+	// it has near (wearKeep), so a patch keeps its size and only loses its
+	// fine edge. Once its widest octave (8 cm) fades too, the mask goes to
+	// its mean cover (wearCover): the far floor keeps the tone of its patches.
+	let kept = float( 0 ), all = 0;
+	for ( let i = 0, amp = 0.5; i < 4; i ++, amp *= 0.5 ) { kept = kept.add( fadeIn( float( 0.08 / ( 1 << i ) ), fp, 1.0, 3.0 ).pow( 2 ).mul( amp * amp ) ); all += amp * amp; }
+	const wearKeep = kept.div( all ).sqrt().max( 0.3 );
+	const wearAt = u.aggregate.mul( 0.7 ).sub( 0.35 ); // the threshold is 0.485 - wearAt
+	const wear = fbm( p, float( 0.08 ), fp, 4, 3 ).sub( 0.5 ).div( wearKeep ).add( 0.5 ).add( wearAt );
+	const wearEdge = fp.div( 0.08 ).mul( 0.6 ).max( 0.03 ); // the edge is never under a pixel wide
+	const wearCover = smoothstep( 0.22, - 0.22, float( - 0.015 ).sub( wearAt ) ); // share of the noise over the threshold (its spread is 0.117)
+	const exposed = mix( wearCover, smoothstep( wearEdge.mul( - 0.5 ).add( 0.485 ), wearEdge.mul( 0.5 ).add( 0.485 ), wear.add( fbm( p, float( 4e-3 ), fp, 3, 5 ).sub( 0.5 ).mul( 0.12 ) ) ), fadeIn( float( 0.08 ), fp, 1.0, 3.0 ) ).mul( step( 0.01, u.aggregate ) ).toVar();
 
 	// Gravel: rounded stones cut flat, each its own rock and speckle.
 	const pw = p.add( vec2( valueNoise( p.div( A.mul( 0.7 ) ) ), valueNoise( p.div( A.mul( 0.7 ) ).add( 4.1 ) ) ).sub( 0.5 ).mul( A ).mul( 0.5 ) );
