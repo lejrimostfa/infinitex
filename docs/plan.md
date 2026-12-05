@@ -141,6 +141,7 @@ Rules:
 | 5 Authoring | schemas, prompt-to-preset CLI, photo stats, CMA-ES fit | a prompt gives a usable preset |
 | 6 Package | npm package, docs, public demo | install in a fresh three.js project in under 5 minutes |
 | 7 Tiny vehicles | one flyer per demo page, built in code from the library's own matters (`demo/flyer.js`, `demo/vehicles/`): a mosquito on Knit, a bee in Room, a toy helicopter in All matters, a toy submarine in Water. Then a touch joystick for phones | 2026-11-28: a new bee (Infinitex cuticle and veined wings, 14 000 hairs, jointed legs, hover drift) replaces the mosquito on Knit and in the Temple. Mosquito, toy helicopter, bee and toy submarine done 2026-11-16: Z / S set the nose angle, Space flies along it, hover with no key, stop at the body radius, 120 fps. Touch controls done the same day: a stick for the nose and the turn, held buttons for forward, back and faster (`demo/flytouch.js`). The 1 to 3 s freeze near the glass cubes is fixed (warmup.js) |
+| 8 Matter physics (idea) | Break, tear and friction that match the look. [morphoGen](https://github.com/jdirr/morphoGen) is the offline oracle: same microstructure as a family (Voronoi grains, fibres, woven textile, foams, granular), then its FE or FFT solvers (phase-field fracture, cohesive zones, damage, contact and friction). Results are baked into small JSON laws per preset: stress-strain curve, toughness, friction coefficient, crack path statistics. At runtime Infinitex only reads the laws: crack masks that follow the grain boundaries in TSL, tear lines along the knit, friction for `core/laying.js` joints and vehicles | one family (stone or knit) breaks along a crack pattern whose statistics match the morphoGen run, and its friction comes from the baked law |
 
 ## 6. Open checks before coding
 
@@ -148,3 +149,4 @@ Rules:
 - Whether Deliot and Belcour 2023 needs a LUT.
 - TSL `fwidth`, `dFdx`, `dFdy` and the `Loop` behaviour in r187, on both backends.
 - Licences of Infinigen, VLMaterial, Chermain and Deliot code. Reimplement from papers in any case.
+- morphoGen is GPL-3.0 and Infinitex is MIT. So morphoGen stays an external tool: never a dependency of the package, never copied code. Its output data (JSON laws, masks) is fine. Its mechanics are claimed by its docs, not yet tested here.
