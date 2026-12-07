@@ -19,7 +19,7 @@ import { vec2, vec3, float, floor, fract, clamp, smoothstep, mix, mod, abs, min,
 import { ixTime as time } from '../../core/clock.js';
 import { fadeIn } from '../../core/lod.js';
 import { valueNoise, wrapCoord } from '../../core/hash.js';
-import { picture } from './screen.js';
+import { shown } from './screen.js';
 
 export function buildCrt( p, fp, u ) {
 
@@ -28,8 +28,7 @@ export function buildCrt( p, fp, u ) {
 
 	// L0: one colour per video pixel, a palette of 6 levels per channel.
 	const cell = floor( p.div( L ) );
-	const q = fract( cell.add( 0.5 ).mul( L ).div( 0.3 ) );
-	const raw = picture( q, fp.max( L ).div( 0.3 ), t.mul( 0.25 ) );
+	const raw = shown( u, cell.add( 0.5 ).mul( L ), fp.max( L ).div( 0.3 ), t.mul( 0.25 ) );
 	const img = floor( raw.max( 0 ).pow( 1 / 2.2 ).mul( 6 ).add( 0.5 ) ).div( 6 ).pow( 2.2 );
 
 	// L1: the beam across the line, a Gaussian whose width grows with the
@@ -58,7 +57,7 @@ export function buildCrt( p, fp, u ) {
 	const grain = valueNoise( wrapCoord( p.div( 1.5e-5 ) ) ).sub( 0.5 ).mul( 0.5 ).mul( fadeIn( float( 1.5e-5 ), fp, 1.5, 4.0 ) );
 
 	// Glass: corners darker, a slow rolling band.
-	const qf = fract( p.div( 0.3 ) );
+	const qf = u.imageMap ? fract( p.div( u.imageSize ) ) : fract( p.div( 0.3 ) );
 	const edge = min( min( qf.x, float( 1 ).sub( qf.x ) ), min( qf.y, float( 1 ).sub( qf.y ) ) );
 	const vig = smoothstep( 0.0, 0.18, edge ).mul( 0.6 ).add( 0.4 );
 	const roll = sin( qf.y.add( t.mul( 0.08 ) ).mul( 6.2832 ) ).mul( 0.04 ).add( 1 );

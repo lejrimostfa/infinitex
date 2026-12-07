@@ -14,7 +14,7 @@
 // and the image itself is never sharper than a screen pixel or a view
 // pixel, whichever is larger.
 
-import { vec2, vec3, float, floor, fract, clamp, smoothstep, mix, mod, abs, max, min, step } from 'three/tsl';
+import { texture, vec2, vec3, float, floor, fract, clamp, smoothstep, mix, mod, abs, max, min, step } from 'three/tsl';
 import { ixTime as time } from '../../core/clock.js';
 import { fadeIn } from '../../core/lod.js';
 import { hash3, valueNoise, wrapCoord } from '../../core/hash.js';
@@ -60,13 +60,22 @@ export function picture( q, fq, t ) {
 
 }
 
+// What the screen shows at `centre` (metres): the picture handed in the
+// preset (image_map, stretched over image_m), or the built-in sunset.
+export function shown( u, centre, fq, t ) {
+
+	if ( u.imageMap ) return texture( u.imageMap, centre.div( u.imageSize ) ).rgb;
+	return picture( fract( centre.div( 0.3 ) ), fq, t );
+
+}
+
 export function buildScreen( p, fp, u ) {
 
 	const P = u.sizeM;
 	const fq = fp.max( P ).div( 0.3 );
 	const cell = floor( p.div( P ) );
 	const centre = cell.add( 0.5 ).mul( P );
-	const img = picture( fract( centre.div( 0.3 ) ), fq, time.mul( u.speed ).mul( 0.25 ) );
+	const img = shown( u, centre, fq, time.mul( u.speed ).mul( 0.25 ) );
 
 	// L2 subpixels: stripe index and the opening inside each stripe.
 	const f = fract( p.div( P ) );

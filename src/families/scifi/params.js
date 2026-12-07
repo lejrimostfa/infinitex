@@ -14,7 +14,7 @@
 // serve every mode (size_mm is a flake, a fire patch, a facet, a pixel or
 // a hex cell), so one slider set covers the family.
 
-import { Color } from 'three';
+import { Color, Vector2 } from 'three';
 import { uniform } from 'three/tsl';
 import { SURFACE_DEFAULTS, createSurfaceUniforms, applySurfacePreset } from '../../core/surface.js';
 
@@ -38,6 +38,8 @@ export const SCIFI_DEFAULTS = {
 	film_nm: [ 250, 650 ], // thin film thickness or birefringent retardation range
 	roughness: 0.3,
 	coat: 1, // clear coat on top
+	image_map: null, // screen, crt: your own picture (THREE.Texture) instead of the built-in sunset
+	image_m: [ 0.3, 0.3 ], // width and height of that picture on the surface, in metres
 	...SURFACE_DEFAULTS,
 };
 
@@ -58,7 +60,8 @@ export function createScifiUniforms() {
 
 	const c = () => uniform( new Color() );
 	return {
-		mode: 'carpaint', // read when the graph is built
+		mode: 'carpaint', imageMap: null, // read when the graph is built
+		imageSize: uniform( new Vector2( 0.3, 0.3 ) ),
 		seed: uniform( 1 ), angle: uniform( 0 ), sizeM: uniform( 5e-4 ), featureM: uniform( 1e-4 ),
 		color: c(), color2: c(), color3: c(), colorVar: uniform( 0.1 ),
 		amount: uniform( 0.6 ), relief: uniform( 1 ), glow: uniform( 1 ), speed: uniform( 1 ),
@@ -72,6 +75,8 @@ export function applyScifiPreset( u, preset ) {
 
 	const p = { ...SCIFI_DEFAULTS, ...preset };
 	u.mode = p.mode;
+	u.imageMap = p.image_map;
+	u.imageSize.value.set( p.image_m[ 0 ], p.image_m[ 1 ] );
 	const set = { seed: p.seed, colorVar: p.color_variation, amount: p.amount, relief: p.relief, glow: p.glow, speed: p.speed,
 		roughness: p.roughness, coat: p.coat };
 	for ( const k in set ) u[ k ].value = set[ k ];
