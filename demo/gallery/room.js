@@ -149,7 +149,7 @@ const PILASTER = [ [ - 0.52, 0 ], [ - 0.52, 0.2 ], [ - 0.4, 0.32 ], [ 0.4, 0.32 
 const BEAM = [ [ - 0.34, 0 ], [ - 0.34, - 0.26 ], [ - 0.24, - 0.38 ], [ 0.24, - 0.38 ], [ 0.34, - 0.26 ], [ 0.34, 0 ] ];
 
 // A square ring with its corners cut off, at half width h: u from 0 to 1 round it.
-const CUT = 0.14;
+export const CUT = 0.14; // of h, on each side of a corner
 const square = ( u, h ) => {
 
 	const c = h * CUT, P = [ [ h - c, - h ], [ h, - h + c ], [ h, h - c ], [ h - c, h ], [ - h + c, h ], [ - h, h - c ], [ - h, - h + c ], [ - h + c, - h ] ];

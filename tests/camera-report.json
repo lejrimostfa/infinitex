@@ -11,24 +11,38 @@
       "walk": {
         "surface": "torso",
         "startDist": 1,
-        "frames": 613,
-        "stopDist": 0.00010000020523637408,
-        "firstMs": 1,
+        "frames": 871,
+        "stopDist": 0.00010000020531606255,
+        "clearance": 0.00009702899473830797,
+        "pad": 0,
+        "firstMs": 47.7,
         "staticMs": {
           "median": 0.1,
-          "mean": 0.0975,
-          "p99": 0.3,
-          "max": 0.6,
-          "n": 612
+          "mean": 0.1111,
+          "p99": 0.2,
+          "max": 2,
+          "n": 870
+        },
+        "side": {
+          "speed": 0.003647701361322537,
+          "aheadAfter": 0.0006565694827321854,
+          "ms": {
+            "median": 0.2,
+            "mean": 0.2033,
+            "p99": 0.5,
+            "max": 0.5,
+            "n": 30
+          },
+          "check": "ok"
         },
         "animatedMs": {
-          "median": 0,
-          "mean": 0.07,
+          "median": 0.1,
+          "mean": 0.123,
           "p99": 0.3,
-          "max": 2.2,
+          "max": 0.7,
           "n": 600
         },
-        "animatedMinDist": 0.00003123902701345486,
+        "animatedMinDist": 0.0001413455872562234,
         "check": "ok",
         "animatedCheck": "ok"
       },
@@ -45,50 +59,70 @@
           "maxStep": 0
         },
         "at3cm": {
-          "fov": 22.034,
-          "maxStep": 0.499
+          "fov": 22.009,
+          "maxStep": 0.476
         },
         "back1m": {
           "fov": 40,
-          "maxStep": 0.749
+          "maxStep": 0.685
         },
         "nearToFar": {
           "fov": 40,
-          "maxStep": 0.753,
+          "maxStep": 0.689,
           "farDist": 1.218
         },
         "lensMs": {
-          "median": 0.5,
-          "mean": 0.3797,
+          "median": 0.4,
+          "mean": 0.3566,
           "p99": 0.9,
-          "max": 1.7,
+          "max": 1.6,
           "n": 1200
         },
         "dofMs": {
-          "size": "1280x720",
+          "size": "960x540",
           "off": {
-            "median": 5.4,
-            "mean": 5.4633,
-            "p99": 6.1,
-            "max": 6.1,
+            "median": 6.2,
+            "mean": 6.4967,
+            "p99": 8.9,
+            "max": 8.9,
             "n": 30
           },
           "on": {
-            "median": 6.2,
-            "mean": 6.0033,
-            "p99": 6.5,
-            "max": 6.5,
+            "median": 6.7,
+            "mean": 6.72,
+            "p99": 7.8,
+            "max": 7.8,
             "n": 30
           },
           "offAgain": {
-            "median": 5.3,
-            "mean": 5.4233,
-            "p99": 6.1,
-            "max": 6.1,
+            "median": 6.3,
+            "mean": 7.61,
+            "p99": 12.9,
+            "max": 12.9,
             "n": 30
           }
         },
         "check": "ok ok ok ok ok"
+      },
+      "approach": {
+        "keysFelt": {
+          "min": 0.8003764844301884,
+          "max": 0.8054321795249635,
+          "n": 35,
+          "beside": 6,
+          "stopAt": 0.00010000012938179413
+        },
+        "wheel": {
+          "crossed": false,
+          "minDist": 0.00019999999999897972,
+          "stepMin": 1.0855310030659528,
+          "stepMax": 1.0855380335579148
+        },
+        "orbit": [
+          0,
+          0
+        ],
+        "check": "ok ok ok"
       },
       "errorsLens": []
     },
@@ -102,24 +136,38 @@
       "walk": {
         "surface": "torso",
         "startDist": 1,
-        "frames": 613,
-        "stopDist": 0.00010000020523637408,
-        "firstMs": 1.2,
+        "frames": 871,
+        "stopDist": 0.00010000020535387168,
+        "clearance": 0.00009702899477499371,
+        "pad": 0,
+        "firstMs": 1.3,
         "staticMs": {
           "median": 0.1,
-          "mean": 0.0971,
+          "mean": 0.1111,
           "p99": 0.2,
-          "max": 0.6,
-          "n": 612
+          "max": 0.5,
+          "n": 870
+        },
+        "side": {
+          "speed": 0.003647701361322537,
+          "aheadAfter": 0.0006565694827321854,
+          "ms": {
+            "median": 0.2,
+            "mean": 0.2033,
+            "p99": 0.4,
+            "max": 0.4,
+            "n": 30
+          },
+          "check": "ok"
         },
         "animatedMs": {
-          "median": 0,
-          "mean": 0.066,
+          "median": 0.1,
+          "mean": 0.1253,
           "p99": 0.3,
-          "max": 0.3,
+          "max": 0.5,
           "n": 600
         },
-        "animatedMinDist": 0.00003123902701345486,
+        "animatedMinDist": 0.0001413455872562234,
         "check": "ok",
         "animatedCheck": "ok"
       },
@@ -136,50 +184,70 @@
           "maxStep": 0
         },
         "at3cm": {
-          "fov": 22.034,
-          "maxStep": 0.499
+          "fov": 22.009,
+          "maxStep": 0.476
         },
         "back1m": {
           "fov": 40,
-          "maxStep": 0.749
+          "maxStep": 0.685
         },
         "nearToFar": {
           "fov": 40,
-          "maxStep": 0.753,
+          "maxStep": 0.689,
           "farDist": 1.218
         },
         "lensMs": {
-          "median": 0.5,
-          "mean": 0.3896,
-          "p99": 0.9,
-          "max": 2.5,
+          "median": 0.4,
+          "mean": 0.3423,
+          "p99": 0.8,
+          "max": 1.7,
           "n": 1200
         },
         "dofMs": {
           "size": "1280x720",
           "off": {
-            "median": 6.9,
-            "mean": 6.8133,
-            "p99": 7.9,
-            "max": 7.9,
+            "median": 11.2,
+            "mean": 11.27,
+            "p99": 12.8,
+            "max": 12.8,
             "n": 30
           },
           "on": {
-            "median": 8.3,
-            "mean": 8.2533,
-            "p99": 8.7,
-            "max": 8.7,
+            "median": 12,
+            "mean": 12.1967,
+            "p99": 13.1,
+            "max": 13.1,
             "n": 30
           },
           "offAgain": {
-            "median": 6.9,
-            "mean": 6.8633,
-            "p99": 7.8,
-            "max": 7.8,
+            "median": 11.2,
+            "mean": 11.31,
+            "p99": 13.1,
+            "max": 13.1,
             "n": 30
           }
         },
         "check": "ok ok ok ok ok"
+      },
+      "approach": {
+        "keysFelt": {
+          "min": 0.8012413739622133,
+          "max": 0.8054322337100057,
+          "n": 35,
+          "beside": 6,
+          "stopAt": 0.00010000012871067666
+        },
+        "wheel": {
+          "crossed": false,
+          "minDist": 0.00019999999999897972,
+          "stepMin": 1.0855310030659528,
+          "stepMax": 1.0855380335579148
+        },
+        "orbit": [
+          0,
+          0
+        ],
+        "check": "ok ok ok"
       },
       "errorsLens": []
     },
@@ -193,15 +261,29 @@
       "walk": {
         "surface": "Mesh",
         "startDist": 1,
-        "frames": 613,
-        "stopDist": 0.0001000002053105144,
-        "firstMs": 0.9,
+        "frames": 974,
+        "stopDist": 0.00021925479343617117,
+        "clearance": 0.00010000009214919946,
+        "pad": 0,
+        "firstMs": 1.8,
         "staticMs": {
           "median": 0.1,
-          "mean": 0.0577,
-          "p99": 0.2,
-          "max": 0.6,
-          "n": 612
+          "mean": 0.1196,
+          "p99": 0.3,
+          "max": 0.8,
+          "n": 973
+        },
+        "side": {
+          "speed": 0.00036487263272189097,
+          "aheadAfter": 0.0010000000000021303,
+          "ms": {
+            "median": 0.1,
+            "mean": 0.1067,
+            "p99": 0.2,
+            "max": 0.2,
+            "n": 30
+          },
+          "check": "ok"
         },
         "check": "ok"
       },
@@ -218,50 +300,70 @@
           "maxStep": 0
         },
         "at3cm": {
-          "fov": 22.034,
-          "maxStep": 0.499
+          "fov": 22.009,
+          "maxStep": 0.476
         },
         "back1m": {
           "fov": 40,
-          "maxStep": 0.749
+          "maxStep": 0.685
         },
         "nearToFar": {
           "fov": 40,
-          "maxStep": 0.749,
+          "maxStep": 0.685,
           "farDist": "nothing"
         },
         "lensMs": {
-          "median": 0.2,
-          "mean": 0.2409,
-          "p99": 0.4,
-          "max": 1,
+          "median": 0.3,
+          "mean": 0.2797,
+          "p99": 0.5,
+          "max": 0.9,
           "n": 1200
         },
         "dofMs": {
           "size": "1280x720",
           "off": {
-            "median": 6.2,
-            "mean": 6.2733,
-            "p99": 8,
-            "max": 8,
+            "median": 8.5,
+            "mean": 8.3367,
+            "p99": 8.9,
+            "max": 8.9,
             "n": 30
           },
           "on": {
-            "median": 7.9,
-            "mean": 7.55,
-            "p99": 10.3,
-            "max": 10.3,
+            "median": 8.5,
+            "mean": 8.4867,
+            "p99": 11.5,
+            "max": 11.5,
             "n": 30
           },
           "offAgain": {
-            "median": 5.7,
-            "mean": 5.7833,
-            "p99": 7,
-            "max": 7,
+            "median": 8.4,
+            "mean": 8.2633,
+            "p99": 9.3,
+            "max": 9.3,
             "n": 30
           }
         },
         "check": "ok ok ok ok ok"
+      },
+      "approach": {
+        "keysFelt": {
+          "min": 0.8053812198947412,
+          "max": 0.805381219940223,
+          "n": 27,
+          "beside": 20,
+          "stopAt": 0.00021925459139305025
+        },
+        "wheel": {
+          "crossed": false,
+          "minDist": 0.00021925459138728712,
+          "stepMin": 1.0855310030523257,
+          "stepMax": 1.0855310030792156
+        },
+        "orbit": [
+          0,
+          0
+        ],
+        "check": "ok ok ok"
       },
       "errorsLens": []
     },
@@ -275,15 +377,29 @@
       "walk": {
         "surface": "Mesh",
         "startDist": 1,
-        "frames": 613,
-        "stopDist": 0.0001000002053105144,
-        "firstMs": 0.8,
+        "frames": 974,
+        "stopDist": 0.00021925479343617117,
+        "clearance": 0.00010000009214919946,
+        "pad": 0,
+        "firstMs": 1.8,
         "staticMs": {
           "median": 0.1,
-          "mean": 0.0554,
-          "p99": 0.2,
-          "max": 0.4,
-          "n": 612
+          "mean": 0.1209,
+          "p99": 0.3,
+          "max": 1.2,
+          "n": 973
+        },
+        "side": {
+          "speed": 0.00036487263272189097,
+          "aheadAfter": 0.0010000000000021303,
+          "ms": {
+            "median": 0.1,
+            "mean": 0.1067,
+            "p99": 0.2,
+            "max": 0.2,
+            "n": 30
+          },
+          "check": "ok"
         },
         "check": "ok"
       },
@@ -300,50 +416,70 @@
           "maxStep": 0
         },
         "at3cm": {
-          "fov": 22.034,
-          "maxStep": 0.499
+          "fov": 22.009,
+          "maxStep": 0.476
         },
         "back1m": {
           "fov": 40,
-          "maxStep": 0.749
+          "maxStep": 0.685
         },
         "nearToFar": {
           "fov": 40,
-          "maxStep": 0.749,
+          "maxStep": 0.685,
           "farDist": "nothing"
         },
         "lensMs": {
-          "median": 0.2,
-          "mean": 0.2298,
-          "p99": 0.4,
+          "median": 0.3,
+          "mean": 0.2795,
+          "p99": 0.5,
           "max": 0.7,
           "n": 1200
         },
         "dofMs": {
           "size": "1280x720",
           "off": {
-            "median": 6,
-            "mean": 6.39,
-            "p99": 10,
-            "max": 10,
+            "median": 8.5,
+            "mean": 8.6167,
+            "p99": 11.2,
+            "max": 11.2,
             "n": 30
           },
           "on": {
-            "median": 8.4,
-            "mean": 8.49,
-            "p99": 12.9,
-            "max": 12.9,
+            "median": 8.5,
+            "mean": 9.41,
+            "p99": 14.8,
+            "max": 14.8,
             "n": 30
           },
           "offAgain": {
-            "median": 6.8,
-            "mean": 6.9967,
+            "median": 8.7,
+            "mean": 8.3267,
             "p99": 11,
             "max": 11,
             "n": 30
           }
         },
         "check": "ok ok ok ok ok"
+      },
+      "approach": {
+        "keysFelt": {
+          "min": 0.8053812198947412,
+          "max": 0.805381219940223,
+          "n": 27,
+          "beside": 20,
+          "stopAt": 0.00021925459139305025
+        },
+        "wheel": {
+          "crossed": false,
+          "minDist": 0.00021925459138728712,
+          "stepMin": 1.0855310030523257,
+          "stepMax": 1.0855310030792156
+        },
+        "orbit": [
+          0,
+          0
+        ],
+        "check": "ok ok ok"
       },
       "errorsLens": []
     },
@@ -357,24 +493,38 @@
       "walk": {
         "surface": "char1",
         "startDist": 1,
-        "frames": 630,
-        "stopDist": 0.00010000020812049979,
-        "firstMs": 1.4,
+        "frames": 886,
+        "stopDist": 0.00010000020191806902,
+        "clearance": 0.00009742722472638927,
+        "pad": 0,
+        "firstMs": 11.5,
         "staticMs": {
           "median": 0.1,
-          "mean": 0.1226,
+          "mean": 0.1297,
           "p99": 0.3,
-          "max": 3,
-          "n": 629
+          "max": 1.7,
+          "n": 885
+        },
+        "side": {
+          "speed": 0.005638427637827272,
+          "aheadAfter": 0.0013311836606161955,
+          "ms": {
+            "median": 0.3,
+            "mean": 0.26,
+            "p99": 0.8,
+            "max": 0.8,
+            "n": 30
+          },
+          "check": "ok"
         },
         "animatedMs": {
           "median": 0.1,
-          "mean": 0.0835,
-          "p99": 0.2,
-          "max": 0.5,
+          "mean": 0.131,
+          "p99": 0.3,
+          "max": 0.3,
           "n": 600
         },
-        "animatedMinDist": 0.0001368731978111912,
+        "animatedMinDist": 0.0017885863484357592,
         "check": "ok",
         "animatedCheck": "ok"
       },
@@ -391,50 +541,70 @@
           "maxStep": 0
         },
         "at3cm": {
-          "fov": 22.032,
-          "maxStep": 0.499
+          "fov": 22.007,
+          "maxStep": 0.475
         },
         "back1m": {
           "fov": 40,
-          "maxStep": 0.749
+          "maxStep": 0.684
         },
         "nearToFar": {
           "fov": 40,
-          "maxStep": 0.711,
+          "maxStep": 0.657,
           "farDist": 0.462
         },
         "lensMs": {
           "median": 0.4,
-          "mean": 0.3734,
+          "mean": 0.3606,
           "p99": 0.8,
-          "max": 1.7,
+          "max": 1.5,
           "n": 1200
         },
         "dofMs": {
           "size": "1280x720",
           "off": {
-            "median": 4.9,
-            "mean": 4.6967,
-            "p99": 5.4,
-            "max": 5.4,
+            "median": 4.7,
+            "mean": 4.7367,
+            "p99": 5.6,
+            "max": 5.6,
             "n": 30
           },
           "on": {
-            "median": 5.6,
-            "mean": 5.6067,
-            "p99": 9.1,
-            "max": 9.1,
+            "median": 5.2,
+            "mean": 5.33,
+            "p99": 6.9,
+            "max": 6.9,
             "n": 30
           },
           "offAgain": {
-            "median": 3.9,
-            "mean": 4.0067,
-            "p99": 5,
-            "max": 5,
+            "median": 4.4,
+            "mean": 4.5233,
+            "p99": 5.6,
+            "max": 5.6,
             "n": 30
           }
         },
         "check": "ok ok ok ok ok"
+      },
+      "approach": {
+        "keysFelt": {
+          "min": 0.6166027193090349,
+          "max": 0.805381219929572,
+          "n": 39,
+          "beside": 2,
+          "stopAt": 0.00010000016531641517
+        },
+        "wheel": {
+          "crossed": false,
+          "minDist": 0.00020000000000145756,
+          "stepMin": 1.0674043513053633,
+          "stepMax": 1.085531003064985
+        },
+        "orbit": [
+          0,
+          0
+        ],
+        "check": "ok ok ok"
       },
       "errorsLens": []
     },
@@ -448,24 +618,38 @@
       "walk": {
         "surface": "char1",
         "startDist": 1,
-        "frames": 630,
-        "stopDist": 0.00010000020812049979,
-        "firstMs": 11.5,
+        "frames": 886,
+        "stopDist": 0.00010000020191806902,
+        "clearance": 0.00009742722472638927,
+        "pad": 0,
+        "firstMs": 11.2,
         "staticMs": {
           "median": 0.1,
-          "mean": 0.1243,
+          "mean": 0.1327,
           "p99": 0.3,
-          "max": 1.1,
-          "n": 629
+          "max": 1.7,
+          "n": 885
+        },
+        "side": {
+          "speed": 0.005638427637827272,
+          "aheadAfter": 0.0013311836606161955,
+          "ms": {
+            "median": 0.2,
+            "mean": 0.2533,
+            "p99": 0.7,
+            "max": 0.7,
+            "n": 30
+          },
+          "check": "ok"
         },
         "animatedMs": {
           "median": 0.1,
-          "mean": 0.0932,
-          "p99": 0.2,
-          "max": 0.3,
+          "mean": 0.1348,
+          "p99": 0.3,
+          "max": 0.5,
           "n": 600
         },
-        "animatedMinDist": 0.0001368731978111912,
+        "animatedMinDist": 0.0017885863484357592,
         "check": "ok",
         "animatedCheck": "ok"
       },
@@ -482,50 +666,70 @@
           "maxStep": 0
         },
         "at3cm": {
-          "fov": 22.032,
-          "maxStep": 0.499
+          "fov": 22.007,
+          "maxStep": 0.475
         },
         "back1m": {
           "fov": 40,
-          "maxStep": 0.749
+          "maxStep": 0.684
         },
         "nearToFar": {
           "fov": 40,
-          "maxStep": 0.711,
+          "maxStep": 0.657,
           "farDist": 0.462
         },
         "lensMs": {
           "median": 0.4,
-          "mean": 0.3598,
+          "mean": 0.3607,
           "p99": 0.8,
-          "max": 1.4,
+          "max": 1.8,
           "n": 1200
         },
         "dofMs": {
           "size": "1280x720",
           "off": {
-            "median": 4.6,
-            "mean": 4.7867,
-            "p99": 5.7,
-            "max": 5.7,
+            "median": 6.9,
+            "mean": 6.8433,
+            "p99": 8.2,
+            "max": 8.2,
             "n": 30
           },
           "on": {
-            "median": 6.4,
-            "mean": 6.4367,
-            "p99": 8,
-            "max": 8,
+            "median": 8.4,
+            "mean": 8.3233,
+            "p99": 10.1,
+            "max": 10.1,
             "n": 30
           },
           "offAgain": {
-            "median": 4.9,
-            "mean": 4.9767,
-            "p99": 6.1,
-            "max": 6.1,
+            "median": 8.2,
+            "mean": 7.76,
+            "p99": 10.7,
+            "max": 10.7,
             "n": 30
           }
         },
         "check": "ok ok ok ok ok"
+      },
+      "approach": {
+        "keysFelt": {
+          "min": 0.6166027193090349,
+          "max": 0.805381219929572,
+          "n": 39,
+          "beside": 2,
+          "stopAt": 0.00010000016531641517
+        },
+        "wheel": {
+          "crossed": false,
+          "minDist": 0.00020000000000145756,
+          "stepMin": 1.0674043513053633,
+          "stepMax": 1.085531003064985
+        },
+        "orbit": [
+          0,
+          0
+        ],
+        "check": "ok ok ok"
       },
       "errorsLens": []
     },
@@ -539,24 +743,38 @@
       "walk": {
         "surface": "lava",
         "startDist": 1,
-        "frames": 613,
-        "stopDist": 0.00010000020529199825,
-        "firstMs": 0.7,
+        "frames": 733,
+        "stopDist": 0.0009752950329421184,
+        "clearance": 0.00010000002109343585,
+        "pad": 0,
+        "firstMs": 1.5,
         "staticMs": {
           "median": 0,
-          "mean": 0.0129,
+          "mean": 0.0272,
           "p99": 0.1,
-          "max": 0.2,
-          "n": 612
+          "max": 4.2,
+          "n": 732
+        },
+        "side": {
+          "speed": 0.0000999999999858786,
+          "aheadAfter": 0.0009999999999722746,
+          "ms": {
+            "median": 0,
+            "mean": 0.05,
+            "p99": 0.5,
+            "max": 0.5,
+            "n": 30
+          },
+          "check": "ok"
         },
         "animatedMs": {
           "median": 0,
-          "mean": 0.011,
+          "mean": 0.0173,
           "p99": 0.1,
           "max": 0.1,
           "n": 600
         },
-        "animatedMinDist": 0.00010000000012426323,
+        "animatedMinDist": 0.0009752949310005876,
         "check": "ok",
         "animatedCheck": "ok"
       },
@@ -573,50 +791,70 @@
           "maxStep": 0
         },
         "at3cm": {
-          "fov": 22.034,
-          "maxStep": 0.499
+          "fov": 22.009,
+          "maxStep": 0.476
         },
         "back1m": {
           "fov": 40,
-          "maxStep": 0.749
+          "maxStep": 0.685
         },
         "nearToFar": {
           "fov": 40,
-          "maxStep": 0.749,
+          "maxStep": 0.685,
           "farDist": 101.116
         },
         "lensMs": {
           "median": 0,
-          "mean": 0.0458,
+          "mean": 0.0462,
           "p99": 0.2,
-          "max": 0.5,
+          "max": 0.9,
           "n": 1200
         },
         "dofMs": {
           "size": "1280x720",
           "off": {
-            "median": 4.3,
-            "mean": 4.29,
-            "p99": 5.6,
-            "max": 5.6,
+            "median": 8.4,
+            "mean": 8.5267,
+            "p99": 9.6,
+            "max": 9.6,
             "n": 30
           },
           "on": {
-            "median": 5.4,
-            "mean": 4.95,
-            "p99": 5.8,
-            "max": 5.8,
+            "median": 9.2,
+            "mean": 9.11,
+            "p99": 9.9,
+            "max": 9.9,
             "n": 30
           },
           "offAgain": {
-            "median": 3.9,
-            "mean": 3.92,
-            "p99": 4.8,
-            "max": 4.8,
+            "median": 8.5,
+            "mean": 8.4633,
+            "p99": 9.4,
+            "max": 9.4,
             "n": 30
           }
         },
         "check": "ok ok ok ok ok"
+      },
+      "approach": {
+        "keysFelt": {
+          "min": 0.47113214262490555,
+          "max": 0.8053812199575994,
+          "n": 29,
+          "beside": 0,
+          "stopAt": 0.0009752948274860995
+        },
+        "wheel": {
+          "crossed": false,
+          "minDist": 0.0009752948271965042,
+          "stepMin": 1.0855310038406214,
+          "stepMax": 1.0855310038592805
+        },
+        "orbit": [
+          0,
+          0
+        ],
+        "check": "ok ok ok"
       },
       "errorsLens": []
     },
@@ -630,24 +868,38 @@
       "walk": {
         "surface": "lava",
         "startDist": 1,
-        "frames": 613,
-        "stopDist": 0.00010000020529199825,
-        "firstMs": 0.7,
+        "frames": 733,
+        "stopDist": 0.0009752950329421184,
+        "clearance": 0.00010000002109343585,
+        "pad": 0,
+        "firstMs": 1.4,
         "staticMs": {
           "median": 0,
-          "mean": 0.0123,
+          "mean": 0.027,
           "p99": 0.1,
-          "max": 0.1,
-          "n": 612
+          "max": 4,
+          "n": 732
+        },
+        "side": {
+          "speed": 0.0000999999999858786,
+          "aheadAfter": 0.0009999999999722746,
+          "ms": {
+            "median": 0,
+            "mean": 0.0467,
+            "p99": 0.5,
+            "max": 0.5,
+            "n": 30
+          },
+          "check": "ok"
         },
         "animatedMs": {
           "median": 0,
-          "mean": 0.008,
+          "mean": 0.0185,
           "p99": 0.1,
-          "max": 0.1,
+          "max": 0.2,
           "n": 600
         },
-        "animatedMinDist": 0.00010000000012426323,
+        "animatedMinDist": 0.0009752949310005876,
         "check": "ok",
         "animatedCheck": "ok"
       },
@@ -664,50 +916,70 @@
           "maxStep": 0
         },
         "at3cm": {
-          "fov": 22.034,
-          "maxStep": 0.499
+          "fov": 22.009,
+          "maxStep": 0.476
         },
         "back1m": {
           "fov": 40,
-          "maxStep": 0.749
+          "maxStep": 0.685
         },
         "nearToFar": {
           "fov": 40,
-          "maxStep": 0.749,
+          "maxStep": 0.685,
           "farDist": 101.116
         },
         "lensMs": {
           "median": 0,
-          "mean": 0.0428,
+          "mean": 0.0492,
           "p99": 0.2,
-          "max": 0.6,
+          "max": 2.2,
           "n": 1200
         },
         "dofMs": {
           "size": "1280x720",
           "off": {
-            "median": 5,
-            "mean": 5.0733,
-            "p99": 6.7,
-            "max": 6.7,
+            "median": 2.9,
+            "mean": 2.9133,
+            "p99": 3.5,
+            "max": 3.5,
             "n": 30
           },
           "on": {
-            "median": 5.3,
-            "mean": 5.37,
-            "p99": 6,
-            "max": 6,
+            "median": 2.9,
+            "mean": 3.02,
+            "p99": 7,
+            "max": 7,
             "n": 30
           },
           "offAgain": {
-            "median": 4.3,
-            "mean": 4.39,
-            "p99": 5.1,
-            "max": 5.1,
+            "median": 2.3,
+            "mean": 2.35,
+            "p99": 3.2,
+            "max": 3.2,
             "n": 30
           }
         },
         "check": "ok ok ok ok ok"
+      },
+      "approach": {
+        "keysFelt": {
+          "min": 0.47113214262490555,
+          "max": 0.8053812199575994,
+          "n": 29,
+          "beside": 0,
+          "stopAt": 0.0009752948274860995
+        },
+        "wheel": {
+          "crossed": false,
+          "minDist": 0.0009752948271965042,
+          "stepMin": 1.0855310038406214,
+          "stepMax": 1.0855310038592805
+        },
+        "orbit": [
+          0,
+          0
+        ],
+        "check": "ok ok ok"
       },
       "errorsLens": []
     },
@@ -721,17 +993,40 @@
       "walk": {
         "surface": "Mesh",
         "startDist": 1,
-        "frames": 613,
-        "stopDist": 0.00010000020530943906,
-        "firstMs": 0.7,
+        "frames": 1049,
+        "stopDist": 0.06134824666901379,
+        "clearance": 0.03700000011954165,
+        "pad": 0.036899999999999995,
+        "firstMs": 1.2,
         "staticMs": {
           "median": 0,
-          "mean": 0.0069,
-          "p99": 0.1,
-          "max": 0.1,
-          "n": 612
+          "mean": 0.0335,
+          "p99": 0.2,
+          "max": 0.4,
+          "n": 1048
         },
-        "check": "ok"
+        "side": {
+          "speed": 0.00010000000000017985,
+          "aheadAfter": 0.037899999999999476,
+          "ms": {
+            "median": 0,
+            "mean": 0.0267,
+            "p99": 0.1,
+            "max": 0.1,
+            "n": 30
+          },
+          "check": "ok"
+        },
+        "animatedMs": {
+          "median": 0,
+          "mean": 0.0177,
+          "p99": 0.1,
+          "max": 0.2,
+          "n": 600
+        },
+        "animatedMinDist": 0.061348267645218696,
+        "check": "ok",
+        "animatedCheck": "ok"
       },
       "errorsPlain": [],
       "lens": {
@@ -746,50 +1041,70 @@
           "maxStep": 0
         },
         "at3cm": {
-          "fov": 22.034,
-          "maxStep": 0.499
+          "fov": 22.008,
+          "maxStep": 0.723
         },
         "back1m": {
           "fov": 40,
-          "maxStep": 0.749
+          "maxStep": 0.712
         },
         "nearToFar": {
           "fov": 40,
-          "maxStep": 0.682,
+          "maxStep": 0.68,
           "farDist": 0.323
         },
         "lensMs": {
-          "median": 0,
-          "mean": 0.0193,
-          "p99": 0.1,
-          "max": 1.4,
+          "median": 0.1,
+          "mean": 0.0593,
+          "p99": 0.2,
+          "max": 0.9,
           "n": 1200
         },
         "dofMs": {
           "size": "1280x720",
           "off": {
-            "median": 6.5,
-            "mean": 6.39,
-            "p99": 6.9,
-            "max": 6.9,
+            "median": 9.2,
+            "mean": 9.0233,
+            "p99": 9.5,
+            "max": 9.5,
             "n": 30
           },
           "on": {
-            "median": 7.2,
-            "mean": 7.0267,
-            "p99": 7.4,
-            "max": 7.4,
+            "median": 9.7,
+            "mean": 9.5567,
+            "p99": 10.1,
+            "max": 10.1,
             "n": 30
           },
           "offAgain": {
-            "median": 6.6,
-            "mean": 6.4833,
-            "p99": 7,
-            "max": 7,
+            "median": 8.6,
+            "mean": 8.6867,
+            "p99": 9.5,
+            "max": 9.5,
             "n": 30
           }
         },
         "check": "ok ok ok ok ok"
+      },
+      "approach": {
+        "keysFelt": {
+          "min": null,
+          "max": null,
+          "n": 0,
+          "beside": 25,
+          "stopAt": 0.0613482464708204
+        },
+        "wheel": {
+          "crossed": false,
+          "minDist": 0.06138244039925648,
+          "stepMin": 1.0582972618782556,
+          "stepMax": 1.0794311300325479
+        },
+        "orbit": [
+          0,
+          0
+        ],
+        "check": "ok ok ok"
       },
       "errorsLens": []
     },
@@ -803,17 +1118,40 @@
       "walk": {
         "surface": "Mesh",
         "startDist": 1,
-        "frames": 613,
-        "stopDist": 0.00010000020530943906,
-        "firstMs": 0.9,
+        "frames": 1054,
+        "stopDist": 0.06134824667309342,
+        "clearance": 0.037000000122002136,
+        "pad": 0.036899999999999995,
+        "firstMs": 1.2,
         "staticMs": {
           "median": 0,
-          "mean": 0.009,
-          "p99": 0.1,
-          "max": 0.1,
-          "n": 612
+          "mean": 0.0303,
+          "p99": 0.2,
+          "max": 0.3,
+          "n": 1053
         },
-        "check": "ok"
+        "side": {
+          "speed": 0.00010000000000017985,
+          "aheadAfter": 0.037899999999999476,
+          "ms": {
+            "median": 0,
+            "mean": 0.03,
+            "p99": 0.2,
+            "max": 0.2,
+            "n": 30
+          },
+          "check": "ok"
+        },
+        "animatedMs": {
+          "median": 0,
+          "mean": 0.0208,
+          "p99": 0.1,
+          "max": 0.3,
+          "n": 600
+        },
+        "animatedMinDist": 0.061348267645218696,
+        "check": "ok",
+        "animatedCheck": "ok"
       },
       "errorsPlain": [],
       "lens": {
@@ -828,46 +1166,246 @@
           "maxStep": 0
         },
         "at3cm": {
-          "fov": 22.034,
-          "maxStep": 0.499
+          "fov": 22.008,
+          "maxStep": 0.723
         },
         "back1m": {
           "fov": 40,
-          "maxStep": 0.749
+          "maxStep": 0.712
         },
         "nearToFar": {
           "fov": 40,
-          "maxStep": 0.682,
+          "maxStep": 0.68,
           "farDist": 0.323
         },
         "lensMs": {
-          "median": 0,
-          "mean": 0.0242,
-          "p99": 0.1,
+          "median": 0.1,
+          "mean": 0.0573,
+          "p99": 0.2,
           "max": 0.5,
           "n": 1200
         },
         "dofMs": {
           "size": "1280x720",
           "off": {
-            "median": 6.5,
-            "mean": 6.4467,
-            "p99": 7.4,
-            "max": 7.4,
+            "median": 8.9,
+            "mean": 8.86,
+            "p99": 9.5,
+            "max": 9.5,
             "n": 30
           },
           "on": {
-            "median": 7.3,
-            "mean": 7.1867,
-            "p99": 7.6,
-            "max": 7.6,
+            "median": 9.8,
+            "mean": 9.6567,
+            "p99": 10,
+            "max": 10,
             "n": 30
           },
           "offAgain": {
-            "median": 6.5,
-            "mean": 6.41,
-            "p99": 7.7,
-            "max": 7.7,
+            "median": 9.1,
+            "mean": 8.9667,
+            "p99": 9.5,
+            "max": 9.5,
+            "n": 30
+          }
+        },
+        "check": "ok ok ok ok ok"
+      },
+      "approach": {
+        "keysFelt": {
+          "min": null,
+          "max": null,
+          "n": 0,
+          "beside": 25,
+          "stopAt": 0.06134824647081625
+        },
+        "wheel": {
+          "crossed": false,
+          "minDist": 0.06138244039925648,
+          "stepMin": 1.0582972618782556,
+          "stepMax": 1.0794311300325479
+        },
+        "orbit": [
+          0,
+          0
+        ],
+        "check": "ok ok ok"
+      },
+      "errorsLens": []
+    },
+    "gallery.html webgpu": {
+      "plain": {
+        "lensOn": false,
+        "fov": 50,
+        "base": 50,
+        "check": "ok"
+      },
+      "fps": {
+        "views": 8,
+        "walks": 64,
+        "far": 12.534959063200137,
+        "speed": 3.4326202060390125,
+        "jump": 0.41424314371729914,
+        "jumpAt": "ramp 0 deg",
+        "eyeMin": 1.5011801016824604,
+        "low": "cabinet 90 deg: water",
+        "eyeMax": 2.168748475375427,
+        "high": "top 270 deg: ramp",
+        "ahead": 0.07071029227284555,
+        "close": "ramp 225 deg: pyramid",
+        "crossed": [],
+        "ms": {
+          "median": 0,
+          "mean": 0.0038,
+          "p99": 0.1,
+          "max": 0.4,
+          "n": 15360
+        },
+        "check": "ok ok ok ok ok ok"
+      },
+      "errorsPlain": [],
+      "lens": {
+        "baseFov": 50,
+        "surface": "cascade",
+        "at1m": {
+          "fov": 50,
+          "maxStep": 0
+        },
+        "at30cm": {
+          "fov": 50,
+          "maxStep": 0
+        },
+        "at3cm": {
+          "fov": 22.009,
+          "maxStep": 0.74
+        },
+        "back1m": {
+          "fov": 50,
+          "maxStep": 1.065
+        },
+        "nearToFar": {
+          "fov": 50,
+          "maxStep": 1.043,
+          "farDist": 0.627
+        },
+        "lensMs": {
+          "median": 0.2,
+          "mean": 0.2468,
+          "p99": 0.5,
+          "max": 1,
+          "n": 1200
+        },
+        "dofMs": {
+          "size": "640x360",
+          "off": {
+            "median": 7.4,
+            "mean": 7.5233,
+            "p99": 14,
+            "max": 14,
+            "n": 30
+          },
+          "on": {
+            "median": 8.3,
+            "mean": 8.45,
+            "p99": 17.5,
+            "max": 17.5,
+            "n": 30
+          },
+          "offAgain": {
+            "median": 6.8,
+            "mean": 6.9733,
+            "p99": 10.7,
+            "max": 10.7,
+            "n": 30
+          }
+        },
+        "check": "ok ok ok ok ok"
+      },
+      "errorsLens": []
+    },
+    "gallery.html webgl": {
+      "plain": {
+        "lensOn": false,
+        "fov": 50,
+        "base": 50,
+        "check": "ok"
+      },
+      "fps": {
+        "views": 8,
+        "walks": 64,
+        "far": 12.534959063200137,
+        "speed": 3.4326202060390125,
+        "jump": 0.41424314371729914,
+        "jumpAt": "ramp 0 deg",
+        "eyeMin": 1.5011801016824604,
+        "low": "cabinet 90 deg: water",
+        "eyeMax": 2.168748475375427,
+        "high": "top 270 deg: ramp",
+        "ahead": 0.07071029227284555,
+        "close": "ramp 225 deg: pyramid",
+        "crossed": [],
+        "ms": {
+          "median": 0,
+          "mean": 0.0037,
+          "p99": 0.1,
+          "max": 0.3,
+          "n": 15360
+        },
+        "check": "ok ok ok ok ok ok"
+      },
+      "errorsPlain": [],
+      "lens": {
+        "baseFov": 50,
+        "surface": "cascade",
+        "at1m": {
+          "fov": 50,
+          "maxStep": 0
+        },
+        "at30cm": {
+          "fov": 50,
+          "maxStep": 0
+        },
+        "at3cm": {
+          "fov": 22.009,
+          "maxStep": 0.74
+        },
+        "back1m": {
+          "fov": 50,
+          "maxStep": 1.065
+        },
+        "nearToFar": {
+          "fov": 50,
+          "maxStep": 1.043,
+          "farDist": 0.627
+        },
+        "lensMs": {
+          "median": 0.2,
+          "mean": 0.24,
+          "p99": 0.5,
+          "max": 0.9,
+          "n": 1200
+        },
+        "dofMs": {
+          "size": "640x360",
+          "off": {
+            "median": 6.3,
+            "mean": 6.28,
+            "p99": 6.9,
+            "max": 6.9,
+            "n": 30
+          },
+          "on": {
+            "median": 6.2,
+            "mean": 7.1533,
+            "p99": 14.5,
+            "max": 14.5,
+            "n": 30
+          },
+          "offAgain": {
+            "median": 6.7,
+            "mean": 6.7733,
+            "p99": 7.8,
+            "max": 7.8,
             "n": 30
           }
         },
