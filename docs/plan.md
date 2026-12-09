@@ -1,6 +1,7 @@
 # Infinitex: procedural materials with near-infinite zoom for three.js
 
 Status: research done 2026-11-12. Phase 1 (core + knit L0 to L3) done 2026-11-13. Phase 2 (fuzz on a skinned mannequin, zoom film) done 2026-11-13. Gate passed on WebGPU and WebGL2. See `README.md`.
+State on 2026-12-09: 25 families and 305 presets, public repository, live demo. Phases 3 and 4 have their matters but not their gate. Phase 5 is not started. Phase 6 is half done. See the roadmap (section 5) and the known faults (section 7).
 Target: three.js r187+, TSL node materials, WebGPU with WebGL2 fallback.
 Working name: `infinitex`. Code lives in this repository.
 
@@ -103,6 +104,8 @@ Gap: commercial tools (Substance Sampler) output pixel maps. Nobody ships text t
 
 ## 3. Library architecture
 
+The layout as planned in November. The real one is in `README.md` (Project layout). Two differences: granular became `ground`, depthPaint became `scifi`. `authoring/` does not exist yet (phase 5).
+
 ```
 infinitex/
   src/core/        footprint, octave stack, cell+offset coords, pcg3d, roughness compensation, spec AA
@@ -136,12 +139,20 @@ Rules:
 | 2 Fuzz + look | L4 shells on a skinned mannequin, tapered fibers with cuticle scales, zoom film recorder | done: sheen ratio 0.99 to 1.00, meanShift 2.8 % max, shimmer 1.38 max, both backends. Fins skipped: slab shells already hold at silhouettes |
 | 2b Look + game texture | organic knit, yarn parallax, anchored fuzz, SSAO, stats panel; knit from a game character's atlas (riveraine) | done: gate passes, stretch within 10 % after relaxation |
 | 2c Far light in any sky | the HDRI sky and the cavity occlusion (2026-11-15) broke the far wool: the light of faded slopes was a constant tuned for one sky. Now measured in the real light (`core/slopelight.js`), cavity faded to its own mean | done 2026-11-15: meanShift 2.0 % max on both backends, 3.1 % max in the room sky |
-| 3 Granular | soil to pebbles to sand grains, glints | same gate |
-| 4 Depth paint | refracted flake layers, glints, thin film, holo foil | same gate |
-| 5 Authoring | schemas, prompt-to-preset CLI, photo stats, CMA-ES fit | a prompt gives a usable preset |
-| 6 Package | npm package, docs, public demo | install in a fresh three.js project in under 5 minutes |
+| 3 Granular | soil to pebbles to sand grains, glints | same gate. Matters done: the `ground` family, ten presets (soil, sand, gravel, mud, snow, frost, ice, salt, dust, pancake ice). Gate NOT passed, measured 2026-12-09 at ten heights, same on both backends. Mean shift, limit 5 %: soil up to 68 % (6 cm), sand up to 58 % (3 to 12 cm, under 5.3 % elsewhere), gravel up to 10 %. Shimmer, limit 1.6: soil 1.97, the two others pass |
+| 4 Depth paint | refracted flake layers, glints, thin film, holo foil | same gate. Matters done: the `scifi` family, fourteen presets (car paint, opal, hologram, iridescent foil, liquid crystals, screens, lenses). Gate NOT passed, same measure. Car paint: mean shift up to 38 % (4 mm), shimmer 8.1 at 50 cm. Foil: 21 %, 2.5. Hologram: passes down to 4 mm, then shimmer 5.8 at 1 mm. Flakes and foils glitter by nature, so first decide which shimmer limit suits them |
+| 5 Authoring | schemas, prompt-to-preset CLI, photo stats, CMA-ES fit | a prompt gives a usable preset. Not started. What exists is by hand: the family template and check (`docs/authoring.md`) and the Claude Code skill `infinitex-material` |
+| 6 Package | npm package, docs, public demo | install in a fresh three.js project in under 5 minutes. Half done: MIT licence, public repository, live demo, docs, package exports and four commands (`infinitex-check`, `-new-family`, `-perf`, `-seams`). Left: `private: true` at 0.1.0 in `package.json`, so no npm release, and the 5 minute install is not timed |
 | 7 Tiny vehicles | one flyer per demo page, built in code from the library's own matters (`demo/flyer.js`, `demo/vehicles/`): a mosquito on Knit, a bee in Room, a toy helicopter in All matters, a toy submarine in Water. Then a touch joystick for phones | 2026-11-28: a new bee (Infinitex cuticle and veined wings, 14 000 hairs, jointed legs, hover drift) replaces the mosquito on Knit and in the Temple. Mosquito, toy helicopter, bee and toy submarine done 2026-11-16: Z / S set the nose angle, Space flies along it, hover with no key, stop at the body radius, 120 fps. Touch controls done the same day: a stick for the nose and the turn, held buttons for forward, back and faster (`demo/flytouch.js`). The 1 to 3 s freeze near the glass cubes is fixed (warmup.js) |
 | 8 Matter physics (idea) | Break, tear and friction that match the look. [morphoGen](https://github.com/jdirr/morphoGen) is the offline oracle: same microstructure as a family (Voronoi grains, fibres, woven textile, foams, granular), then its FE or FFT solvers (phase-field fracture, cohesive zones, damage, contact and friction). Results are baked into small JSON laws per preset: stress-strain curve, toughness, friction coefficient, crack path statistics. At runtime Infinitex only reads the laws: crack masks that follow the grain boundaries in TSL, tear lines along the knit, friction for `core/laying.js` joints and vehicles | one family (stone or knit) breaks along a crack pattern whose statistics match the morphoGen run, and its friction comes from the baked law |
+
+Done outside the phases, each with its own document:
+
+- The camera kit, `infinitex/camera` (`docs/camera.md`), and the lighting pipeline every demo page uses (`CLAUDE.md`).
+- Surface states, laying (bonds and joints), pixel art, relief, water (`README.md`).
+- The places: living room, aquarium, paper beach, and the temple with its baked light (`docs/thermes.md`).
+- The performance tools, `infinitex/perf` (`docs/performance.md`), and the coordinates that run over edges (`docs/edges.md`).
+- December: your own picture on the LCD and CRT screens (`image_map`), pixel art with a fixed texel in metres (`pixel_world`) and ordered dither (`pixel_bayer`).
 
 ## 6. Open checks before coding
 
@@ -150,3 +161,10 @@ Rules:
 - TSL `fwidth`, `dFdx`, `dFdy` and the `Loop` behaviour in r187, on both backends.
 - Licences of Infinigen, VLMaterial, Chermain and Deliot code. Reimplement from papers in any case.
 - morphoGen is GPL-3.0 and Infinitex is MIT. So morphoGen stays an external tool: never a dependency of the package, never copied code. Its output data (JSON laws, masks) is fine. Its mechanics are claimed by its docs, not yet tested here.
+
+## 7. Known faults (2026-12-09)
+
+- **Gate of `ground` and `scifi`**: the numbers are in phases 3 and 4. They come from `bin/infinitex-check.mjs` on a small wrapper of each family, because the built-in families have no `index.js` of their own. The wrapper leaves out the displaced vertices.
+- **`tests/rooms_check.mjs` fails on the baths**, on 4eefcc3 too. The variants that differ change from one run to the next, by the same amount (27 % of the pixels in the `hall` view). So the baths seem to settle in one of two pictures at load. Cause not searched.
+- **Small side jumps of the first-person walk**: 0.41 m at a landing of the gallery's ramp (`demo/gallery/walk.js`), 0.63 m in the baths from the `mosaic` view at 45 degrees (`demo/thermes/fps.js`, probably the side of a niche). `camera_check.mjs` allows 0.5 m, so `thermes.html` fails it. It is not in the default pages.
+- **Tests need a Chromium**: the Playwright cache, or `IX_CHROMIUM` with the path of an installed Chrome.
